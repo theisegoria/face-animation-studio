@@ -1,0 +1,46 @@
+<img src="Resources/IconArtwork/Foreground.png" width="112" alt="">
+
+# Face Animation Studio
+
+Bake timed speech metadata into facial animation with a seeded performance.
+
+**Developer preview** · macOS 27 on Apple silicon · Swift 6 · Apache-2.0
+
+## Try the sample
+
+Open `FaceAnimationStudio.xcodeproj` with Xcode 27 and run the app, or use `./script/build_and_run.sh`. Open [Sample.faceproject](Examples/Sample.faceproject) from the File menu. The sample uses generated data and runs locally.
+
+Scrub the performance and inspect the animated curves. Change emotion and compare mouth closures against timing data.
+
+Drag to orbit, use the zoom slider to inspect details, and double-click to reset the camera. Save the project to preserve the inputs. Export creates a separate runtime artifact.
+
+## Command line
+
+```sh
+swift build
+cli="$(swift build --show-bin-path)/face-animation"
+mkdir -p build
+"$cli" inspect Examples/Sample.faceproject
+"$cli" preview Examples/Sample.faceproject
+"$cli" export Examples/Sample.faceproject --out build/Example.facetrack
+"$cli" --help
+```
+
+[Engine guide](docs/Engine.md) · [Runtime](Runtime) · [Architecture and roadmap](docs/Roadmap.md) · [Contributing](CONTRIBUTING.md)
+
+## Verification
+
+Run `swift test` for package checks. On a Mac with a graphical login, `./script/test.sh` also builds the application, checks sample reproducibility and export, opens the sample in a dedicated instance and waits for a completed Metal frame. Use a new output path for each export.
+
+| Check | Evidence |
+| --- | --- |
+| Build | Swift package and Xcode application |
+| Tests | [Test sources](Tests) and the local verification script |
+| Device | The smoke check covers a Mac GPU frame. External hardware and host-game behaviour require separate testing. |
+| Reference | See the [engine guide](docs/Engine.md) for methods, limits and reproducible checks. |
+
+This is a source preview. Published binaries, when available, are distributed through GitHub Releases.
+
+## License
+
+[Apache License 2.0](LICENSE) · [NOTICE](NOTICE)

@@ -1,0 +1,163 @@
+import Foundation
+import FaceRuntime
+
+struct Track: Codable {
+    let schemaVersion: Int
+    let framesPerSecond: Int
+    let durationMicroseconds: Int
+    let emotion: String
+    let seed: UInt32
+    let channels: [String]
+    let frames: [[Float]]
+
+    static let names: [String] = Shape.allCases.map { String(describing: $0) } +
+        ["headX", "headY", "headZ", "leftEyeX", "leftEyeY", "leftEyeZ", "rightEyeX", "rightEyeY", "rightEyeZ"]
+
+    init(_ driver: Performer) {
+        schemaVersion = 1
+        framesPerSecond = 60
+        durationMicroseconds = driver.microseconds
+        emotion = Engine.emotions[driver.emotion]
+        seed = driver.seed
+        channels = Self.names
+        frames = (0..<driver.count).map { frame in
+            driver.pose(at: min(Double(frame)/60, Double(driver.microseconds)/1_000_000)).values
+        }
+    }
+
+    func time(_ i: Int) -> Double { min(Double(i)/60, Double(durationMicroseconds)/1_000_000) }
+
+    func encoded() throws -> Data {
+        guard schemaVersion == 1, framesPerSecond == 60, (1...600_000_000).contains(durationMicroseconds),
+              frames.count == 1 + (durationMicroseconds * 60 + 999_999) / 1_000_000,
+              channels == Self.names, let index = Engine.emotions.firstIndex(of: emotion),
+              frames.allSatisfy({ $0.count == 61 }) else { throw StudioError("Invalid face track layout.") }
+        var data = Data("FTRK".utf8)
+        data.reserveCapacity(32 + frames.count * 244)
+        let header: [UInt32] = [1 | (61 << 16), 60, UInt32(frames.count), UInt32(durationMicroseconds), 0, seed, UInt32(index)]
+        for word in header { withUnsafeBytes(of: word.littleEndian) { data.append(contentsOf: $0) } }
+        for row in frames { row.withUnsafeBytes { data.append(contentsOf: $0) } }
+        try Self.validate(data)
+        return data
+    }
+
+    private static func validate(_ data: Data) throws {
+        var track = face_track()
+        let valid = data.withUnsafeBytes { face_open(&track, $0.baseAddress, $0.count) != 0 }
+        guard valid else { throw StudioError("Invalid FTRK header, size, channel bounds or gaze vector.") }
+    }
+
+    init(_ data: Data) throws {
+        try Self.validate(data)
+        func word(_ offset: Int) -> UInt32 {
+            data.withUnsafeBytes { UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: offset, as: UInt32.self)) }
+        }
+        schemaVersion = 1
+        framesPerSecond = 60
+        durationMicroseconds = Int(word(16))
+        emotion = Engine.emotions[Int(word(28))]
+        seed = word(24)
+        channels = Self.names
+        frames = data.withUnsafeBytes { bytes in
+            let n = (bytes.count - 32)/244
+            return (0..<n).map { i in
+                (0..<61).map { j in
+                    let bits = bytes.loadUnaligned(fromByteOffset: 32 + i*244 + j*4, as: UInt32.self)
+                    return Float(bitPattern: UInt32(littleEndian: bits))
+                }
+            }
+        }
+    }
+
+    func write(_ url: URL) throws {
+        let output: Data
+        switch url.pathExtension.lowercased() {
+        case "facetrack": output = try encoded()
+        case "json":
+            let e = JSONEncoder()
+            e.outputFormatting = [.prettyPrinted, .sortedKeys]
+            output = try e.encode(self)
+        case "csv":
+            var csv = "seconds," + channels.joined(separator: ",") + "\n"
+            for (i, row) in frames.enumerated() {
+                csv += "\(time(i))," + row.map { String($0) }.joined(separator: ",") + "\n"
+            }
+            output = Data(csv.utf8)
+        case "gltf": output = try gltf()
+        default: throw StudioError("Choose .facetrack, .json, .csv or .gltf.")
+        }
+        try output.write(to: url, options: .atomic)
+    }
+}
+
+extension Engine {
+    public static func export(_ project: Project, to url: URL) throws {
+        let driver = try Performer(project)
+        try Track(driver).encoded().write(to: url, options: .atomic)
+    }
+
+    public static func export(_ project: Project, as format: String, to url: URL) throws {
+        guard url.pathExtension.lowercased() == format else { throw StudioError("Choose a .\(format) filename.") }
+        try Track(Performer(project)).write(url)
+    }
+
+    public static func attachingSpeech(_ data: Data?, named name: String?, to project: Project) throws -> Project {
+        var next = project
+        next.speechData = data
+        next.speechName = name
+        next.features = nil
+        if let data {
+            let driver = try Performer(next)
+            next.features = try Prosody.read(data, duration: driver.speech.duration)
+        }
+        return next
+    }
+
+    public static func run(_ args: [String]) throws -> String {
+        guard args.count >= 2 else { throw StudioError(help) }
+        if args[0] == "stream" { return try streamCommand(args) }
+        let source = URL(fileURLWithPath: args[1])
+        let data = try Data(contentsOf: source)
+        if args[0] == "inspect", args.count == 2 {
+            let track = try Track(data)
+            return "FTRK v1 · \(track.frames.count) frames at 60 Hz · \(track.durationMicroseconds) µs · 52 shapes · \(track.emotion) · seed \(track.seed)"
+        }
+        guard args.count >= 4, args.count.isMultiple(of: 2), args[args.count-2] == "--out" else {
+            throw StudioError(help)
+        }
+        let output = URL(fileURLWithPath: args[args.count-1])
+        let track: Track
+        switch args[0] {
+        case "bake":
+            var p = Project()
+            var line = try JSONDecoder().decode(Speech.self, from: data)
+            try line.validate()
+            p["emotion"] = Double(emotions.firstIndex(of: line.emotion ?? "neutral") ?? 0)
+            for i in stride(from: 2, to: args.count-2, by: 2) {
+                let value = args[i+1]
+                switch args[i] {
+                case "--emotion":
+                    guard let index = emotions.firstIndex(of: value) else { throw StudioError(help) }
+                    p["emotion"] = Double(index)
+                case "--seed":
+                    guard let seed = UInt16(value) else { throw StudioError("The seed must be 0–65,535.") }
+                    p["seed"] = Double(seed)
+                case "--audio":
+                    let pcm = try Data(contentsOf: URL(fileURLWithPath: value))
+                    line.prosody = try Prosody.read(pcm, duration: line.duration)
+                default: throw StudioError(help)
+                }
+            }
+            p.input = try JSONEncoder().encode(line)
+            track = try Track(Performer(p))
+        case "convert" where args.count == 4:
+            if source.pathExtension.lowercased() == "json" {
+                track = try JSONDecoder().decode(Track.self, from: data)
+                _ = try track.encoded()
+            } else { track = try Track(data) }
+        default: throw StudioError(help)
+        }
+        try track.write(output)
+        return "Wrote \(track.frames.count) frames to \(output.lastPathComponent)."
+    }
+}

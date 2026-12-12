@@ -1,0 +1,325 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FTRK version 1 JSON representation",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "framesPerSecond",
+    "durationMicroseconds",
+    "emotion",
+    "seed",
+    "channels",
+    "frames"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "framesPerSecond": {
+      "const": 60
+    },
+    "durationMicroseconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 600000000
+    },
+    "emotion": {
+      "enum": [
+        "neutral",
+        "happy",
+        "sad",
+        "angry",
+        "fear",
+        "surprise",
+        "disgust",
+        "contempt",
+        "pain",
+        "exertion",
+        "concentration",
+        "fatigue"
+      ]
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "channels": {
+      "const": [
+        "browDownLeft",
+        "browDownRight",
+        "browInnerUp",
+        "browOuterUpLeft",
+        "browOuterUpRight",
+        "cheekPuff",
+        "cheekSquintLeft",
+        "cheekSquintRight",
+        "eyeBlinkLeft",
+        "eyeBlinkRight",
+        "eyeLookDownLeft",
+        "eyeLookDownRight",
+        "eyeLookInLeft",
+        "eyeLookInRight",
+        "eyeLookOutLeft",
+        "eyeLookOutRight",
+        "eyeLookUpLeft",
+        "eyeLookUpRight",
+        "eyeSquintLeft",
+        "eyeSquintRight",
+        "eyeWideLeft",
+        "eyeWideRight",
+        "jawForward",
+        "jawLeft",
+        "jawOpen",
+        "jawRight",
+        "mouthClose",
+        "mouthDimpleLeft",
+        "mouthDimpleRight",
+        "mouthFrownLeft",
+        "mouthFrownRight",
+        "mouthFunnel",
+        "mouthLeft",
+        "mouthLowerDownLeft",
+        "mouthLowerDownRight",
+        "mouthPressLeft",
+        "mouthPressRight",
+        "mouthPucker",
+        "mouthRight",
+        "mouthRollLower",
+        "mouthRollUpper",
+        "mouthShrugLower",
+        "mouthShrugUpper",
+        "mouthSmileLeft",
+        "mouthSmileRight",
+        "mouthStretchLeft",
+        "mouthStretchRight",
+        "mouthUpperUpLeft",
+        "mouthUpperUpRight",
+        "noseSneerLeft",
+        "noseSneerRight",
+        "tongueOut",
+        "headX",
+        "headY",
+        "headZ",
+        "leftEyeX",
+        "leftEyeY",
+        "leftEyeZ",
+        "rightEyeX",
+        "rightEyeY",
+        "rightEyeZ"
+      ]
+    },
+    "frames": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 36001,
+      "items": {
+        "type": "array",
+        "minItems": 61,
+        "maxItems": 61,
+        "prefixItems": [
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/coefficient"
+          },
+          {
+            "$ref": "#/$defs/radians"
+          },
+          {
+            "$ref": "#/$defs/radians"
+          },
+          {
+            "$ref": "#/$defs/radians"
+          },
+          {
+            "$ref": "#/$defs/direction"
+          },
+          {
+            "$ref": "#/$defs/direction"
+          },
+          {
+            "$ref": "#/$defs/direction"
+          },
+          {
+            "$ref": "#/$defs/direction"
+          },
+          {
+            "$ref": "#/$defs/direction"
+          },
+          {
+            "$ref": "#/$defs/direction"
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "coefficient": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "radians": {
+      "type": "number",
+      "minimum": -3.141593,
+      "maximum": 3.141593
+    },
+    "direction": {
+      "type": "number",
+      "minimum": -1,
+      "maximum": 1
+    }
+  }
+}

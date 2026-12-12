@@ -1,0 +1,164 @@
+import Foundation
+import Testing
+import FaceRuntime
+@testable import StudioKit
+
+private func fixture() throws -> Project {
+    let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appendingPathComponent("Examples/Closures.speech-info.json")
+    var p = Project()
+    p.input = try Data(contentsOf: source)
+    return p
+}
+
+@Test func articulationAndConstraints() throws {
+    var p = try fixture()
+    p["jaw"] = 2
+    p["lip"] = 0
+    p["emotion"] = 5
+    let driver = try Performer(p)
+    for t in [0.06,0.38,1.08,1.52] {
+        let s = driver.pose(at: t)
+        #expect(s[.jawOpen] == 0 && s[.mouthClose] == 1)
+    }
+    #expect(driver.pose(at: 0.38)[.mouthRollLower] == 1)
+    #expect(driver.pose(at: 1.25)[.jawOpen] > 0.5)
+    #expect(Shape.allCases.count == 52 && Set(Track.names).count == 61)
+}
+
+@Test func seedEmotionAndGaze() throws {
+    var p = Project()
+    let baseline = try Track(Performer(p)).encoded()
+    #expect(try Track(Performer(p)).encoded() == baseline)
+    p["seed"] += 1
+    #expect(try Track(Performer(p)).encoded() != baseline)
+    p["blink"] = 0
+    #expect(try Performer(p).blinks.isEmpty)
+    var poses = Set<[Float]>()
+    for i in Engine.emotions.indices {
+        p["emotion"] = Double(i)
+        let pose = try Performer(p).pose(at: 0.5)
+        poses.insert(pose.values)
+        #expect(pose.values.prefix(52).allSatisfy { (0...1).contains($0) })
+        for j in [55,58] {
+            let n = pose.values[j...j+2].reduce(Float(0)) { $0 + $1 * $1 }
+            #expect(abs(n - 1) < 0.0001)
+        }
+    }
+    #expect(poses.count == 12)
+}
+
+@Test func trackRuntimeAndCorruption() throws {
+    let track = try Track(Performer(fixture()))
+    let data = try track.encoded()
+    let decoded = try Track(data)
+    #expect(decoded.frames == track.frames)
+    #expect(try decoded.encoded() == data)
+    data.withUnsafeBytes { bytes in
+        var handle = face_track()
+        #expect(face_open(&handle, bytes.baseAddress, bytes.count) == 1)
+        var out = [Float](repeating: 0, count: 61)
+        #expect(face_eval(&handle, -1, &out) == 1)
+        #expect(abs(out[Shape.mouthClose.rawValue] - track.frames[0][Shape.mouthClose.rawValue]) < 0.0001)
+        #expect(face_eval(&handle, .nan, &out) == 0)
+        #expect(face_eval(&handle, 3, &out) == 1)
+        for i in 0..<61 { #expect(abs(out[i] - track.frames.last![i]) < 0.0001) }
+        #expect(face_eval(&handle, 0.125, &out) == 1)
+        let j = Shape.jawOpen.rawValue
+        #expect(abs(out[j] - (track.frames[7][j] + track.frames[8][j])/2) < 0.00001)
+    }
+    #expect(throws: StudioError.self) { try Track(Data(data.dropLast())) }
+    for i in [0,4,6,8,12,20,28,35,32+4*57+3] {
+        var broken = data
+        broken[i] = 255
+        #expect(throws: StudioError.self) { try Track(broken) }
+    }
+}
+
+@Test func rejectsImpossibleTiming() throws {
+    var p = Project()
+    let invalid = Speech(duration: 0.6, visemes: [Segment(viseme: "aa", start: 0, end: 1, weight: 1)], phonemeTrack: [])
+    p.input = try JSONEncoder().encode(invalid)
+    #expect(throws: StudioError.self) { try Performer(p) }
+    #expect(throws: StudioError.self) { try Prosody.read(Data(repeating: 0, count: 44), duration: 1) }
+}
+
+@Test func neutralSilenceAndShortLines() throws {
+    var p = Project()
+    let short = Speech(duration: 0.001, visemes: [], phonemeTrack: [])
+    p.input = try JSONEncoder().encode(short)
+    let t = try Track(Performer(p))
+    #expect(t.frames.count == 2)
+    #expect(try Track(t.encoded()).frames.count == 2)
+    for i in Engine.modes.indices {
+        let view = try Engine.preview(p, mode: i, time: 1)
+        #expect(!view.mesh.vertices.isEmpty)
+        #expect(view.curves.count == 3)
+    }
+}
+
+@Test func morphTargetTopologyAndChannels() throws {
+    let track = try Track(Performer(Project()))
+    let gltf = try track.gltf()
+    let root = try #require(try JSONSerialization.jsonObject(with: gltf) as? [String: Any])
+    let meshes = try #require(root["meshes"] as? [[String: Any]])
+    let primitives = try #require(meshes.first?["primitives"] as? [[String: Any]])
+    let targets = try #require(primitives.first?["targets"] as? [[String: Int]])
+    #expect(targets.count == 52)
+    let names = try #require(meshes.first?["extras"] as? [String: [String]])
+    #expect(names["targetNames"] == Array(Track.names.prefix(52)))
+}
+
+@Test func speechAttachmentAndDuration() throws {
+    let project = try fixture()
+    let frames = 37_920 // 1.58 seconds of digital silence
+    var bytes = Data()
+    func u16(_ n: Int) {
+        bytes.append(UInt8(truncatingIfNeeded: n))
+        bytes.append(UInt8(truncatingIfNeeded: n >> 8))
+    }
+    func u32(_ n: Int) { u16(n); u16(n >> 16) }
+    bytes.append(contentsOf: "RIFF".utf8)
+    u32(36 + frames * 2)
+    bytes.append(contentsOf: "WAVEfmt ".utf8)
+    u32(16); u16(1); u16(1); u32(24000); u32(48000); u16(2); u16(16)
+    bytes.append(contentsOf: "data".utf8)
+    u32(frames * 2)
+    bytes.append(Data(repeating: 0, count: frames * 2))
+    let linked = try Engine.attachingSpeech(bytes, named: "silence.wav", to: project)
+    #expect(linked.speechData == bytes)
+    #expect(linked.features?.count == 79)
+    #expect(linked.features?.allSatisfy { $0.energy == 0 && $0.pitchHz == 0 } == true)
+    let restored = try Project.read(linked.encoded())
+    #expect(restored == linked)
+    let session = try Engine.Session(restored)
+    #expect(session.preview(mode: 0, time: 0.3).duration == 1.58)
+    #expect(try Engine.attachingSpeech(nil, named: nil, to: restored) == project)
+    #expect(throws: StudioError.self) { try Engine.attachingSpeech(bytes, named: "long.wav", to: Project()) }
+    bytes[22] = 2
+    #expect(throws: StudioError.self) { try Engine.attachingSpeech(bytes, named: "stereo.wav", to: project) }
+}
+
+@Test func streamingIsEquivalentToOfflineAndRejectsLateData() throws {
+    let p = try fixture()
+    let line = try Performer(p)
+    let expected = Track(line)
+    var stream = FaceStream(project: p)
+    var samples: [FaceStream.Frame] = []
+    for i in line.speech.visemes.indices {
+        let v = line.speech.visemes[i]
+        let chunk = Speech(duration: line.speech.duration, visemes: [v], phonemeTrack: [line.speech.phonemeTrack[i]])
+        let payload = try JSONEncoder().encode(chunk)
+        let final = i == line.speech.visemes.count - 1
+        let batch = try stream.append(info: payload, through: v.end, final: final)
+        if !final {
+            #expect(batch.allSatisfy { $0.seconds + FaceStream.lookAhead < v.end })
+            #expect(throws: StudioError.self) { try stream.append(info: payload, through: v.end + 0.01) }
+        }
+        samples += batch
+    }
+    #expect(stream.finished)
+    #expect(samples.map(\.values) == expected.frames)
+    #expect(samples.map(\.seconds) == expected.frames.indices.map { expected.time($0) })
+    #expect(throws: StudioError.self) { try stream.append(info: Data(), through: 2, final: true) }
+}

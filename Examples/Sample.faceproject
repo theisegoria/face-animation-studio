@@ -1,0 +1,15 @@
+{
+  "format" : "io.github.theisegoria.faceanimationstudio",
+  "name" : "Hello there",
+  "values" : {
+    "blink" : 17,
+    "emotion" : 1,
+    "gaze" : 0.6,
+    "head" : 0.7,
+    "intensity" : 0.65,
+    "jaw" : 1,
+    "lip" : 1,
+    "seed" : 42
+  },
+  "version" : 1
+}

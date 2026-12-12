@@ -1,0 +1,115 @@
+{
+  "phonemes": "M EH F IY sil B AA M",
+  "duration": 1.58,
+  "sourceLUFS": -20,
+  "gainDB": 0,
+  "unknownWords": [],
+  "visemes": [
+    {
+      "viseme": "PP",
+      "start": 0,
+      "end": 0.13,
+      "weight": 1
+    },
+    {
+      "viseme": "E",
+      "start": 0.13,
+      "end": 0.31,
+      "weight": 1
+    },
+    {
+      "viseme": "FF",
+      "start": 0.31,
+      "end": 0.45,
+      "weight": 1
+    },
+    {
+      "viseme": "ih",
+      "start": 0.45,
+      "end": 0.65,
+      "weight": 1
+    },
+    {
+      "viseme": "sil",
+      "start": 0.65,
+      "end": 1.01,
+      "weight": 1
+    },
+    {
+      "viseme": "PP",
+      "start": 1.01,
+      "end": 1.13,
+      "weight": 1
+    },
+    {
+      "viseme": "aa",
+      "start": 1.13,
+      "end": 1.4,
+      "weight": 1
+    },
+    {
+      "viseme": "PP",
+      "start": 1.4,
+      "end": 1.58,
+      "weight": 1
+    }
+  ],
+  "phonemeTrack": [
+    {
+      "phoneme": "M",
+      "start": 0,
+      "end": 0.13,
+      "stress": "unstressed",
+      "source": "M"
+    },
+    {
+      "phoneme": "EH",
+      "start": 0.13,
+      "end": 0.31,
+      "stress": "primary",
+      "source": "EH"
+    },
+    {
+      "phoneme": "F",
+      "start": 0.31,
+      "end": 0.45,
+      "stress": "unstressed",
+      "source": "F"
+    },
+    {
+      "phoneme": "IY",
+      "start": 0.45,
+      "end": 0.65,
+      "stress": "unstressed",
+      "source": "IY"
+    },
+    {
+      "phoneme": "sil",
+      "start": 0.65,
+      "end": 1.01,
+      "stress": "unstressed",
+      "source": "sil"
+    },
+    {
+      "phoneme": "B",
+      "start": 1.01,
+      "end": 1.13,
+      "stress": "unstressed",
+      "source": "B"
+    },
+    {
+      "phoneme": "AA",
+      "start": 1.13,
+      "end": 1.4,
+      "stress": "primary",
+      "source": "AA"
+    },
+    {
+      "phoneme": "M",
+      "start": 1.4,
+      "end": 1.58,
+      "stress": "unstressed",
+      "source": "M"
+    }
+  ]
+}
