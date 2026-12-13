@@ -379,3 +379,56 @@ int face_reactions_step(face_reactions *s, double time, int contact, float pose[
     }
     return 1;
 }
+
+const char *face_shape_name(unsigned channel) {
+    static const char *const names[FACE_SHAPES]={
+        "browDownLeft", "browDownRight", "browInnerUp", "browOuterUpLeft",
+        "browOuterUpRight", "cheekPuff", "cheekSquintLeft", "cheekSquintRight",
+        "eyeBlinkLeft", "eyeBlinkRight", "eyeLookDownLeft", "eyeLookDownRight",
+        "eyeLookInLeft", "eyeLookInRight", "eyeLookOutLeft", "eyeLookOutRight",
+        "eyeLookUpLeft", "eyeLookUpRight", "eyeSquintLeft", "eyeSquintRight",
+        "eyeWideLeft", "eyeWideRight", "jawForward", "jawLeft",
+        "jawOpen", "jawRight", "mouthClose", "mouthDimpleLeft",
+        "mouthDimpleRight", "mouthFrownLeft", "mouthFrownRight", "mouthFunnel",
+        "mouthLeft", "mouthLowerDownLeft", "mouthLowerDownRight", "mouthPressLeft",
+        "mouthPressRight", "mouthPucker", "mouthRight", "mouthRollLower",
+        "mouthRollUpper", "mouthShrugLower", "mouthShrugUpper", "mouthSmileLeft",
+        "mouthSmileRight", "mouthStretchLeft", "mouthStretchRight", "mouthUpperUpLeft",
+        "mouthUpperUpRight", "noseSneerLeft", "noseSneerRight", "tongueOut"
+    };
+    return channel<FACE_SHAPES ? names[channel] : NULL;
+}
+
+int face_bind_morphs(face_morph_map *map,const char *const *names,size_t count) {
+    if (!map) return 0;
+    memset(map,0,sizeof(*map));
+    if (!names || count<FACE_SHAPES || count>FACE_MAX_TARGETS) return 0;
+    for (size_t i=0;i<count;++i) {
+        if (!names[i] || !names[i][0] || strlen(names[i])>128) return 0;
+        for (size_t j=0;j<i;++j) if (!strcmp(names[i],names[j])) return 0;
+    }
+    face_morph_map result;
+    result.count=(uint32_t)count;
+    for (unsigned i=0;i<FACE_SHAPES;++i) {
+        size_t j=0;
+        while (j<count && strcmp(names[j],face_shape_name(i))) ++j;
+        if (j==count) return 0;
+        result.slot[i]=(uint32_t)j;
+    }
+    *map=result;
+    return 1;
+}
+
+int face_apply_morphs(const face_morph_map *map,const float pose[FACE_FLOATS],
+                      float *weights,size_t capacity) {
+    if (!map || !pose || !weights || pose==weights || map->count<FACE_SHAPES ||
+        map->count>FACE_MAX_TARGETS || capacity<map->count) return 0;
+    uint8_t seen[FACE_MAX_TARGETS]={0};
+    for (unsigned i=0;i<FACE_SHAPES;++i) {
+        const unsigned slot=map->slot[i];
+        if (slot>=map->count || seen[slot] || !(pose[i]>=0 && pose[i]<=1)) return 0;
+        seen[slot]=1;
+    }
+    for (unsigned i=0;i<FACE_SHAPES;++i) weights[map->slot[i]]=pose[i];
+    return 1;
+}

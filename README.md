@@ -16,6 +16,8 @@ Open `FaceAnimationStudio.xcodeproj` with Xcode 27 and run the app, or use `./sc
 
 Scrub the performance and inspect the animated curves. Change emotion and compare mouth closures against timing data.
 
+Choose **Morph Rig → Try Channel Grid** to watch the 52 channels drive a mesh. You can also [open a local glTF or GLB rig](docs/Rigs.md) and export an animated copy.
+
 Drag to orbit, use the zoom slider to inspect details, and double-click to reset the camera. Save the project to preserve the inputs. Export creates a separate runtime artifact.
 
 ## Xcode

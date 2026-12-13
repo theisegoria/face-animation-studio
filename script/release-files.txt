@@ -8,6 +8,7 @@ Examples/LiveFace/host.c
 Examples/Moving.targets.json
 Examples/Performance.facestyle
 Examples/Reactions.json
+Examples/RigGrid.gltf
 Examples/Sample.faceproject
 Examples/Silent.json
 Examples/receiver.c
@@ -20,6 +21,7 @@ Runtime/face.h
 Runtime/studiolink.h
 THIRD_PARTY_NOTICES.md
 Tests/Runtime/benchmark.c
+Tests/Runtime/morphs.c
 Tests/Runtime/reactions.c
 docs/Benchmarks.md
 docs/EmotionArcs.md
@@ -27,6 +29,7 @@ docs/Engine.md
 docs/Gaze.md
 docs/Reactions.md
 docs/Release.md
+docs/Rigs.md
 docs/Roadmap.md
 docs/STUDIOLINK.md
 docs/STUDIO_PROJECT.md

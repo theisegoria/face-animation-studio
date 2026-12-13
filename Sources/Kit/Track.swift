@@ -148,6 +148,9 @@ extension Engine {
         guard args.count >= 2 else { throw StudioError(help) }
         if args[0] == "stream" { return try streamCommand(args) }
         let source = URL(fileURLWithPath: args[1])
+        if args[0] == "rig-info",args.count == 2 {
+            return try FaceRig(contentsOf:source).inspection()
+        }
         let data = try Data(contentsOf: source)
         if args[0] == "inspect", args.count == 2 {
             let track = try Track(data)
@@ -163,6 +166,7 @@ extension Engine {
         }
         let output = URL(fileURLWithPath: args[args.count-1])
         let track: Track
+        var rig: FaceRig?
         switch args[0] {
         case "bake":
             var p = Project()
@@ -173,6 +177,8 @@ extension Engine {
             for i in stride(from: 2, to: args.count-2, by: 2) {
                 let value = args[i+1]
                 switch args[i] {
+                case "--rig" where rig == nil:
+                    rig = try FaceRig(contentsOf:URL(fileURLWithPath:value))
                 case "--arc-text":
                     let text = try String(contentsOf:URL(fileURLWithPath:value),encoding:.utf8)
                     p.emotionText = EmotionText(text)
@@ -203,14 +209,16 @@ extension Engine {
             }
             p.input = try JSONEncoder().encode(line)
             track = try Track(Performer(p))
-        case "convert" where args.count == 4:
+        case "convert" where args.count == 4 || (args.count == 6 && args[2] == "--rig"):
+            if args.count == 6 { rig = try FaceRig(contentsOf:URL(fileURLWithPath:args[3])) }
             if source.pathExtension.lowercased() == "json" {
                 track = try JSONDecoder().decode(Track.self, from: data)
                 _ = try track.encoded()
             } else { track = try Track(data) }
         default: throw StudioError(help)
         }
-        try track.write(output)
+        if let rig { try rig.export(track,to:output) }
+        else { try track.write(output) }
         return "Wrote \(track.frames.count) frames to \(output.lastPathComponent)."
     }
 }

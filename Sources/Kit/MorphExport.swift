@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 private struct Geometry {
     var data = Data()
@@ -79,5 +80,82 @@ extension Track {
             "bufferViews": geometry.views, "accessors": geometry.accessors
         ]
         return try JSONSerialization.data(withJSONObject: document, options: [.sortedKeys,.withoutEscapingSlashes])
+    }
+}
+
+extension FaceRig {
+    /// Append an independent animation and buffer. The original accessors,
+    /// materials, target order and existing animations retain their indices.
+    func animated(_ track: Track) throws -> Data {
+        _ = try track.encoded()
+        guard var root = try JSONSerialization.jsonObject(with:sourceJSON) as? [String:Any],
+              var buffers = root["buffers"] as? [[String:Any]], !buffers.isEmpty,
+              var views = root["bufferViews"] as? [[String:Any]],
+              var accessors = root["accessors"] as? [[String:Any]] else { throw RigFile.malformed }
+        var clips = [[String:Any]]()
+        if let previous = root["animations"] {
+            guard let existing = previous as? [[String:Any]] else { throw RigFile.malformed }
+            clips = existing
+        }
+        let prefix = "data:application/octet-stream;base64,"
+        if let embeddedBIN { buffers[0]["uri"] = prefix+embeddedBIN.base64EncodedString() }
+        var times = [Float](), indices = [Int]()
+        for i in track.frames.indices {
+            let timestamp = Float(track.time(i))
+            if times.last == timestamp { indices[indices.count-1] = i }
+            else { indices.append(i); times.append(timestamp) }
+        }
+        var values = [Float](), rotations = [Float]()
+        values.reserveCapacity(indices.count*defaults.count)
+        rotations.reserveCapacity(indices.count*4)
+        var last: SIMD4<Float>?
+        for i in indices {
+            if i.isMultiple(of:128) { try Task.checkCancellation() }
+            let row = track.frames[i]
+            values += weights(row)
+            var q = clipRotation(Pose(values:row)).vector
+            if let last,simd_dot(last,q)<0 { q = -q }
+            rotations += [q.x,q.y,q.z,q.w]
+            last = q
+        }
+        var additions = Geometry()
+        let time = accessors.count+additions.append(times,width:1,position:true)
+        let weight = accessors.count+additions.append(values,width:1)
+        let rotation = accessors.count+additions.append(rotations,width:4)
+        for (i,var accessor) in additions.accessors.enumerated() {
+            accessor["bufferView"] = views.count+i
+            accessors.append(accessor)
+        }
+        for var view in additions.views {
+            view["buffer"] = buffers.count
+            views.append(view)
+        }
+        buffers.append(["byteLength":additions.data.count,"uri":prefix+additions.data.base64EncodedString()])
+        let samplers: [[String:Any]] = [weight,rotation].map { ["input":time,"output":$0,"interpolation":"LINEAR"] }
+        let channels: [[String:Any]] = [
+            ["sampler":0,"target":["node":summary.node,"path":"weights"]],
+            ["sampler":1,"target":["node":summary.node,"path":"rotation"]]
+        ]
+        clips.append(["name":"Face · "+track.emotion,"samplers":samplers,"channels":channels])
+        root["buffers"] = buffers
+        root["bufferViews"] = views
+        root["accessors"] = accessors
+        root["animations"] = clips
+        return try JSONSerialization.data(withJSONObject:root,options:[.sortedKeys,.withoutEscapingSlashes])
+    }
+
+    func export(_ track: Track,to url: URL) throws {
+        guard url.pathExtension.lowercased() == "gltf" else { throw StudioError("Choose a new .gltf file for the animated rig.") }
+        try animated(track).write(to:url,options:.withoutOverwriting)
+    }
+
+    public func export(_ project: Project,to url: URL) throws {
+        try export(Track(Performer(project)),to:url)
+    }
+
+    func inspection() throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted,.sortedKeys,.withoutEscapingSlashes]
+        return String(decoding:try encoder.encode(summary),as:UTF8.self)
     }
 }

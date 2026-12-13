@@ -7,12 +7,16 @@ private struct Request: Equatable {
     var project: Project
     var mode: Int
     var time: Double
+    var rig: FaceRig?
 }
 
 struct Editor: View {
     let document: StudioDocument
     @Environment(\.undoManager) private var undo
     @State private var mode = 0
+    @State private var rig: FaceRig?
+    @State private var rigName = ""
+    @State private var readingRig = false
     @State private var preview: StudioKit.Preview?
     @State private var revision = 0
     @State private var time = 0.0
@@ -40,7 +44,9 @@ struct Editor: View {
         })
     }
 
-    private var request: Request { Request(project: document.project, mode: mode, time: mode == 0 ? 0 : time) }
+    private var request: Request {
+        Request(project:document.project,mode:mode,time:mode == 0 ? 0 : time,rig:mode == 0 ? nil:rig)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -64,16 +70,18 @@ struct Editor: View {
                 Button("Open Line…",systemImage:"doc") { playing = false; importing = true }
                     .keyboardShortcut("i",modifiers:[.command,.shift])
                 speechMenu
+                rigMenu
                 Menu("Export", systemImage: "square.and.arrow.up") {
                     Button("Face Track…") { save("facetrack") }.keyboardShortcut("e", modifiers:.command)
-                    Button("glTF Animation…") { save("gltf") }
+                    if let rig { Button("Animated Rig…") { save("gltf",on:rig) } }
+                    Button(LocalizedStringKey(rig == nil ? "glTF Animation…" : "Mask Animation…")) { save("gltf") }
                     Button("Channel Table…") { save("csv") }
                     Button("Track JSON…") { save("json") }
                 }.disabled(exporting || failure != nil || preview == nil)
                 Button("Inspector",systemImage:"sidebar.right") { inspector.toggle() }
                 Picker("Stage", selection: $mode) {
                     Text("Schematic").tag(0)
-                    Text("3D Mask").tag(1)
+                    Text(LocalizedStringKey(rig == nil ? "3D Mask" : "3D Rig")).tag(1)
                 }.labelsHidden().pickerStyle(.segmented).fixedSize()
                 Button(LocalizedStringKey(playing ? "Pause" : "Play"),systemImage:playing ? "pause.fill" : "play.fill") { playing.toggle() }
                     .primaryStudioAction().keyboardShortcut(.return,modifiers:.command)
@@ -150,6 +158,75 @@ struct Editor: View {
         }
     }
 
+    private var rigMenu: some View {
+        Menu("Morph Rig",systemImage:"cube") {
+            Button("Open Morph Rig…") { chooseRig() }
+                .keyboardShortcut("r",modifiers:[.command,.shift])
+            Button("Try Channel Grid") {
+                if let example = Bundle.main.url(forResource:"RigGrid",withExtension:"gltf") {
+                    attachRig(example)
+                }
+            }.disabled(Bundle.main.url(forResource:"RigGrid",withExtension:"gltf") == nil)
+            if let rig {
+                Divider()
+                Text(verbatim:rigName)
+                Text("Session only")
+                Text("52 channels mapped")
+                Text(verbatim:String(format:String(localized:"%d vertices · %d triangles"),
+                                    rig.summary.vertices,rig.summary.triangles))
+                if rendererFailure != nil { Text("Metal unavailable. Showing the schematic.") }
+                Button("Remove Rig") {
+                    playing = false
+                    self.rig = nil
+                    rigName = ""
+                    rendererFailure = nil
+                    camera = Camera()
+                    mode = 0
+                }
+            }
+        }
+        .help("Preview a local glTF or GLB without attaching it to the document.")
+        .disabled(readingRig || exporting)
+    }
+
+    private func chooseRig() {
+        playing = false
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = ["gltf","glb"].map { UTType(filenameExtension:$0) ?? .data }
+        panel.message = String(localized:"Choose a self-contained rig with all 52 named morph targets.")
+        guard panel.runModal() == .OK,let url = panel.url else { return }
+        attachRig(url)
+    }
+
+    private func attachRig(_ url: URL) {
+        playing = false
+        readingRig = true
+        Task {
+            defer { readingRig = false }
+            do {
+                let candidate = try await Task.detached(priority:.userInitiated) {
+                    try FaceRig(contentsOf:url)
+                }.value
+                rig = candidate
+                rigName = url.lastPathComponent
+                rendererFailure = nil
+                camera = Camera()
+                mode = 1
+            } catch {
+                showRigError(error)
+            }
+        }
+    }
+
+    private func showRigError(_ error: any Error) {
+        if let issue = error as? StudioError {
+            let message = Bundle.main.localizedString(forKey:issue.message,value:issue.message,table:nil)
+            NSAlert(error:StudioError(message)).runModal()
+        } else {
+            NSAlert(error:error).runModal()
+        }
+    }
+
     private var speechMenu: some View {
         Menu("Speech", systemImage: document.project.speechData == nil ? "waveform" : "waveform.badge.checkmark") {
             Button("Embed Spoken WAV…", action: chooseSpeech)
@@ -210,12 +287,16 @@ struct Editor: View {
                 HStack(spacing:8) {
                     VStack(alignment:.leading,spacing:6) {
                         if showMetrics {
-                            StudioHUD(text: mode == 0 ? String(localized: "Stage · Schematic face, no asset needed") : String(localized: "Stage · 3D mask"))
+                            StudioHUD(text: mode == 0 ? String(localized: "Stage · Schematic face, no asset needed") :
+                                      (rig == nil ? String(localized:"Stage · 3D mask") : rigName+" · "+String(localized:"52 channels mapped")))
                         }
                         Group {
                             if mode == 0 { FaceSchematic(values:pose) }
                             else {
-                                Viewport(mesh:preview.mesh,revision:revision,camera:camera) { rendererFailure = $0 }
+                                Viewport(mesh:preview.mesh,revision:revision,camera:camera) { message in
+                                    rendererFailure = message
+                                    if rig != nil { mode = 0 }
+                                }
                                     .gesture(DragGesture().onChanged { value in
                                         let start = dragStart ?? camera
                                         dragStart = start
@@ -251,7 +332,7 @@ struct Editor: View {
                 Text(String(format: String(localized: "%.2f / %.2f s"), time*length, length)).monospacedDigit()
             }
             if analysing { Text("Analysing…") }
-            if busy || exporting || analysing { ProgressView().controlSize(.small) }
+            if busy || exporting || analysing || readingRig { ProgressView().controlSize(.small) }
             if exporting { Text("Exporting…") }
             else if let output {
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([output]) }
@@ -274,6 +355,9 @@ struct Editor: View {
             let job = Task.detached(priority: .userInitiated) {
                 let current = try cached ?? Engine.Session(input.project)
                 try Task.checkCancellation()
+                if let rig = input.rig {
+                    return (current,try current.preview(rig:rig,time:input.time))
+                }
                 return (current, current.preview(mode: 0, time: input.time))
             }
             let result = try await withTaskCancellationHandler { try await job.value } onCancel: { job.cancel() }
@@ -312,10 +396,13 @@ struct Editor: View {
         } catch { NSAlert(error: error).runModal() }
     }
 
-    private func save(_ format: String) {
+    private func save(_ format: String,on target: FaceRig? = nil) {
         playing = false
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = document.project.name + "." + format
+        panel.nameFieldStringValue = document.project.name + (target == nil ? "." : "-rig.") + format
+        if target != nil {
+            panel.message = String(localized:"Save to a new file. It includes the rig, its embedded assets and its existing animations.")
+        }
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let source = document.project
@@ -323,9 +410,15 @@ struct Editor: View {
         Task {
             defer { exporting = false }
             do {
-                try await Task.detached(priority: .userInitiated) { try Engine.export(source, as: format, to: url) }.value
+                try await Task.detached(priority: .userInitiated) {
+                    if let target { try target.export(source,to:url) }
+                    else { try Engine.export(source,as:format,to:url) }
+                }.value
                 output = url
-            } catch { NSAlert(error: error).runModal() }
+            } catch {
+                if target != nil { showRigError(error) }
+                else { NSAlert(error:error).runModal() }
+            }
         }
     }
 }

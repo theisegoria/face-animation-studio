@@ -15,6 +15,17 @@ int face_open(face_track *track, const void *bytes, size_t length);
 /* Output is 52 weights, head XYZ radians, left and right unit gaze XYZ. */
 int face_eval(const face_track *track, double seconds, float out[FACE_FLOATS]);
 
+/* Bind once by exact, case-sensitive target names. Extra targets are allowed.
+   The map owns no strings and can be reused across all tracks for this rig. */
+enum { FACE_MAX_TARGETS = 128 };
+typedef struct { uint32_t count, slot[FACE_SHAPES]; } face_morph_map;
+const char *face_shape_name(unsigned channel);
+int face_bind_morphs(face_morph_map *map, const char *const *names, size_t count);
+/* Start with the mesh's default weights. Unmapped entries remain unchanged.
+   The output and input pose must be separate arrays. */
+int face_apply_morphs(const face_morph_map *map, const float pose[FACE_FLOATS],
+                      float *weights, size_t capacity);
+
 /* Stateful, caller-owned gaze controller. World metres, XYZ radians, +Z forward.
    Targets are snapshots. Positions advance by velocity until replaced. */
 typedef struct { double x, y, z; } face_xyz;

@@ -10,6 +10,8 @@ Save the document to keep the source WAV and analysis. **Remove Speech** removes
 
 The default schematic uses live jaw, lip, eye and brow values. Choose **3D Mask** to inspect the procedural mesh and rotate it by dragging. **All** opens the 52-channel meter sheet. The phoneme, audio and curve lanes use the same playhead. Stress is marked on the phoneme boxes, and pauses leave gaps. Use the left and right arrows with the timeline focused to step one frame.
 
+Choose **Morph Rig → Open Morph Rig…** to inspect a [local glTF or GLB](Rigs.md) against the same playhead. The rig stays in the current window. Use **Export → Animated Rig…** to preserve the selected mesh and append a clip.
+
 Open **Pose tables** in the inspector to adjust individual channel weights for a viseme. Closure constraints still apply. **Save Style** writes `.facestyle` JSON with the language label, expression and behavior controls, and edited viseme weights. Reusing the style leaves the new line and any embedded speech intact. The language setting records the voice language for the style. Both languages use the same timed viseme vocabulary.
 
 English and Japanese interface resources are included. The Japanese catalog entries await language review. The timing regression covers all 1,801 samples of a simulated 30-second audio clock. Actual device latency and display scheduling require a live playback check.
@@ -76,6 +78,7 @@ The test suite compares streamed and offline poses sample for sample on the clos
 - The compact `.facetrack` is little-endian. Its 32-byte header and optional [v2 gaze metadata](Gaze.md) or [v3 sentence arcs](EmotionArcs.md) precede 61 binary32 values per frame. The first 52 are ARKit-named channels in the exact order in the [JSON schema](track.schema.json), then head X/Y/Z radians, left gaze X/Y/Z and right gaze X/Y/Z. +Y is up and +Z is forward. The reference mask applies X, then Y, then Z.
 - JSON stores the same metadata and samples. Converting a generated track through JSON preserves its bytes. CSV supplies seconds and all 61 named columns.
 - glTF 2.0 embeds the procedural mask, 52 linear morph targets, timed weight animation and quaternion head rotation. Target names are in `mesh.extras.targetNames`. Gaze motion is conveyed by the eye-look weights. Use FTRK or JSON for the explicit unit vectors. Linear morph addition can differ slightly from the procedural mask where controls interact.
+- The optional `--rig` argument to `bake` and `convert` writes those channels in the supplied rig’s target order. The [rig guide](Rigs.md) describes its supported geometry and matching C runtime binding.
 
 | Offset | Type | Meaning |
 | ---: | --- | --- |
