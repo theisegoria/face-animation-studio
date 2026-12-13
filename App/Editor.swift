@@ -59,6 +59,7 @@ struct Editor: View {
         }
         .toolbar {
             ToolbarItem { GameLinkButton(document:document) }
+            ToolbarItem { StudioHistoryButton(document:document) }
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Open Line…",systemImage:"doc") { playing = false; importing = true }
                     .keyboardShortcut("i",modifiers:[.command,.shift])

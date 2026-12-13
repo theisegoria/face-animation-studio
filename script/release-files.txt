@@ -2,9 +2,11 @@ CONTRIBUTING.md
 Examples/Arc.txt
 Examples/Closures.chunks.jsonl
 Examples/Closures.speech-info.json
+Examples/History.faceproject
 Examples/LiveFace/README.md
 Examples/LiveFace/host.c
 Examples/Moving.targets.json
+Examples/Performance.facestyle
 Examples/Reactions.json
 Examples/Sample.faceproject
 Examples/Silent.json
@@ -27,5 +29,7 @@ docs/Reactions.md
 docs/Release.md
 docs/Roadmap.md
 docs/STUDIOLINK.md
+docs/STUDIO_PROJECT.md
+docs/StyleHistory.md
 docs/Version-0.2.md
 docs/track.schema.json

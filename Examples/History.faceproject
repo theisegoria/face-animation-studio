@@ -1,0 +1,65 @@
+{"suite":{"createdWith":"0.1.0","format":"studio.project","history":{"head":{"activeSHA256":"c14d6b49c228f34fd973817e66889ed6dc552b5218f4259545c920a5ee0b4045","base":{"bytes":266,"parts":["9ff4228219471fc50d86667b272091c17a4c62a79ae40e84610334a7e6bc9b29"],"references":[],"sha256":"9ff4228219471fc50d86667b272091c17a4c62a79ae40e84610334a7e6bc9b29"},"budget":2147483648,"cursor":3,"highWater":4,"journalSHA256":"b54bc6ee3956ae46f99ae25329a59f781cfaa692928aada065adf257dc013538","lineHashes":["ee7b901c940f1cf773aa719ab4d35759201f82d22c59a0c2ae4384e33a01d3dd","08f12e0092105fd687e6599fb0926bb6f24ddb0a0b6118b918531f046dcb679b","9c48b3e282f66cda96a58a67c07327ce72b0c5af75633bda25e5685a956f1c58","b6cc95ab94c0dcc20bc192ac9e15de661394d3f8cc6f3b3662c1cf8ae264639c"],"original":{"bytes":266,"parts":["9ff4228219471fc50d86667b272091c17a4c62a79ae40e84610334a7e6bc9b29"],"references":[],"sha256":"9ff4228219471fc50d86667b272091c17a4c62a79ae40e84610334a7e6bc9b29"},"stepCount":4},"journal":"{\"after\":{\"bytes\":255,\"parts\":[\"d24ef407943fdbf99312c78164f063a556698e7ae0774efc958295eb3e5b8b53\"],\"references\":[],\"sha256\":\"d24ef407943fdbf99312c78164f063a556698e7ae0774efc958295eb3e5b8b53\"},\"before\":{\"bytes\":266,\"parts\":[\"9ff4228219471fc50d86667b272091c17a4c62a79ae40e84610334a7e6bc9b29\"],\"references\":[],\"sha256\":\"9ff4228219471fc50d86667b272091c17a4c62a79ae40e84610334a7e6bc9b29\"},\"op\":\"Choose the surprise expression\",\"params\":{},\"seq\":1}\n{\"after\":{\"bytes\":344,\"parts\":[\"08b2533ad289b38de8a91b4dc7df60ff50c04c18b3a4ac1f3f87eef59f1aea55\"],\"references\":[],\"sha256\":\"08b2533ad289b38de8a91b4dc7df60ff50c04c18b3a4ac1f3f87eef59f1aea55\"},\"before\":{\"bytes\":255,\"parts\":[\"d24ef407943fdbf99312c78164f063a556698e7ae0774efc958295eb3e5b8b53\"],\"references\":[],\"sha256\":\"d24ef407943fdbf99312c78164f063a556698e7ae0774efc958295eb3e5b8b53\"},\"op\":\"Adjust the open vowel pose\",\"params\":{},\"seq\":2}\n{\"after\":{\"bytes\":1006,\"parts\":[\"c14d6b49c228f34fd973817e66889ed6dc552b5218f4259545c920a5ee0b4045\"],\"references\":[],\"sha256\":\"c14d6b49c228f34fd973817e66889ed6dc552b5218f4259545c920a5ee0b4045\"},\"before\":{\"bytes\":344,\"parts\":[\"08b2533ad289b38de8a91b4dc7df60ff50c04c18b3a4ac1f3f87eef59f1aea55\"],\"references\":[],\"sha256\":\"08b2533ad289b38de8a91b4dc7df60ff50c04c18b3a4ac1f3f87eef59f1aea55\"},\"op\":\"Track the moving targets\",\"params\":{},\"seq\":3}\n{\"after\":{\"bytes\":1499,\"parts\":[\"a398aae92bc3d06a627b98ef488ed0d64d17d43d4fbd1db75c40abcd367d6988\"],\"references\":[],\"sha256\":\"a398aae92bc3d06a627b98ef488ed0d64d17d43d4fbd1db75c40abcd367d6988\"},\"before\":{\"bytes\":1006,\"parts\":[\"c14d6b49c228f34fd973817e66889ed6dc552b5218f4259545c920a5ee0b4045\"],\"references\":[],\"sha256\":\"c14d6b49c228f34fd973817e66889ed6dc552b5218f4259545c920a5ee0b4045\"},\"op\":\"Add a timed reaction sequence\",\"params\":{},\"seq\":4}\n","objects":{"08b2533ad289b38de8a91b4dc7df60ff50c04c18b3a4ac1f3f87eef59f1aea55":"ewogICJmb3JtYXQiOiAiaW8uZ2l0aHViLnRoZWlzZWdvcmlhLmZhY2VhbmltYXRpb25zdHVkaW8iLAogICJuYW1lIjogIkhlbGxvIHRoZXJlIiwKICAicG9zZUVkaXRzIjogewogICAgImFhIjogewogICAgICAiamF3T3BlbiI6IDAuNDgsCiAgICAgICJtb3V0aFB1Y2tlciI6IDAuMTUKICAgIH0KICB9LAogICJ2YWx1ZXMiOiB7CiAgICAiYmxpbmsiOiAxNywKICAgICJlbW90aW9uIjogNSwKICAgICJnYXplIjogMC42LAogICAgImhlYWQiOiAwLjcsCiAgICAiaW50ZW5zaXR5IjogMC42NSwKICAgICJqYXciOiAxLAogICAgImxpcCI6IDEsCiAgICAic2VlZCI6IDQyCiAgfSwKICAidmVyc2lvbiI6IDEKfQo=","9ff4228219471fc50d86667b272091c17a4c62a79ae40e84610334a7e6bc9b29":"ewogICJmb3JtYXQiIDogImlvLmdpdGh1Yi50aGVpc2Vnb3JpYS5mYWNlYW5pbWF0aW9uc3R1ZGlvIiwKICAibmFtZSIgOiAiSGVsbG8gdGhlcmUiLAogICJ2YWx1ZXMiIDogewogICAgImJsaW5rIiA6IDE3LAogICAgImVtb3Rpb24iIDogMSwKICAgICJnYXplIiA6IDAuNiwKICAgICJoZWFkIiA6IDAuNywKICAgICJpbnRlbnNpdHkiIDogMC42NSwKICAgICJqYXciIDogMSwKICAgICJsaXAiIDogMSwKICAgICJzZWVkIiA6IDQyCiAgfSwKICAidmVyc2lvbiIgOiAxCn0=","a398aae92bc3d06a627b98ef488ed0d64d17d43d4fbd1db75c40abcd367d6988":"ewogICJmb3JtYXQiOiAiaW8uZ2l0aHViLnRoZWlzZWdvcmlhLmZhY2VhbmltYXRpb25zdHVkaW8iLAogICJnYXplVGFyZ2V0cyI6IFsKICAgIHsKICAgICAgInRhcmdldHMiOiBbCiAgICAgICAgewogICAgICAgICAgImlkIjogMSwKICAgICAgICAgICJwb3NpdGlvbiI6IFsKICAgICAgICAgICAgLTAuOCwKICAgICAgICAgICAgMC4wNSwKICAgICAgICAgICAgMgogICAgICAgICAgXSwKICAgICAgICAgICJzYWxpZW5jZSI6IDEsCiAgICAgICAgICAidmVsb2NpdHkiOiBbCiAgICAgICAgICAgIDAuNywKICAgICAgICAgICAgMC4xMiwKICAgICAgICAgICAgMAogICAgICAgICAgXQogICAgICAgIH0KICAgICAgXSwKICAgICAgInRpbWUiOiAwCiAgICB9LAogICAgewogICAgICAidGFyZ2V0cyI6IFsKICAgICAgICB7CiAgICAgICAgICAiaWQiOiAyLAogICAgICAgICAgInBvc2l0aW9uIjogWwogICAgICAgICAgICAxLjUsCiAgICAgICAgICAgIDAuMzIsCiAgICAgICAgICAgIDIKICAgICAgICAgIF0sCiAgICAgICAgICAic2FsaWVuY2UiOiAxLAogICAgICAgICAgInZlbG9jaXR5IjogWwogICAgICAgICAgICAtMC4zNSwKICAgICAgICAgICAgLTAuNCwKICAgICAgICAgICAgMAogICAgICAgICAgXQogICAgICAgIH0KICAgICAgXSwKICAgICAgInRpbWUiOiAxCiAgICB9LAogICAgewogICAgICAidGFyZ2V0cyI6IFtdLAogICAgICAidGltZSI6IDEuOAogICAgfQogIF0sCiAgIm5hbWUiOiAiSGVsbG8gdGhlcmUiLAogICJwb3NlRWRpdHMiOiB7CiAgICAiYWEiOiB7CiAgICAgICJqYXdPcGVuIjogMC40OCwKICAgICAgIm1vdXRoUHVja2VyIjogMC4xNQogICAgfQogIH0sCiAgInJlYWN0aW9uQ3VlcyI6IFsKICAgIHsKICAgICAgImludGVuc2l0eSI6IDEsCiAgICAgICJraW5kIjogInN0YXJ0bGUiLAogICAgICAidGltZSI6IDAuMDI1CiAgICB9LAogICAgewogICAgICAiaW50ZW5zaXR5IjogMC44LAogICAgICAia2luZCI6ICJmZWFyIiwKICAgICAgInRpbWUiOiAwLjI2CiAgICB9LAogICAgewogICAgICAiaW50ZW5zaXR5IjogMC44NSwKICAgICAgImtpbmQiOiAicGFpbl9oaXQiLAogICAgICAidGltZSI6IDAuNjQKICAgIH0sCiAgICB7CiAgICAgICJpbnRlbnNpdHkiOiAwLjYsCiAgICAgICJraW5kIjogInBhaW4iLAogICAgICAidGltZSI6IDAuOQogICAgfSwKICAgIHsKICAgICAgImludGVuc2l0eSI6IDAsCiAgICAgICJraW5kIjogImZlYXIiLAogICAgICAidGltZSI6IDEuMgogICAgfSwKICAgIHsKICAgICAgImludGVuc2l0eSI6IDAsCiAgICAgICJraW5kIjogInBhaW4iLAogICAgICAidGltZSI6IDEuNDUKICAgIH0KICBdLAogICJ2YWx1ZXMiOiB7CiAgICAiYmxpbmsiOiAxNywKICAgICJlbW90aW9uIjogNSwKICAgICJnYXplIjogMC42LAogICAgImhlYWQiOiAwLjcsCiAgICAiaW50ZW5zaXR5IjogMC42NSwKICAgICJqYXciOiAxLAogICAgImxpcCI6IDEsCiAgICAic2VlZCI6IDQyCiAgfSwKICAidmVyc2lvbiI6IDIKfQo=","c14d6b49c228f34fd973817e66889ed6dc552b5218f4259545c920a5ee0b4045":"ewogICJmb3JtYXQiOiAiaW8uZ2l0aHViLnRoZWlzZWdvcmlhLmZhY2VhbmltYXRpb25zdHVkaW8iLAogICJnYXplVGFyZ2V0cyI6IFsKICAgIHsKICAgICAgInRhcmdldHMiOiBbCiAgICAgICAgewogICAgICAgICAgImlkIjogMSwKICAgICAgICAgICJwb3NpdGlvbiI6IFsKICAgICAgICAgICAgLTAuOCwKICAgICAgICAgICAgMC4wNSwKICAgICAgICAgICAgMgogICAgICAgICAgXSwKICAgICAgICAgICJzYWxpZW5jZSI6IDEsCiAgICAgICAgICAidmVsb2NpdHkiOiBbCiAgICAgICAgICAgIDAuNywKICAgICAgICAgICAgMC4xMiwKICAgICAgICAgICAgMAogICAgICAgICAgXQogICAgICAgIH0KICAgICAgXSwKICAgICAgInRpbWUiOiAwCiAgICB9LAogICAgewogICAgICAidGFyZ2V0cyI6IFsKICAgICAgICB7CiAgICAgICAgICAiaWQiOiAyLAogICAgICAgICAgInBvc2l0aW9uIjogWwogICAgICAgICAgICAxLjUsCiAgICAgICAgICAgIDAuMzIsCiAgICAgICAgICAgIDIKICAgICAgICAgIF0sCiAgICAgICAgICAic2FsaWVuY2UiOiAxLAogICAgICAgICAgInZlbG9jaXR5IjogWwogICAgICAgICAgICAtMC4zNSwKICAgICAgICAgICAgLTAuNCwKICAgICAgICAgICAgMAogICAgICAgICAgXQogICAgICAgIH0KICAgICAgXSwKICAgICAgInRpbWUiOiAxCiAgICB9LAogICAgewogICAgICAidGFyZ2V0cyI6IFtdLAogICAgICAidGltZSI6IDEuOAogICAgfQogIF0sCiAgIm5hbWUiOiAiSGVsbG8gdGhlcmUiLAogICJwb3NlRWRpdHMiOiB7CiAgICAiYWEiOiB7CiAgICAgICJqYXdPcGVuIjogMC40OCwKICAgICAgIm1vdXRoUHVja2VyIjogMC4xNQogICAgfQogIH0sCiAgInZhbHVlcyI6IHsKICAgICJibGluayI6IDE3LAogICAgImVtb3Rpb24iOiA1LAogICAgImdhemUiOiAwLjYsCiAgICAiaGVhZCI6IDAuNywKICAgICJpbnRlbnNpdHkiOiAwLjY1LAogICAgImphdyI6IDEsCiAgICAibGlwIjogMSwKICAgICJzZWVkIjogNDIKICB9LAogICJ2ZXJzaW9uIjogMgp9Cg==","d24ef407943fdbf99312c78164f063a556698e7ae0774efc958295eb3e5b8b53":"ewogICJmb3JtYXQiOiAiaW8uZ2l0aHViLnRoZWlzZWdvcmlhLmZhY2VhbmltYXRpb25zdHVkaW8iLAogICJuYW1lIjogIkhlbGxvIHRoZXJlIiwKICAidmFsdWVzIjogewogICAgImJsaW5rIjogMTcsCiAgICAiZW1vdGlvbiI6IDUsCiAgICAiZ2F6ZSI6IDAuNiwKICAgICJoZWFkIjogMC43LAogICAgImludGVuc2l0eSI6IDAuNjUsCiAgICAiamF3IjogMSwKICAgICJsaXAiOiAxLAogICAgInNlZWQiOiA0MgogIH0sCiAgInZlcnNpb24iOiAxCn0K"}},"projectId":"27121223-A1DC-4BD9-9309-EDC4FCA87A2F","references":[],"schemaVersion":1,"tool":"face-animation","toolFormatVersion":2},
+  "format": "io.github.theisegoria.faceanimationstudio",
+  "gazeTargets": [
+    {
+      "targets": [
+        {
+          "id": 1,
+          "position": [
+            -0.8,
+            0.05,
+            2
+          ],
+          "salience": 1,
+          "velocity": [
+            0.7,
+            0.12,
+            0
+          ]
+        }
+      ],
+      "time": 0
+    },
+    {
+      "targets": [
+        {
+          "id": 2,
+          "position": [
+            1.5,
+            0.32,
+            2
+          ],
+          "salience": 1,
+          "velocity": [
+            -0.35,
+            -0.4,
+            0
+          ]
+        }
+      ],
+      "time": 1
+    },
+    {
+      "targets": [],
+      "time": 1.8
+    }
+  ],
+  "name": "Hello there",
+  "poseEdits": {
+    "aa": {
+      "jawOpen": 0.48,
+      "mouthPucker": 0.15
+    }
+  },
+  "values": {
+    "blink": 17,
+    "emotion": 5,
+    "gaze": 0.6,
+    "head": 0.7,
+    "intensity": 0.65,
+    "jaw": 1,
+    "lip": 1,
+    "seed": 42
+  },
+  "version": 2
+}

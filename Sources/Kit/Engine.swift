@@ -120,6 +120,7 @@ public enum Engine {
       stream <chunks.jsonl|-> [--emotion <name>] [--seed <number>] [--reactions <events.json>] [--style <settings.facestyle>]
       inspect <line.facetrack>
       convert <line.facetrack> --out <line.json|line.csv|line.gltf>
+      \(FaceStyleHistory.usage)
       Emotions in order: \(emotions.joined(separator: ", ")).
     """
 }

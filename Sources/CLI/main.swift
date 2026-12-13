@@ -11,6 +11,7 @@ let usage = """
 \(Engine.help)
 \(StudioBench.usage)
 \(StudioLink.usage)
+\(HistoryCommand.usage)
 """
 
 func read(_ path: String) throws -> Project {
@@ -18,6 +19,19 @@ func read(_ path: String) throws -> Project {
 }
 
 func execute() throws -> String {
+    if args.first == "history" {
+        return try HistoryCommand.run(Array(args.dropFirst()),tool:Studio.cli,
+                                      extensions:[Studio.projectExtension,"facestyle"]) { bytes,ext in
+            if ext == "facestyle" {
+                _ = try FaceStyle.read(bytes)
+            } else if ext.isEmpty, let object = try JSONSerialization.jsonObject(with:bytes) as? [String:Any],
+                      object["format"] == nil {
+                _ = try FaceStyle.read(bytes)
+            } else {
+                _ = try Project.read(bytes)
+            }
+        }
+    }
     if args.first == "link" { return try StudioLink.run(Array(args.dropFirst()),tool:Studio.cli) }
     if args.first == "bench" { return try StudioBench.run(Array(args.dropFirst())) }
     switch args.first {

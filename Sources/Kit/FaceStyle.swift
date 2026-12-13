@@ -21,15 +21,19 @@ public struct FaceStyle: Codable, Sendable, Equatable {
         Performer.articulate(&p, token, 1, 1)
         return (token,p.values.prefix(52).map(Double.init))
     })
-    public let version: Int
+    public private(set) var version: Int
     public var language: String
     public var values: [String:Double]
     public var poses: [String:[String:Double]]
     /// Version 2 adds controller settings only. World snapshots stay in the project.
-    public var emotionLexicons: [String:EmotionLexicon]?
-    public var gaze: GazeSettings?
+    public var emotionLexicons: [String:EmotionLexicon]? { didSet { version = requiredVersion } }
+    public var gaze: GazeSettings? { didSet { version = requiredVersion } }
     /// Per-kind envelopes and poses. Timed state and event inputs are kept in the project.
-    public var reactions: [String: ReactionStyle]?
+    public var reactions: [String: ReactionStyle]? { didSet { version = requiredVersion } }
+
+    private var requiredVersion: Int {
+        emotionLexicons == nil ? (gaze == nil && reactions == nil ? 1 : 2) : 3
+    }
 
     public init(project: Project) {
         gaze = project.gazeSettings
@@ -42,7 +46,7 @@ public struct FaceStyle: Codable, Sendable, Equatable {
     }
 
     func validate() throws {
-        guard version == (emotionLexicons == nil ? (gaze == nil && reactions == nil ? 1 : 2) : 3), ["en","ja"].contains(language) else { throw StudioError("Unknown style version or language.") }
+        guard version == requiredVersion, ["en","ja"].contains(language) else { throw StudioError("Unknown style version or language.") }
         for (label,words) in emotionLexicons ?? [:] {
             guard Engine.emotions.contains(label) else { throw StudioError("Unknown lexicon emotion.") }
             try words.validate()
@@ -68,9 +72,26 @@ public struct FaceStyle: Codable, Sendable, Equatable {
         return try encoder.encode(self)
     }
 
-    public static func applying(_ data: Data, to project: Project) throws -> Project {
+    /// Read either a legacy standalone style or the active state of a journal.
+    public static func read(_ data: Data) throws -> FaceStyle {
+        try FaceStyleHistory(data:data).style
+    }
+
+    static func decodeCurrent(_ data: Data) throws -> FaceStyle {
+        // A renamed line document must never become a style's before-image.
+        let lineKeys: Set<String> = ["input","inputName","speechData","speechName","features",
+                                     "gazeTargets","reactionCues","emotionText"]
+        guard let fields = try JSONSerialization.jsonObject(with:data) as? [String:Any],
+              lineKeys.isDisjoint(with:fields.keys) else {
+            throw StudioError("Save a standalone style without dialogue, audio or timed cues.")
+        }
         let style = try JSONDecoder().decode(Self.self, from: data)
         try style.validate()
+        return style
+    }
+
+    public static func applying(_ data: Data, to project: Project) throws -> Project {
+        let style = try read(data)
         var next = project
         next.values = style.values
         next.language = style.language

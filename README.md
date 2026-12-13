@@ -44,6 +44,26 @@ mkdir -p build
 
 [Engine guide](docs/Engine.md) · [Runtime](Runtime) · [Architecture and roadmap](docs/Roadmap.md) · [Contributing](CONTRIBUTING.md) · [Packaging](docs/Release.md)
 
+## Project history
+
+After an edit, choose **Keep History** to save undo and redo with the `.faceproject` file. Use **Project History** in the toolbar to inspect edits, change the storage limit or relink a moved asset. Try editing a pose or a reaction. The CLI also edits [standalone styles](docs/StyleHistory.md) independently of a dialogue line, its timing and audio.
+
+Open a writable copy of [History.faceproject](Examples/History.faceproject) to try it. Three edits are active. Choose **Edit → Redo** for “Add a timed reaction sequence”, then undo to return to the saved state.
+
+The standalone [Performance.facestyle](Examples/Performance.facestyle) example has its own four-step history. Try `face-animation history list Examples/Performance.facestyle`.
+
+A project with history may contain deleted data. Use the [history commands](docs/STUDIO_PROJECT.md) to make a clean copy of the current content before sharing.
+
+```sh
+mkdir -p build
+work=$(mktemp -d "$PWD/build/history-demo.XXXXXXXX")
+swift build -c release --product face-animation
+cli=.build/release/face-animation
+"$cli" history init Examples/Sample.faceproject --out "$work/Working.faceproject"
+"$cli" history verify "$work/Working.faceproject"
+"$cli" history extract "$work/Working.faceproject" --out "$work/Current.faceproject"
+```
+
 ## Send to Game
 
 Use **Send to Game** (⌥⌘L) to publish a snapshot into a local development channel. The [Studio Link guide](docs/STUDIOLINK.md) covers optional sending after save, file transfer and host acknowledgements. This tool supports `.facetrack` tracks and `.facestyle` presets. The [Live Face example](Examples/LiveFace/README.md) shows an actual 60 Hz host swapping tracks and keeping the previous pose through rejected updates. Run `./script/test_live_face.sh` to exercise it.

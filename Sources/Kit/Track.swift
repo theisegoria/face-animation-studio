@@ -144,6 +144,7 @@ extension Engine {
     }
 
     public static func run(_ args: [String]) throws -> String {
+        if args.first == "style-edit" { return try FaceStyleHistory.run(Array(args.dropFirst())) }
         guard args.count >= 2 else { throw StudioError(help) }
         if args[0] == "stream" { return try streamCommand(args) }
         let source = URL(fileURLWithPath: args[1])
