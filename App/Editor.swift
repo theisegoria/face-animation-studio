@@ -20,7 +20,8 @@ struct Editor: View {
     @State private var playing = false
     @State private var camera = Camera()
     @State private var dragStart: Camera?
-    @State private var inspector = true
+    @SceneStorage("showInspector") private var inspector = true
+    @State private var allChannels = false
     @State private var importing = false
     @State private var failure: String?
     @State private var rendererFailure: String?
@@ -39,54 +40,60 @@ struct Editor: View {
         })
     }
 
-    private var request: Request { Request(project: document.project, mode: mode, time: time) }
+    private var request: Request { Request(project: document.project, mode: mode, time: mode == 0 ? 0 : time) }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Image(systemName: Studio.symbol).foregroundStyle(Color.studio).font(.title2)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(document.project.name).font(.headline).lineLimit(1)
-                    Text(document.project.inputName ?? Workspace.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer()
-                Picker("Display", selection: $mode) {
-                    ForEach(Engine.modes, id: \.self) { title in
-                        Text(title).tag(Engine.modes.firstIndex(of: title) ?? 0)
-                    }
-                }.pickerStyle(.segmented).labelsHidden().fixedSize()
-            }.padding(.horizontal, 18).padding(.vertical, 12)
-            Divider()
             stage
-            if let preview, !preview.curves.isEmpty {
-                Signals(data: preview.curves, labels: preview.labels, time: seek)
-                    .frame(height: 106).padding(.horizontal, 16).padding(.vertical, 10)
+            if let session, failure == nil {
+                PerformanceTimeline(session: session, title: document.project.name, time: seek, chooseSpeech: chooseSpeech)
+                    .padding(.horizontal,14).padding(.vertical,8)
                 Divider()
             }
             statusBar
         }
+        .navigationSubtitle(document.project.inputName ?? "hello_there.speech-info.json")
         .inspector(isPresented: $inspector) {
             Controls(document: document)
-                .inspectorColumnWidth(min: 245, ideal: 285, max: 380)
+                .inspectorColumnWidth(min: 226, ideal: Theme.Size.inspector, max: 355)
         }
         .toolbar {
-            if !Engine.inputExtensions.isEmpty {
-                Button("Import", systemImage: "square.and.arrow.down") { playing = false; importing = true }
-                    .help("Import " + Engine.inputExtensions.joined(separator: ", "))
-                    .keyboardShortcut("i", modifiers: [.command, .shift])
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Open Line…",systemImage:"doc") { playing = false; importing = true }
+                    .keyboardShortcut("i",modifiers:[.command,.shift])
+                speechMenu
+                Menu("Export", systemImage: "square.and.arrow.up") {
+                    Button("Face Track…") { save("facetrack") }.keyboardShortcut("e", modifiers:.command)
+                    Button("glTF Animation…") { save("gltf") }
+                    Button("Channel Table…") { save("csv") }
+                    Button("Track JSON…") { save("json") }
+                }.disabled(exporting || failure != nil || preview == nil)
+                Button("Inspector",systemImage:"sidebar.right") { inspector.toggle() }
+                Picker("Stage", selection: $mode) {
+                    Text("Schematic").tag(0)
+                    Text("3D Mask").tag(1)
+                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                Button(LocalizedStringKey(playing ? "Pause" : "Play"),systemImage:playing ? "pause.fill" : "play.fill") { playing.toggle() }
+                    .primaryStudioAction().keyboardShortcut(.return,modifiers:.command)
+                    .disabled(preview == nil || failure != nil)
             }
-            speechMenu
-            Button("Reset Camera", systemImage: "viewfinder") { camera = Camera() }
-                .keyboardShortcut("0", modifiers: .command)
-            Menu("Export", systemImage: "square.and.arrow.up") {
-                Button("Face Track…") { save("facetrack") }
-                    .keyboardShortcut("e", modifiers: [.command, .shift])
-                Button("glTF Animation…") { save("gltf") }
-                Button("Channel Table…") { save("csv") }
-                Button("Track JSON…") { save("json") }
-            }
-            .disabled(exporting || failure != nil || preview == nil)
-            Button("Inspector", systemImage: "sidebar.right") { inspector.toggle() }
+        }
+        .sheet(isPresented:$allChannels) {
+            VStack(alignment:.leading,spacing:14) {
+                HStack {
+                    Text("All 52 channels").font(.headline)
+                    Spacer()
+                    Button("Done") { allChannels = false }.keyboardShortcut(.defaultAction)
+                }
+                if let session {
+                    let pose = session.pose(at:time)
+                    ScrollView {
+                        LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:12) {
+                            ForEach(FaceStyle.channels,id:\.self) { name in ChannelMeter(name:name,values:pose).padding(.horizontal,6) }
+                        }
+                    }
+                }
+            }.padding(20).frame(width:550,height:500)
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: Engine.inputExtensions.map { UTType(filenameExtension: $0) ?? .data }) { result in
             do {
@@ -115,7 +122,7 @@ struct Editor: View {
             do {
                 let speech = try AVAudioPlayer(data: data)
                 speech.currentTime = min(start, speech.duration)
-                guard speech.play() else { throw StudioError("Could not start speech playback.") }
+                guard speech.play() else { throw StudioError(String(localized: "Could not start speech playback.")) }
                 player = speech
             } catch {
                 playing = false
@@ -127,16 +134,17 @@ struct Editor: View {
         let clock = ContinuousClock()
         let began = clock.now
         while !Task.isCancelled {
-            do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+            do { try await Task.sleep(for: .milliseconds(mode == 0 ? 8 : 16)) } catch { return }
             let elapsed = began.duration(to: clock.now).components
             let wallTime = start + Double(elapsed.seconds) + Double(elapsed.attoseconds) * 1e-18
-            let seconds = player.flatMap { $0.isPlaying ? $0.currentTime : nil } ?? wallTime
-            if seconds >= length {
+            let audioTime = player.flatMap { $0.isPlaying ? $0.currentTime : nil }
+            let progress = PlaybackClock.progress(wallTime: wallTime, audioTime: audioTime, duration: length)
+            if progress >= 1 {
                 time = 1
                 playing = false
                 break
             }
-            if !busy { time = seconds / length }
+            if !busy || mode == 0 { time = progress }
         }
     }
 
@@ -163,7 +171,7 @@ struct Editor: View {
         playing = false
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.wav]
-        panel.message = "Embed a matching 24 kHz mono PCM16 spoken line in the project."
+        panel.message = String(localized: "Embed a matching 24 kHz mono PCM16 spoken line in the project.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let source = document.project
         analysing = true
@@ -177,7 +185,7 @@ struct Editor: View {
                     return try Engine.attachingSpeech(data, named: url.lastPathComponent, to: source)
                 }.value
                 guard document.project == source else {
-                    throw StudioError("The line changed during analysis. Attach the matching speech again.")
+                    throw StudioError(String(localized: "The line changed during analysis. Attach the matching speech again."))
                 }
                 document.change(updated, undo: undo, name: "Embed Speech")
                 muted = false
@@ -188,56 +196,57 @@ struct Editor: View {
 
     private var stage: some View {
         ZStack {
-            Color(white: 0.10)
-            if let preview {
-                Viewport(mesh: preview.mesh, revision: revision, camera: camera) { rendererFailure = $0 }
-                    .accessibilityLabel("\(document.project.name), \(Engine.modes[mode])")
-                    .gesture(DragGesture().onChanged { value in
-                        let start = dragStart ?? camera
-                        dragStart = start
-                        camera.yaw = start.yaw + value.translation.width * 0.008
-                        camera.pitch = max(-1.55, min(1.55, start.pitch + value.translation.height * 0.008))
-                    }.onEnded { _ in dragStart = nil })
-                    .onTapGesture(count: 2) { camera = Camera() }
-            }
-            if let issue = rendererFailure ?? failure {
-                ContentUnavailableView("Preview unavailable", systemImage: "exclamationmark.triangle", description: Text(issue))
-                    .preferredColorScheme(.dark)
-            } else if preview == nil { ProgressView().controlSize(.large) }
-        }
-        .overlay(alignment: .topLeading) {
-            if showMetrics, let preview, failure == nil {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(preview.metrics, id: \.0) { pair in
-                        HStack(spacing: 12) {
-                            Text(pair.0).foregroundStyle(.white.opacity(0.68))
-                            Text(pair.1).monospacedDigit().foregroundStyle(.white)
+            Theme.viewportBackground
+            if let issue = failure ?? (mode == 1 ? rendererFailure : nil) {
+                ContentUnavailableView("Preview unavailable",systemImage:"exclamationmark.triangle",description:Text(LocalizedStringKey(issue)))
+                    .environment(\.colorScheme,.dark)
+            } else if let session, let preview {
+                let pose = session.pose(at:time)
+                let description = session.description(at:time).components(separatedBy: ", ").map {
+                    Bundle.main.localizedString(forKey: $0, value: $0, table: nil)
+                }.joined(separator: " · ")
+                HStack(spacing:8) {
+                    VStack(alignment:.leading,spacing:6) {
+                        if showMetrics {
+                            StudioHUD(text: mode == 0 ? String(localized: "Stage · Schematic face, no asset needed") : String(localized: "Stage · 3D mask"))
                         }
-                    }
-                }
-                .font(.caption).padding(12)
-                .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 10)).padding(14).allowsHitTesting(false)
-            }
-        }
-        .overlay(alignment: .bottomLeading) {
-            if hints, preview != nil, failure == nil {
-                Text("Drag to orbit  ·  Double-click to reset").font(.caption)
-                    .foregroundStyle(.white.opacity(0.65)).padding(14).allowsHitTesting(false)
-            }
-        }
+                        Group {
+                            if mode == 0 { FaceSchematic(values:pose) }
+                            else {
+                                Viewport(mesh:preview.mesh,revision:revision,camera:camera) { rendererFailure = $0 }
+                                    .gesture(DragGesture().onChanged { value in
+                                        let start = dragStart ?? camera
+                                        dragStart = start
+                                        camera.yaw = start.yaw + value.translation.width * 0.008
+                                        camera.pitch = max(-1.55,min(1.55,start.pitch+value.translation.height*0.008))
+                                    }.onEnded { _ in dragStart = nil })
+                                    .onTapGesture(count:2) { camera = Camera() }
+                            }
+                        }.frame(maxWidth:.infinity,maxHeight:.infinity)
+                            .accessibilityElement(children:.ignore).accessibilityLabel(description)
+                        Label(description,systemImage:"person.wave.2").font(.caption).foregroundStyle(Theme.hudText)
+                            .accessibilityHidden(true)
+                    }.padding(.vertical,6)
+                    ScrollView {
+                        ChannelMeters(values:pose,all:$allChannels)
+                    }.frame(width:190)
+                }.padding(Theme.Spacing.inspector)
+            } else { ProgressView().controlSize(.large) }
+        }.clipShape(RoundedRectangle(cornerRadius:Theme.Radius.viewportPanel))
+            .padding(Theme.Spacing.content)
     }
 
     private var statusBar: some View {
         HStack(spacing: 12) {
             if Workspace.animated {
-                Button(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
+                Button(LocalizedStringKey(playing ? "Pause" : "Play"), systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
                     .labelStyle(.iconOnly).keyboardShortcut(.space, modifiers: [])
                     .disabled(preview == nil || failure != nil)
                 Button("Return to Start", systemImage: "backward.end.fill") { seek.wrappedValue = 0 }
                     .labelStyle(.iconOnly)
                 Slider(value: seek, in: 0...1) { Text("Playback") }.frame(maxWidth: 220)
                 let length = preview?.duration ?? 0
-                Text(String(format: "%.2f / %.2f s", time*length, length)).monospacedDigit()
+                Text(String(format: String(localized: "%.2f / %.2f s"), time*length, length)).monospacedDigit()
             }
             if analysing { Text("Analysing…") }
             if busy || exporting || analysing { ProgressView().controlSize(.small) }
@@ -246,9 +255,12 @@ struct Editor: View {
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([output]) }
             }
             Spacer()
-            Image(systemName: "magnifyingglass")
-            Slider(value: $camera.zoom, in: 0.35...3) { Text("Zoom") }.frame(width: 110)
-            Text(camera.zoom, format: .percent.precision(.fractionLength(0))).monospacedDigit().frame(width: 42)
+            if mode == 1 {
+                Button("Reset Camera",systemImage:"viewfinder") { camera = Camera() }
+                    .labelStyle(.iconOnly).keyboardShortcut("0",modifiers:.command)
+                Slider(value: $camera.zoom, in: 0.35...3) { Text("Zoom") }.frame(width: 110)
+                Text(camera.zoom, format: .percent.precision(.fractionLength(0))).monospacedDigit()
+            }
         }.font(.callout).controlSize(.small).padding(.horizontal, 16).frame(height: 42)
     }
 
@@ -260,7 +272,7 @@ struct Editor: View {
             let job = Task.detached(priority: .userInitiated) {
                 let current = try cached ?? Engine.Session(input.project)
                 try Task.checkCancellation()
-                return (current, current.preview(mode: input.mode, time: input.time))
+                return (current, current.preview(mode: 0, time: input.time))
             }
             let result = try await withTaskCancellationHandler { try await job.value } onCancel: { job.cancel() }
             try Task.checkCancellation()

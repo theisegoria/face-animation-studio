@@ -117,8 +117,11 @@ struct Viewport: NSViewRepresentable {
         } catch {
             result = "Sample failed: \(error.localizedDescription)\n"
         }
+        try? String(ProcessInfo.processInfo.processIdentifier).write(toFile: receipt + ".pid", atomically: true, encoding: .utf8)
         try? result.write(toFile: receipt, atomically: true, encoding: .utf8)
-        Task { @MainActor in NSApplication.shared.terminate(nil) }
+        // This debug-only process is dedicated to the copied fixture. AppKit can
+        // defer quit requests made during document loading indefinitely.
+        exit(result.hasPrefix("Sample: Metal frame completed") ? EXIT_SUCCESS : EXIT_FAILURE)
     }
 
     private func verify(_ mesh: Mesh) throws -> Int {
@@ -160,7 +163,7 @@ struct Viewport: NSViewRepresentable {
             color.getBytes(dst.baseAddress!, bytesPerRow: 4*size, from: MTLRegionMake2D(0, 0, size, size), mipmapLevel: 0)
         }
         guard pixels.filter({ $0 & 0xffffff != 0 }).count > 1000 else {
-            throw StudioError("The mask did not cover enough pixels.")
+            throw StudioError("The scene did not cover enough pixels.")
         }
         return count / 3
     }

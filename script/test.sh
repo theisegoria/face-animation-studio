@@ -17,13 +17,17 @@ test -s "$work/Baked.facetrack" || test -d "$work/Baked.facetrack"
 app="$PWD/build/Build/Products/Debug/Face Animation Studio.app"
 # Direct the copied document to this build, including when another build owns the file type.
 open -n -g -a "$app" --env "STUDIO_SMOKE_RESULT=$work/render.txt" "$work/Sample.faceproject"
-for ((i=0;i<120;i++)); do
-    if test -s "$work/render.txt"; then
-        cat "$work/render.txt"
-        grep -q 'Sample: Metal frame completed' "$work/render.txt"
-        exit 0
+for ((i=0;i<180;i++)); do
+    if test -s "$work/render.txt" && test -s "$work/render.txt.pid"; then
+        pid="$(cat "$work/render.txt.pid")"
+        if ! kill -0 "$pid" 2>/dev/null; then
+            cat "$work/render.txt"
+            grep -q 'Sample: Metal frame completed' "$work/render.txt"
+            echo 'Verified test application exit.'
+            exit 0
+        fi
     fi
     sleep 0.5
 done
-echo 'No Metal frame received from the sample document.' >&2
+echo 'Sample rendering or application shutdown timed out.' >&2
 exit 1

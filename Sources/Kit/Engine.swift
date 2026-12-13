@@ -144,6 +144,7 @@ struct Performer {
             throw StudioError("Out of range: \(c.title)")
         }
         self.project = project
+        try FaceStyle(project: project).validate()
         try line.validate()
         speech = line
         seed = UInt32(project["seed"].rounded())
@@ -193,7 +194,7 @@ struct Performer {
         }
     }
 
-    private func articulate(_ pose: inout Pose, _ v: String, _ w: Float, _ jaw: Float) {
+    static func articulate(_ pose: inout Pose, _ v: String, _ w: Float, _ jaw: Float) {
         func spread(_ amount: Float) {
             pose[.mouthStretchLeft] += amount * w
             pose[.mouthStretchRight] += amount * w
@@ -267,7 +268,20 @@ struct Performer {
         }
         for (v, weight) in contributions {
             let w = weight / max(1, sum)
-            articulate(&pose, v, w * Float(project["lip"]), w * Float(project["jaw"]))
+            let lip = w * Float(project["lip"])
+            let jaw = w * Float(project["jaw"])
+            if let edits = project.poseEdits?[v], !edits.isEmpty {
+                var contribution = Pose()
+                Self.articulate(&contribution, v, lip, jaw)
+                for (name, value) in edits {
+                    if let i = FaceStyle.channels.firstIndex(of: name) {
+                        contribution.values[i] = Float(value) * (i == Shape.jawOpen.rawValue ? jaw : lip)
+                    }
+                }
+                for i in 0..<52 { pose.values[i] += contribution.values[i] }
+            } else {
+                Self.articulate(&pose, v, lip, jaw)
+            }
         }
         // Contacts override anticipatory blending and emotion at the source time.
         if !closure.isEmpty {

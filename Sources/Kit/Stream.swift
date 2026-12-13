@@ -27,6 +27,8 @@ public struct FaceStream: Sendable {
         // A stream takes only performance controls and never replays an embedded line.
         var parameters = Project()
         parameters.values = project.values
+        parameters.language = project.language
+        parameters.poseEdits = project.poseEdits
         self.project = parameters
     }
 

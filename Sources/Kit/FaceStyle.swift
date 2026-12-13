@@ -1,0 +1,76 @@
+import Foundation
+
+public struct PhoneMarker: Sendable, Identifiable {
+    public let symbol: String
+    public let stress: String
+    public let start: Double
+    public let end: Double
+    public var id: String { "\(start)-\(end)-\(symbol)" }
+    public var stressed: Bool { stress == "primary" || stress == "secondary" }
+    public var label: String {
+        if stressed { return symbol + (stress == "primary" ? "1" : "2") }
+        return symbol
+    }
+}
+
+public struct FaceStyle: Codable, Sendable, Equatable {
+    public static let channels = Array(Track.names.prefix(52))
+    public static let visemes = Speech.tokens
+    public static let defaults: [String:[Double]] = Dictionary(uniqueKeysWithValues: Speech.tokens.map { token in
+        var p = Pose()
+        Performer.articulate(&p, token, 1, 1)
+        return (token,p.values.prefix(52).map(Double.init))
+    })
+    public let version: Int
+    public var language: String
+    public var values: [String:Double]
+    public var poses: [String:[String:Double]]
+
+    public init(project: Project) {
+        version = 1
+        language = project.language ?? "en"
+        values = project.values
+        poses = project.poseEdits ?? [:]
+    }
+
+    func validate() throws {
+        guard version == 1, ["en","ja"].contains(language) else { throw StudioError("Unknown style version or language.") }
+        for (name, value) in values {
+            guard let c = Engine.controls.first(where: { $0.key == name }), c.range.contains(value) else {
+                throw StudioError("Invalid style control \(name).")
+            }
+        }
+        for (viseme, edits) in poses {
+            guard Self.visemes.contains(viseme), edits.allSatisfy({ Self.channels.contains($0.key) && (0...1).contains($0.value) }) else {
+                throw StudioError("Invalid pose edits for \(viseme).")
+            }
+        }
+    }
+
+    public func encoded() throws -> Data {
+        try validate()
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(self)
+    }
+
+    public static func applying(_ data: Data, to project: Project) throws -> Project {
+        let style = try JSONDecoder().decode(Self.self, from: data)
+        try style.validate()
+        var next = project
+        next.values = style.values
+        next.language = style.language
+        next.poseEdits = style.poses
+        return next
+    }
+}
+
+/// Playback reads one absolute timestamp per display update. A delayed redraw cannot accumulate drift.
+public enum PlaybackClock {
+    public static func progress(wallTime: Double, audioTime: Double?, duration: Double) -> Double {
+        guard duration.isFinite, duration > 0 else { return 0 }
+        let t = audioTime.flatMap { $0.isFinite ? $0 : nil } ?? wallTime
+        guard t.isFinite else { return 0 }
+        return min(1,max(0,t/duration))
+    }
+}

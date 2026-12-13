@@ -3,6 +3,8 @@ import Foundation
 struct Prosody: Codable, Sendable, Equatable {
     let energy: Float
     let pitchHz: Float
+    var low: Float?
+    var high: Float?
     var accent: Float { min(1, energy * (0.7 + min(0.7, pitchHz / 400))) }
 
     // 40 ms YIN analysis with a 20 ms hop. Decimate by three using a short averaging filter.
@@ -63,7 +65,8 @@ struct Prosody: Codable, Sendable, Equatable {
                     previous = normalized
                 }
             }
-            result.append(Prosody(energy: energy, pitchHz: hz))
+            let audio = samples[start..<min(samples.count,start+160)]
+            result.append(Prosody(energy: energy, pitchHz: hz, low: audio.min(), high: audio.max()))
         }
         return result
     }

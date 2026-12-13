@@ -1,121 +1,166 @@
 import SwiftUI
 import StudioKit
+import UniformTypeIdentifiers
 
 struct Controls: View {
     let document: StudioDocument
     @Environment(\.undoManager) private var undo
-    var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text(Workspace.section).font(.headline)
-                    if let voice = document.project.speechName {
-                        Label(voice, systemImage: "waveform").lineLimit(1).truncationMode(.middle)
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    ForEach(Engine.controls) { control in
-                        ParameterRow(control: control, document: document)
-                    }
-                    Divider()
-                    Text("Export").font(.headline)
-                    Text(Workspace.details).font(.callout).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Label("." + Engine.outputExtension, systemImage: "doc").font(.system(.caption, design: .monospaced))
-                }.padding(18)
-            }
-            Divider()
-            HStack {
-                Button("Reset Controls") {
-                    var updated = document.project
-                    updated.values = Project().values
-                    document.change(updated, undo: undo, name: "Reset Controls")
-                }
-                Spacer()
-                if document.project.input != nil {
-                    Button("Use Sample") { document.change(Project(), undo: undo, name: "Use Sample") }
-                }
-            }.controlSize(.small).padding(14)
-        }
-    }
-}
+    @State private var token = "E"
+    @State private var channel = "jawOpen"
 
-private struct ParameterRow: View {
-    let control: Control
-    let document: StudioDocument
-    @Environment(\.undoManager) private var undo
-    @State private var draft: Double?
-    private var value: Double { draft ?? document.project[control.key] }
-    private func update(_ newValue: Double) {
-        var next = document.project
-        next[control.key] = newValue
-        document.change(next, undo: undo, name: control.title)
+    private func edit(_ key: String) -> Binding<Double> {
+        Binding(get: { document.project[key] }, set: { value in
+            var next = document.project
+            next[key] = value
+            document.change(next, undo: undo, name: "Change \(key)")
+        })
     }
-    var body: some View {
-        if control.key == "emotion" {
-            Picker("Emotion", selection: Binding(get: { Int(value.rounded()) }, set: { update(Double($0)) })) {
-                ForEach(Engine.emotions, id: \.self) { label in
-                    Text(label.capitalized).tag(Engine.emotions.firstIndex(of: label) ?? 0)
-                }
-            }
-        } else if control.step == 1 && control.range == 0...1 {
-            Toggle(control.title, isOn: Binding(get: { value > 0.5 }, set: { update($0 ? 1 : 0) }))
-        } else {
-            VStack(spacing: 5) {
-                HStack {
-                    Text(control.title).font(.callout)
-                    Spacer()
-                    Text(value, format: .number.precision(.fractionLength(0...3))).monospacedDigit().foregroundStyle(.secondary)
-                }
-                Slider(value: Binding(get: { value }, set: { newValue in
-                    if draft == nil { update(newValue) } else { draft = newValue }
-                }), in: control.range, step: control.step) {
-                    Text(control.title)
-                } onEditingChanged: { editing in
-                    if editing { draft = value }
-                    else if let current = draft { draft = nil; update(current) }
-                }.labelsHidden().controlSize(.small)
-            }
-        }
-    }
-}
 
-struct Signals: View {
-    let data: [[Float]]
-    let labels: [String]
-    @Binding var time: Double
-    private let colors: [Color] = [.studio, .teal, .indigo, .orange, .pink, .green]
+    private var language: Binding<String> {
+        Binding(get: { document.project.language ?? "en" }, set: { value in
+            var next = document.project
+            next.language = value
+            document.change(next, undo: undo, name: "Language")
+        })
+    }
+
+    private var pose: Binding<Double> {
+        Binding(get: {
+            guard let i = FaceStyle.channels.firstIndex(of: channel) else { return 0 }
+            return document.project.poseEdits?[token]?[channel] ?? FaceStyle.defaults[token]?[i] ?? 0
+        }, set: { value in
+            var next = document.project
+            var edits = next.poseEdits ?? [:]
+            edits[token, default: [:]][channel] = value
+            next.poseEdits = edits
+            document.change(next, undo: undo, name: "Edit \(token) pose")
+        })
+    }
+
     var body: some View {
-        let series = Array(data.enumerated())
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 16) {
-                ForEach(labels, id: \.self) { name in
-                    let i = labels.firstIndex(of: name) ?? 0
-                    Label { Text(name).lineLimit(1) } icon: {
-                        Circle().fill(colors[i % colors.count]).frame(width: 7, height: 7)
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 13) {
+                heading("Emotion")
+                emotions
+                parameter("intensity","Intensity")
+                heading("Articulation")
+                parameter("jaw","Jaw activity")
+                parameter("lip","Lip activity")
+                heading("Behavior")
+                number("blink","Blink rate",0...60,unit: "/ min")
+                number("seed","Seed",0...65535)
+                Picker("Language",selection: language) {
+                    Text("English").tag("en")
+                    Text("Japanese").tag("ja")
+                }.pickerStyle(.segmented).labelsHidden()
+                DisclosureGroup("Gaze and posture") {
+                    parameter("gaze","Gaze variation")
+                    parameter("head","Head motion")
                 }
-            }.font(.caption)
-            GeometryReader { geometry in
-                Canvas { context, size in
-                    for i in 0...8 {
-                        let x = CGFloat(i) * size.width / 8
-                        context.fill(Path(CGRect(x: x, y: 0, width: 1, height: size.height)), with: .color(.secondary.opacity(0.16)))
-                    }
-                    for (index, values) in series where values.count > 1 {
-                        let minY = min(0, values.min() ?? 0), maxY = max(0.001, values.max() ?? 1)
-                        var line = Path()
-                        for (i,v) in values.enumerated() {
-                            let p = CGPoint(x: Double(i) * size.width / Double(values.count-1),
-                                y: 2 + Double((maxY - v)/(maxY - minY)) * (size.height - 4))
-                            if i == 0 { line.move(to: p) } else { line.addLine(to: p) }
+                Divider()
+                DisclosureGroup("Pose tables") {
+                    VStack(alignment: .leading,spacing: 8) {
+                        Picker("Viseme",selection: $token) {
+                            ForEach(FaceStyle.visemes,id:\.self) { Text($0).tag($0) }
                         }
-                        context.stroke(line, with: .color(colors[index % colors.count]), lineWidth: 1.5)
+                        Picker("Channel",selection: $channel) {
+                            ForEach(FaceStyle.channels,id:\.self) { Text($0).tag($0) }
+                        }.labelsHidden()
+                        LabeledContent("Weight", value: pose.wrappedValue.formatted(.number.precision(.fractionLength(2))))
+                        Slider(value: pose,in: 0...1) { Text("\(token) \(channel) weight") }.labelsHidden()
+                        Button("Reset Viseme") {
+                            var next = document.project
+                            next.poseEdits?[token] = nil
+                            document.change(next, undo: undo, name: "Reset Viseme")
+                        }
+                    }.padding(.top,8)
+                }
+                HStack {
+                    Button("Open Style…") { handleStyle(saving: false) }
+                    Button("Save Style…") { handleStyle(saving: true) }
+                        .keyboardShortcut("s",modifiers:[.command,.option])
+                }.controlSize(.small)
+                Text("NPCVoice is not linked. Open a speech-info file and attach its spoken WAV.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                Divider()
+                HStack {
+                    Button("Reset") {
+                        var next = document.project
+                        next.values = Project().values; next.poseEdits = nil; next.language = nil
+                        document.change(next, undo: undo, name: "Reset performance")
                     }
-                    context.fill(Path(CGRect(x: time * size.width, y: 0, width: 1.5, height: size.height)), with: .color(.primary))
-                }.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 0).onChanged { event in
-                    time = min(1, max(0, event.location.x / max(1, geometry.size.width)))
-                })
+                    if document.project.input != nil {
+                        Button("Use Sample") { document.change(Project(),undo:undo,name:"Use Sample") }
+                    }
+                }.controlSize(.small)
+            }.padding(Theme.Spacing.inspector).font(.callout)
+        }
+    }
+
+    private func heading(_ label: LocalizedStringKey) -> some View {
+        VStack(alignment:.leading,spacing:5) {
+            Text(label).textCase(.uppercase).font(.caption.bold()).foregroundStyle(.secondary)
+            Divider()
+        }
+    }
+
+    private var emotions: some View {
+        LazyVGrid(columns:[GridItem(.adaptive(minimum: 82),spacing:5)],spacing:5) {
+            ForEach(Engine.emotions,id:\.self) { name in
+                let i = Engine.emotions.firstIndex(of:name) ?? 0
+                let selected = Int(document.project["emotion"].rounded()) == i
+                Button {
+                    edit("emotion").wrappedValue = Double(i)
+                } label: {
+                    Text(LocalizedStringKey(name.capitalized)).font(.caption.weight(.medium))
+                        .foregroundStyle(selected ? Theme.actionLabel : Theme.ink)
+                        .frame(maxWidth:.infinity, minHeight:24)
+                        .background(selected ? Theme.actionFill : .clear, in: Capsule())
+                        .overlay(Capsule().stroke(selected ? Theme.actionFill : Theme.separator))
+                }.buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityValue("\(i+1) of \(Engine.emotions.count)")
             }
-        }.accessibilityElement(children: .combine)
+        }.accessibilityElement(children:.contain).accessibilityLabel("Emotion")
+    }
+
+    private func parameter(_ key: String, _ title: LocalizedStringKey) -> some View {
+        let control = Engine.controls.first { $0.key == key }!
+        return VStack(spacing:4) {
+            LabeledContent(title,value: document.project[key].formatted(.number.precision(.fractionLength(2))))
+                .monospacedDigit()
+            Slider(value: edit(key),in:control.range) { Text(title) }.labelsHidden().controlSize(.small)
+        }
+    }
+
+    private func number(_ key: String, _ title: LocalizedStringKey, _ range: ClosedRange<Int>, unit: String = "") -> some View {
+        let value = Binding<Int>(get:{ Int(document.project[key].rounded()) },set:{
+            edit(key).wrappedValue = Double(min(range.upperBound,max(range.lowerBound,$0)))
+        })
+        return HStack(spacing:4) {
+            Text(title)
+            Spacer()
+            TextField(title,value:value,format:.number.grouping(.never)).labelsHidden()
+                .frame(width:56).monospacedDigit().multilineTextAlignment(.trailing)
+                .accessibilityValue("\(value.wrappedValue) \(unit)")
+            if !unit.isEmpty { Text(LocalizedStringKey(unit)).foregroundStyle(.secondary) }
+            Stepper(title,value:value,in:range).labelsHidden().controlSize(.small)
+        }
+    }
+
+    private func handleStyle(saving: Bool) {
+        do {
+            if saving {
+                let panel = NSSavePanel()
+                panel.nameFieldStringValue = "Performance.facestyle"
+                guard panel.runModal() == .OK, let url = panel.url else { return }
+                try FaceStyle(project: document.project).encoded().write(to:url,options:.atomic)
+            } else {
+                let panel = NSOpenPanel()
+                guard panel.runModal() == .OK, let url = panel.url else { return }
+                let next = try FaceStyle.applying(Data(contentsOf:url),to:document.project)
+                document.change(next,undo:undo,name:"Apply Style")
+            }
+        } catch { NSAlert(error:error).runModal() }
     }
 }

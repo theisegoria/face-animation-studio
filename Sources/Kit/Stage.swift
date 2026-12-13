@@ -154,12 +154,33 @@ extension Engine {
     public struct Session: Sendable {
         public let project: Project
         private let driver: Performer
-        private let curves: [[Float]]
+        public let curves: [[Float]]
+        public let phonemes: [PhoneMarker]
+        public let waveform: [SIMD2<Float>]
+        public var duration: Double { driver.speech.duration }
+        public func pose(at progress: Double) -> [Float] { driver.pose(at: progress*duration).values }
+        public func description(at progress: Double) -> String {
+            let seconds = floor(progress*duration*4)/4
+            let sample = driver.pose(at: seconds)
+            let speaking = driver.speech.visemes.contains { $0.start <= seconds && $0.end > seconds && $0.viseme != "sil" }
+            let gaze = sample.values[55]
+            let eyes = sample[.eyeBlinkLeft] > 0.7 ? "eyes closed" : gaze > 0.12 ? "eyes left" : gaze < -0.12 ? "eyes right" : "eyes forward"
+            return "\(speaking ? "Speaking" : "Paused"), \(Engine.emotions[driver.emotion]), \(eyes)"
+        }
 
         public init(_ project: Project) throws {
             self.project = project
             let driver = try Performer(project)
             self.driver = driver
+            phonemes = driver.speech.phonemeTrack.map { PhoneMarker(symbol: $0.phoneme, stress: $0.stress, start: $0.start, end: $0.end) }
+            let features = driver.speech.prosody ?? []
+            let step = max(1,(features.count + 1199)/1200)
+            waveform = stride(from: 0, to: features.count, by: step).map { i in
+                let slice = features[i..<min(i+step,features.count)]
+                let low = slice.map { $0.low ?? -$0.energy }.min() ?? 0
+                let high = slice.map { $0.high ?? $0.energy }.max() ?? 0
+                return SIMD2(low, high)
+            }
             var curves = [[Float]](repeating: [], count: 3)
             let count = min(driver.count, 360)
             for i in 0..<count {

@@ -162,3 +162,45 @@ private func fixture() throws -> Project {
     #expect(samples.map(\.seconds) == expected.frames.indices.map { expected.time($0) })
     #expect(throws: StudioError.self) { try stream.append(info: Data(), through: 2, final: true) }
 }
+
+@Test func editablePoseAndStyleRoundTrip() throws {
+    var p = try fixture()
+    let base = try Performer(p).pose(at: 1.25)[.jawOpen]
+    p.language = "ja"
+    p.poseEdits = ["aa": ["jawOpen": 0.05, "mouthPucker": 0.85]]
+    let bytes = try FaceStyle(project: p).encoded()
+    let restored = try FaceStyle.applying(bytes, to: fixture())
+    #expect(restored.input == p.input)
+    #expect(restored.poseEdits == p.poseEdits)
+    #expect(restored.language == "ja")
+    #expect(try FaceStyle(project: restored).encoded() == bytes)
+    let edited = try Performer(restored).pose(at: 1.25)
+    #expect(edited[.jawOpen] < base)
+    #expect(edited[.mouthPucker] > 0.4)
+    p.poseEdits = ["PP": ["mouthClose": 0]]
+    #expect(try Performer(p).pose(at: 0.05)[.mouthClose] == 1)
+    p.poseEdits = ["aa": ["unknown": 2]]
+    #expect(throws: StudioError.self) { try FaceStyle(project: p).encoded() }
+}
+
+@Test func thirtySecondAudioClockDoesNotAccumulateFrameDrift() throws {
+    let duration = 30.0
+    var p = Project()
+    p.input = try JSONEncoder().encode(Speech(duration:duration, visemes: [], phonemeTrack: []))
+    let session = try Engine.Session(p)
+    let driver = try Performer(p)
+    #expect(driver.count == 1801)
+    var maxError = 0.0
+    for frame in 0..<driver.count {
+        let seconds = Double(frame)/60
+        let progress = PlaybackClock.progress(wallTime: seconds*1.02 + 0.003, audioTime: seconds, duration: duration)
+        maxError = max(maxError,abs(progress*duration-seconds))
+        if frame.isMultiple(of: 60) {
+            #expect(session.pose(at:progress) == driver.pose(at:seconds).values)
+        }
+    }
+    #expect(maxError < 1.0/60)
+    #expect(PlaybackClock.progress(wallTime: 31, audioTime: nil, duration: duration) == 1)
+    #expect(PlaybackClock.progress(wallTime: 12, audioTime: 0, duration: duration) == 0)
+    #expect(PlaybackClock.progress(wallTime: 15, audioTime: .nan, duration: duration) == 0.5)
+}

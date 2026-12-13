@@ -33,6 +33,8 @@ public struct Project: Codable, Sendable, Equatable {
     public internal(set) var speechData: Data?
     public internal(set) var speechName: String?
     var features: [Prosody]?
+    public var language: String?
+    public var poseEdits: [String: [String: Double]]?
     public init() {
         format = Studio.identifier
         version = 1
@@ -53,6 +55,7 @@ public struct Project: Codable, Sendable, Equatable {
         for control in Engine.controls where !control.range.contains(project[control.key]) {
             throw StudioError("Out of range: \(control.title)")
         }
+        try FaceStyle(project: project).validate()
         return project
     }
 
