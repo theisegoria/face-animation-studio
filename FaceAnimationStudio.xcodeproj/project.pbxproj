@@ -8,35 +8,138 @@
 
 /* Begin PBXBuildFile section */
 		027A836F036F344FC515C6AC /* StudioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F92E4E4BF001B4377B94FF0 /* StudioApp.swift */; };
+		05BE325F07C45BB9EED00FB1 /* libFaceAnimationStudioKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 18B96FB8862627AF972413E9 /* libFaceAnimationStudioKit.a */; };
 		08C97DF7981F1C815C050F86 /* Performance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9578FE6E611E6F5218B18B44 /* Performance.swift */; };
+		0A5590CC8CF9B30A96D9AD45 /* Stage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73494FF8ABD6A87DA273C1FB /* Stage.swift */; };
+		0EF484E116A342BE0127EFF9 /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 705048B432A58B1A03D58A34 /* Engine.swift */; };
+		1A17C8C90285583C6BB4E8BA /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E446589ABEB9DAB48ACC7F5 /* Studio.swift */; };
+		27B81461B150319E28F60D3D /* FaceStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6145722742BD348440526E4D /* FaceStyle.swift */; };
+		2F210F32C4D9AD88A9E33CF0 /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2233A4645766AE1C8F783D4E /* Types.swift */; };
+		41458833EEDB96EC3F657012 /* face.c in Sources */ = {isa = PBXBuildFile; fileRef = 662C9FFA1A9D526F2DCD40D2 /* face.c */; };
 		4A36292C8D92F177145EAAD0 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 584390C1C9DDEC7A0D6119CE /* Theme.swift */; };
+		4C4887C066B1284C5067F103 /* EngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2DA36813A9EBDEDB814000F /* EngineTests.swift */; };
 		6026E038B76E2D66A6C7C10A /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2C76F7623C866D8E898E66 /* Workspace.swift */; };
+		662979B9FD91809834CAA32B /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD51484019C0FBB2CE093391 /* main.swift */; };
+		6B47354799F0E5F219C4AA59 /* libFaceAnimationStudioKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 18B96FB8862627AF972413E9 /* libFaceAnimationStudioKit.a */; };
 		77BC401284262782838320E2 /* Scene.metal in Sources */ = {isa = PBXBuildFile; fileRef = 8812AC8A36686E8408967495 /* Scene.metal */; };
-		96EC64E5A21A8229FFD83EEF /* StudioKit in Frameworks */ = {isa = PBXBuildFile; productRef = 22E8B9A09239312CF8B9B8B0 /* StudioKit */; };
+		97DE5F0AADE94FDE3EBCEAC8 /* ProjectTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F803931ACACFAB445BC75675 /* ProjectTests.swift */; };
+		A980F85C4ADB74D06C68F8C9 /* face-animation in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 70D5EE502395EF199D157536 /* face-animation */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		AE70833B19BD148D54671589 /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9F3CC950A3B4A8B6E09A7D9 /* Controls.swift */; };
 		B9147C718229BF986B00F60F /* FaceAnimationStudio.icon in Resources */ = {isa = PBXBuildFile; fileRef = 623E61138E39CEC482F71AA5 /* FaceAnimationStudio.icon */; };
+		C6143468207A35BD6AE21504 /* MorphExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 143AFBCFDB15EB990F1DF54A /* MorphExport.swift */; };
+		D179363C0EA350ECDEA4E674 /* StudioPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11A871FFCC8B2A6661040574 /* StudioPalette.swift */; };
 		D37EE00491CAFFF4D3C58F61 /* Runtime in Resources */ = {isa = PBXBuildFile; fileRef = 297C40A13F9612949794B5D9 /* Runtime */; };
+		D9A588042DA1D07445A3F167 /* libFaceAnimationStudioKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 18B96FB8862627AF972413E9 /* libFaceAnimationStudioKit.a */; };
 		E3E381A76774B825231539FE /* Viewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89ACB1EEB235CFD67E3B0024 /* Viewport.swift */; };
 		E423B756B2DE817888F6FA42 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 9451CAB0D079F619BAFB7330 /* Localizable.xcstrings */; };
+		E9F639C0AF8766092093CDA0 /* Stream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FE85DC0E057E33DDD379119 /* Stream.swift */; };
+		F479D448DC68EC569E02116A /* ThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0ADEA9C7E4EBD857DBDC00 /* ThemeTests.swift */; };
+		F6B0974AF35476399EC5AB53 /* Track.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EC2D288330493DA71BAF23F /* Track.swift */; };
 		FBD96E22ADAC0A30D45C2B23 /* Editor.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA6E31050383039240420951 /* Editor.swift */; };
 		FCFDC612FB63D3F74589990D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3941EFDBBB6C73249BA17122 /* Assets.xcassets */; };
+		FDE857D72DC3700C741D6F66 /* Prosody.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2070BE2F8281EB813223394A /* Prosody.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		29D195D03EAB7F6CCFAF57A6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1092BDFD9C7D8BA9402D6FC0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DC14B61E212BA5699544826C;
+			remoteInfo = FaceAnimationStudioKit;
+		};
+		462772E9607ACD87FAEBA3F0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1092BDFD9C7D8BA9402D6FC0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DC14B61E212BA5699544826C;
+			remoteInfo = FaceAnimationStudioKit;
+		};
+		746E6435C639114F19EFDD32 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1092BDFD9C7D8BA9402D6FC0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DC14B61E212BA5699544826C;
+			remoteInfo = FaceAnimationStudioKit;
+		};
+		C9FB58453394A691097F79ED /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1092BDFD9C7D8BA9402D6FC0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B6996511F891282425F5334D;
+			remoteInfo = FaceAnimationStudioCLI;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		34A67F5E8846EF3378EFF837 /* Embed Dependencies */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				A980F85C4ADB74D06C68F8C9 /* face-animation in Embed Dependencies */,
+			);
+			name = "Embed Dependencies";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		028AF87E2DE4E9CECDE2DDCB /* Sample.faceproject */ = {isa = PBXFileReference; path = Sample.faceproject; sourceTree = "<group>"; };
+		0E446589ABEB9DAB48ACC7F5 /* Studio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
+		0EC2D288330493DA71BAF23F /* Track.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Track.swift; sourceTree = "<group>"; };
+		0FE85DC0E057E33DDD379119 /* Stream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stream.swift; sourceTree = "<group>"; };
+		11A871FFCC8B2A6661040574 /* StudioPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioPalette.swift; sourceTree = "<group>"; };
+		143AFBCFDB15EB990F1DF54A /* MorphExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MorphExport.swift; sourceTree = "<group>"; };
+		18B96FB8862627AF972413E9 /* libFaceAnimationStudioKit.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libFaceAnimationStudioKit.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		1F92E4E4BF001B4377B94FF0 /* StudioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioApp.swift; sourceTree = "<group>"; };
+		2070BE2F8281EB813223394A /* Prosody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Prosody.swift; sourceTree = "<group>"; };
+		2233A4645766AE1C8F783D4E /* Types.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Types.swift; sourceTree = "<group>"; };
 		297C40A13F9612949794B5D9 /* Runtime */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Runtime; sourceTree = SOURCE_ROOT; };
+		2FCC4CFE0A5ECBF45E5DC31F /* release.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = release.sh; sourceTree = "<group>"; };
+		38F09DEF00B276EB133907AB /* FaceAnimationStudioTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FaceAnimationStudioTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3941EFDBBB6C73249BA17122 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		4C14E39850A5D5E2A901DEFB /* build_and_run.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = build_and_run.sh; sourceTree = "<group>"; };
 		584390C1C9DDEC7A0D6119CE /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		5F490FA4827C204941B89B00 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		6145722742BD348440526E4D /* FaceStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceStyle.swift; sourceTree = "<group>"; };
 		623E61138E39CEC482F71AA5 /* FaceAnimationStudio.icon */ = {isa = PBXFileReference; path = FaceAnimationStudio.icon; sourceTree = "<group>"; };
-		68200735ABFB92450EB7F942 /* FaceAnimationStudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FaceAnimationStudio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		662C9FFA1A9D526F2DCD40D2 /* face.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = face.c; sourceTree = "<group>"; };
+		6C2BCD5D861FF1EA55F8B378 /* track.schema.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = track.schema.json; sourceTree = "<group>"; };
+		6FBDB11C2FFE81C626BCC484 /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = THIRD_PARTY_NOTICES.md; sourceTree = "<group>"; };
+		705048B432A58B1A03D58A34 /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
+		70D5EE502395EF199D157536 /* face-animation */ = {isa = PBXFileReference; includeInIndex = 0; path = "face-animation"; sourceTree = BUILT_PRODUCTS_DIR; };
+		710038C8CB533233AAD651CB /* Release.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Release.md; sourceTree = "<group>"; };
+		73494FF8ABD6A87DA273C1FB /* Stage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stage.swift; sourceTree = "<group>"; };
+		82B960DF37ECBD79BEE0F66F /* test.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = test.sh; sourceTree = "<group>"; };
 		8812AC8A36686E8408967495 /* Scene.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Scene.metal; sourceTree = "<group>"; };
+		8846DBDCD76BFD2F4392EDDC /* verify_xcode.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = verify_xcode.sh; sourceTree = "<group>"; };
+		884A6BFD0F1884510909039D /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Package.swift; sourceTree = "<group>"; };
 		89ACB1EEB235CFD67E3B0024 /* Viewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Viewport.swift; sourceTree = "<group>"; };
+		8A0CD49941E41CBBE5A76155 /* Closures.chunks.jsonl */ = {isa = PBXFileReference; path = Closures.chunks.jsonl; sourceTree = "<group>"; };
 		9451CAB0D079F619BAFB7330 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		9578FE6E611E6F5218B18B44 /* Performance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Performance.swift; sourceTree = "<group>"; };
-		96D556961739E27FEE0DA2F5 /* Face Animation Studio */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "Face Animation Studio"; path = .; sourceTree = SOURCE_ROOT; };
+		9786838E3DC3A5AC544DB5A2 /* Face Animation Studio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Face Animation Studio.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A2BB5907732D28D8EA8C9987 /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.modulemap; sourceTree = "<group>"; };
+		A2DA36813A9EBDEDB814000F /* EngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTests.swift; sourceTree = "<group>"; };
+		A6E16C0A13E1AF5A849B7DA8 /* project.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = project.yml; sourceTree = "<group>"; };
+		AD8DAEA27A9B73C6A324762A /* Engine.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Engine.md; sourceTree = "<group>"; };
+		B0D41596816151F0D036C5CB /* benchmark.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = benchmark.c; sourceTree = "<group>"; };
+		B4BA74F13E9E9512AE68532B /* NOTICE */ = {isa = PBXFileReference; path = NOTICE; sourceTree = "<group>"; };
+		B93FE7EDDC362DDF3E2824BD /* release-xcode.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "release-xcode.sh"; sourceTree = "<group>"; };
+		BD51484019C0FBB2CE093391 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		C40F590CCEFED688A6FBD993 /* Closures.speech-info.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Closures.speech-info.json"; sourceTree = "<group>"; };
+		C93C8BB46950B7A72726AE3A /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
 		C9F3CC950A3B4A8B6E09A7D9 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
 		CA2C76F7623C866D8E898E66 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+		D8853DE91E33B7617F808830 /* CONTRIBUTING.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CONTRIBUTING.md; sourceTree = "<group>"; };
 		DA6E31050383039240420951 /* Editor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Editor.swift; sourceTree = "<group>"; };
+		E466D07890E85319EAF59996 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		EF5E569DC5602041CD5A149E /* Roadmap.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Roadmap.md; sourceTree = "<group>"; };
+		F2E05FEB1F506E3EC1A187D2 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		F803931ACACFAB445BC75675 /* ProjectTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectTests.swift; sourceTree = "<group>"; };
+		FD0ADEA9C7E4EBD857DBDC00 /* ThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -44,19 +147,91 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				96EC64E5A21A8229FFD83EEF /* StudioKit in Frameworks */,
+				D9A588042DA1D07445A3F167 /* libFaceAnimationStudioKit.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A142B34B1CDE2D3E8C03B34B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6B47354799F0E5F219C4AA59 /* libFaceAnimationStudioKit.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D5A8B442F743828932B0B0D2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				05BE325F07C45BB9EED00FB1 /* libFaceAnimationStudioKit.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		434973196E627D5DF51989C1 /* Packages */ = {
+		15FB6108F788B6CDD1549CB3 /* Runtime */ = {
 			isa = PBXGroup;
 			children = (
-				96D556961739E27FEE0DA2F5 /* Face Animation Studio */,
+				662C9FFA1A9D526F2DCD40D2 /* face.c */,
 			);
-			name = Packages;
+			path = Runtime;
+			sourceTree = "<group>";
+		};
+		27E0682E933F1881021CEF8D /* docs */ = {
+			isa = PBXGroup;
+			children = (
+				AD8DAEA27A9B73C6A324762A /* Engine.md */,
+				710038C8CB533233AAD651CB /* Release.md */,
+				EF5E569DC5602041CD5A149E /* Roadmap.md */,
+				6C2BCD5D861FF1EA55F8B378 /* track.schema.json */,
+			);
+			path = docs;
+			sourceTree = "<group>";
+		};
+		3E62B1A1BE9D51581057770F /* Runtime */ = {
+			isa = PBXGroup;
+			children = (
+				B0D41596816151F0D036C5CB /* benchmark.c */,
+			);
+			path = Runtime;
+			sourceTree = "<group>";
+		};
+		7C2987AE8D80C082CE870A75 /* IconArtwork */ = {
+			isa = PBXGroup;
+			children = (
+				F2E05FEB1F506E3EC1A187D2 /* README.md */,
+			);
+			path = IconArtwork;
+			sourceTree = "<group>";
+		};
+		82D29F75634CDE5A4000EC5E /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				FFDA180471AFDB085A2BAF32 /* KitTests */,
+				3E62B1A1BE9D51581057770F /* Runtime */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		9AF0E7F2408CAF74C1F77C1A /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				A2BB5907732D28D8EA8C9987 /* module.modulemap */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		A8211D97A801ED6C14649D96 /* script */ = {
+			isa = PBXGroup;
+			children = (
+				4C14E39850A5D5E2A901DEFB /* build_and_run.sh */,
+				B93FE7EDDC362DDF3E2824BD /* release-xcode.sh */,
+				2FCC4CFE0A5ECBF45E5DC31F /* release.sh */,
+				82B960DF37ECBD79BEE0F66F /* test.sh */,
+				8846DBDCD76BFD2F4392EDDC /* verify_xcode.sh */,
+			);
+			path = script;
 			sourceTree = "<group>";
 		};
 		AB6353B0CD2EA0BEFA2BD3F7 /* App */ = {
@@ -65,6 +240,7 @@
 				3941EFDBBB6C73249BA17122 /* Assets.xcassets */,
 				C9F3CC950A3B4A8B6E09A7D9 /* Controls.swift */,
 				DA6E31050383039240420951 /* Editor.swift */,
+				5F490FA4827C204941B89B00 /* Info.plist */,
 				9451CAB0D079F619BAFB7330 /* Localizable.xcstrings */,
 				9578FE6E611E6F5218B18B44 /* Performance.swift */,
 				8812AC8A36686E8408967495 /* Scene.metal */,
@@ -76,18 +252,57 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		AF868AB3547ACD2255C49E86 /* CLI */ = {
+			isa = PBXGroup;
+			children = (
+				BD51484019C0FBB2CE093391 /* main.swift */,
+			);
+			path = CLI;
+			sourceTree = "<group>";
+		};
+		B535418F091629E0075BDF11 /* Kit */ = {
+			isa = PBXGroup;
+			children = (
+				705048B432A58B1A03D58A34 /* Engine.swift */,
+				6145722742BD348440526E4D /* FaceStyle.swift */,
+				143AFBCFDB15EB990F1DF54A /* MorphExport.swift */,
+				2070BE2F8281EB813223394A /* Prosody.swift */,
+				73494FF8ABD6A87DA273C1FB /* Stage.swift */,
+				0FE85DC0E057E33DDD379119 /* Stream.swift */,
+				0E446589ABEB9DAB48ACC7F5 /* Studio.swift */,
+				11A871FFCC8B2A6661040574 /* StudioPalette.swift */,
+				0EC2D288330493DA71BAF23F /* Track.swift */,
+				2233A4645766AE1C8F783D4E /* Types.swift */,
+			);
+			path = Kit;
+			sourceTree = "<group>";
+		};
 		B7D009B354EB6F935B7D9138 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				68200735ABFB92450EB7F942 /* FaceAnimationStudio.app */,
+				9786838E3DC3A5AC544DB5A2 /* Face Animation Studio.app */,
+				70D5EE502395EF199D157536 /* face-animation */,
+				38F09DEF00B276EB133907AB /* FaceAnimationStudioTests.xctest */,
+				18B96FB8862627AF972413E9 /* libFaceAnimationStudioKit.a */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		B831D514744EEA3C810EEBBC /* Examples */ = {
+			isa = PBXGroup;
+			children = (
+				8A0CD49941E41CBBE5A76155 /* Closures.chunks.jsonl */,
+				C40F590CCEFED688A6FBD993 /* Closures.speech-info.json */,
+				028AF87E2DE4E9CECDE2DDCB /* Sample.faceproject */,
+			);
+			path = Examples;
 			sourceTree = "<group>";
 		};
 		BA9102C1D77B4FB0C878E48B /* Resources */ = {
 			isa = PBXGroup;
 			children = (
 				623E61138E39CEC482F71AA5 /* FaceAnimationStudio.icon */,
+				7C2987AE8D80C082CE870A75 /* IconArtwork */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -95,12 +310,44 @@
 		D3BC1A2D0B41019B4BD9BAF1 = {
 			isa = PBXGroup;
 			children = (
+				D8853DE91E33B7617F808830 /* CONTRIBUTING.md */,
+				C93C8BB46950B7A72726AE3A /* LICENSE */,
+				B4BA74F13E9E9512AE68532B /* NOTICE */,
+				884A6BFD0F1884510909039D /* Package.swift */,
+				A6E16C0A13E1AF5A849B7DA8 /* project.yml */,
+				E466D07890E85319EAF59996 /* README.md */,
 				297C40A13F9612949794B5D9 /* Runtime */,
+				6FBDB11C2FFE81C626BCC484 /* THIRD_PARTY_NOTICES.md */,
 				AB6353B0CD2EA0BEFA2BD3F7 /* App */,
-				434973196E627D5DF51989C1 /* Packages */,
+				9AF0E7F2408CAF74C1F77C1A /* Config */,
+				27E0682E933F1881021CEF8D /* docs */,
+				B831D514744EEA3C810EEBBC /* Examples */,
 				BA9102C1D77B4FB0C878E48B /* Resources */,
+				15FB6108F788B6CDD1549CB3 /* Runtime */,
+				A8211D97A801ED6C14649D96 /* script */,
+				F6B488F3748A3275A58F5968 /* Sources */,
+				82D29F75634CDE5A4000EC5E /* Tests */,
 				B7D009B354EB6F935B7D9138 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		F6B488F3748A3275A58F5968 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				AF868AB3547ACD2255C49E86 /* CLI */,
+				B535418F091629E0075BDF11 /* Kit */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		FFDA180471AFDB085A2BAF32 /* KitTests */ = {
+			isa = PBXGroup;
+			children = (
+				A2DA36813A9EBDEDB814000F /* EngineTests.swift */,
+				F803931ACACFAB445BC75675 /* ProjectTests.swift */,
+				FD0ADEA9C7E4EBD857DBDC00 /* ThemeTests.swift */,
+			);
+			path = KitTests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -113,18 +360,76 @@
 				AC0D57E052860FC97CF12153 /* Sources */,
 				1C7C2E5DABDD69394E081DA0 /* Resources */,
 				5285C5B2514CE310E85E6828 /* Frameworks */,
+				34A67F5E8846EF3378EFF837 /* Embed Dependencies */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3D1E8BA573AD191AF6E507CC /* PBXTargetDependency */,
+				5FE22FDFDE2BB58DFADB1F00 /* PBXTargetDependency */,
+			);
+			name = FaceAnimationStudio;
+			packageProductDependencies = (
+			);
+			productName = FaceAnimationStudio;
+			productReference = 9786838E3DC3A5AC544DB5A2 /* Face Animation Studio.app */;
+			productType = "com.apple.product-type.application";
+		};
+		77A93F36757D18016BA5F4DE /* FaceAnimationStudioTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 14DD9B4600F2C2965F858750 /* Build configuration list for PBXNativeTarget "FaceAnimationStudioTests" */;
+			buildPhases = (
+				80603AA7AAB18E2351933AE3 /* Sources */,
+				A142B34B1CDE2D3E8C03B34B /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F4C99CF5EDBC2D5BF2DC5E1B /* PBXTargetDependency */,
+			);
+			name = FaceAnimationStudioTests;
+			packageProductDependencies = (
+			);
+			productName = FaceAnimationStudioTests;
+			productReference = 38F09DEF00B276EB133907AB /* FaceAnimationStudioTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		B6996511F891282425F5334D /* FaceAnimationStudioCLI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 43C66256DA2FE6F07F9A708C /* Build configuration list for PBXNativeTarget "FaceAnimationStudioCLI" */;
+			buildPhases = (
+				FEA6D760FAA8296B7294054F /* Sources */,
+				D5A8B442F743828932B0B0D2 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9746D0669936B7913C98F85F /* PBXTargetDependency */,
+			);
+			name = FaceAnimationStudioCLI;
+			packageProductDependencies = (
+			);
+			productName = FaceAnimationStudioCLI;
+			productReference = 70D5EE502395EF199D157536 /* face-animation */;
+			productType = "com.apple.product-type.tool";
+		};
+		DC14B61E212BA5699544826C /* FaceAnimationStudioKit */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B39235D4293FEC68C5EFB880 /* Build configuration list for PBXNativeTarget "FaceAnimationStudioKit" */;
+			buildPhases = (
+				ED2B6A59057C175F631A4255 /* Sources */,
+				F65050250019F1049A1568CE /* Copy Swift Objective-C Interface Header */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
-			name = FaceAnimationStudio;
+			name = FaceAnimationStudioKit;
 			packageProductDependencies = (
-				22E8B9A09239312CF8B9B8B0 /* StudioKit */,
 			);
-			productName = FaceAnimationStudio;
-			productReference = 68200735ABFB92450EB7F942 /* FaceAnimationStudio.app */;
-			productType = "com.apple.product-type.application";
+			productName = FaceAnimationStudioKit;
+			productReference = 18B96FB8862627AF972413E9 /* libFaceAnimationStudioKit.a */;
+			productType = "com.apple.product-type.library.static";
 		};
 /* End PBXNativeTarget section */
 
@@ -136,6 +441,15 @@
 				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					51E6EA8521F0CA549D5BC352 = {
+						ProvisioningStyle = Manual;
+					};
+					77A93F36757D18016BA5F4DE = {
+						ProvisioningStyle = Manual;
+					};
+					B6996511F891282425F5334D = {
+						ProvisioningStyle = Manual;
+					};
+					DC14B61E212BA5699544826C = {
 						ProvisioningStyle = Manual;
 					};
 				};
@@ -151,14 +465,14 @@
 			);
 			mainGroup = D3BC1A2D0B41019B4BD9BAF1;
 			minimizedProjectReferenceProxies = 1;
-			packageReferences = (
-				27A54D7A15DF5B418466BE27 /* XCLocalSwiftPackageReference "." */,
-			);
 			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				51E6EA8521F0CA549D5BC352 /* FaceAnimationStudio */,
+				B6996511F891282425F5334D /* FaceAnimationStudioCLI */,
+				DC14B61E212BA5699544826C /* FaceAnimationStudioKit */,
+				77A93F36757D18016BA5F4DE /* FaceAnimationStudioTests */,
 			);
 		};
 /* End PBXProject section */
@@ -177,7 +491,36 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		F65050250019F1049A1568CE /* Copy Swift Objective-C Interface Header */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(DERIVED_SOURCES_DIR)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			name = "Copy Swift Objective-C Interface Header";
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/include/$(PRODUCT_MODULE_NAME)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "ditto \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
+		80603AA7AAB18E2351933AE3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4C4887C066B1284C5067F103 /* EngineTests.swift in Sources */,
+				97DE5F0AADE94FDE3EBCEAC8 /* ProjectTests.swift in Sources */,
+				F479D448DC68EC569E02116A /* ThemeTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		AC0D57E052860FC97CF12153 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -193,7 +536,56 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		ED2B6A59057C175F631A4255 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0EF484E116A342BE0127EFF9 /* Engine.swift in Sources */,
+				27B81461B150319E28F60D3D /* FaceStyle.swift in Sources */,
+				C6143468207A35BD6AE21504 /* MorphExport.swift in Sources */,
+				FDE857D72DC3700C741D6F66 /* Prosody.swift in Sources */,
+				0A5590CC8CF9B30A96D9AD45 /* Stage.swift in Sources */,
+				E9F639C0AF8766092093CDA0 /* Stream.swift in Sources */,
+				1A17C8C90285583C6BB4E8BA /* Studio.swift in Sources */,
+				D179363C0EA350ECDEA4E674 /* StudioPalette.swift in Sources */,
+				F6B0974AF35476399EC5AB53 /* Track.swift in Sources */,
+				2F210F32C4D9AD88A9E33CF0 /* Types.swift in Sources */,
+				41458833EEDB96EC3F657012 /* face.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FEA6D760FAA8296B7294054F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				662979B9FD91809834CAA32B /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3D1E8BA573AD191AF6E507CC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DC14B61E212BA5699544826C /* FaceAnimationStudioKit */;
+			targetProxy = 746E6435C639114F19EFDD32 /* PBXContainerItemProxy */;
+		};
+		5FE22FDFDE2BB58DFADB1F00 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B6996511F891282425F5334D /* FaceAnimationStudioCLI */;
+			targetProxy = C9FB58453394A691097F79ED /* PBXContainerItemProxy */;
+		};
+		9746D0669936B7913C98F85F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DC14B61E212BA5699544826C /* FaceAnimationStudioKit */;
+			targetProxy = 29D195D03EAB7F6CCFAF57A6 /* PBXContainerItemProxy */;
+		};
+		F4C99CF5EDBC2D5BF2DC5E1B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DC14B61E212BA5699544826C /* FaceAnimationStudioKit */;
+			targetProxy = 462772E9607ACD87FAEBA3F0 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		25B82AED34673762ADD1211E /* Debug */ = {
@@ -233,9 +625,12 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -250,16 +645,40 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = "\"$(SRCROOT)/Runtime\"";
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_INCLUDE_PATHS = "\"$(SRCROOT)/Config\"";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		63461B13E38F901F7C1E9A18 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias StudioKit=FaceAnimationStudioKit";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.faceanimationstudio.cli;
+				PRODUCT_NAME = "face-animation";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
 			};
 			name = Debug;
 		};
@@ -300,9 +719,12 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -311,15 +733,54 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = "\"$(SRCROOT)/Runtime\"";
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_INCLUDE_PATHS = "\"$(SRCROOT)/Config\"";
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		81265981E5B608DDCED584A5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				DEFINES_MODULE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_MODULE_NAME = FaceAnimationStudioKit;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		9F424F0B10EA541FE315B49A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias StudioKit=FaceAnimationStudioKit";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.faceanimationstudio.tests;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
 			};
 			name = Release;
 		};
@@ -329,16 +790,37 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = FaceAnimationStudio;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias StudioKit=FaceAnimationStudioKit";
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.faceanimationstudio;
 				PRODUCT_NAME = "Face Animation Studio";
 				SDKROOT = macosx;
 			};
 			name = Release;
+		};
+		ABBF18941B35F4B355634705 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				DEFINES_MODULE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_MODULE_NAME = FaceAnimationStudioKit;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
 		};
 		B676D49B9D964C740B57EECF /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -346,25 +828,93 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = FaceAnimationStudio;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias StudioKit=FaceAnimationStudioKit";
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.faceanimationstudio;
 				PRODUCT_NAME = "Face Animation Studio";
 				SDKROOT = macosx;
 			};
 			name = Debug;
 		};
+		C7910B48D9A9C19ADFE7B705 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias StudioKit=FaceAnimationStudioKit";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.faceanimationstudio.tests;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		DE55FF47AD148DDFFFF930ED /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias StudioKit=FaceAnimationStudioKit";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.faceanimationstudio.cli;
+				PRODUCT_NAME = "face-animation";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		14DD9B4600F2C2965F858750 /* Build configuration list for PBXNativeTarget "FaceAnimationStudioTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C7910B48D9A9C19ADFE7B705 /* Debug */,
+				9F424F0B10EA541FE315B49A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		29C941B859576B112F5DF483 /* Build configuration list for PBXNativeTarget "FaceAnimationStudio" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				B676D49B9D964C740B57EECF /* Debug */,
 				A1EDED934E4979AD05632043 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		43C66256DA2FE6F07F9A708C /* Build configuration list for PBXNativeTarget "FaceAnimationStudioCLI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				63461B13E38F901F7C1E9A18 /* Debug */,
+				DE55FF47AD148DDFFFF930ED /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -378,21 +928,16 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		B39235D4293FEC68C5EFB880 /* Build configuration list for PBXNativeTarget "FaceAnimationStudioKit" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				ABBF18941B35F4B355634705 /* Debug */,
+				81265981E5B608DDCED584A5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
-
-/* Begin XCLocalSwiftPackageReference section */
-		27A54D7A15DF5B418466BE27 /* XCLocalSwiftPackageReference "." */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = .;
-		};
-/* End XCLocalSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		22E8B9A09239312CF8B9B8B0 /* StudioKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = StudioKit;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 1092BDFD9C7D8BA9402D6FC0 /* Project object */;
 }

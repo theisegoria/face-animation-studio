@@ -4,9 +4,22 @@ options:
     macOS: "27.0"
   xcodeVersion: "27.2"
   createIntermediateGroups: true
-packages:
-  FaceAnimationStudio:
-    path: .
+  developmentLanguage: en
+fileGroups:
+  - README.md
+  - CONTRIBUTING.md
+  - docs
+  - Examples
+  - script
+  - Package.swift
+  - project.yml
+  - LICENSE
+  - NOTICE
+  - THIRD_PARTY_NOTICES.md
+  - App/Info.plist
+  - Resources/IconArtwork/README.md
+  - Tests/Runtime
+  - Config
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -14,10 +27,16 @@ settings:
     MACOSX_DEPLOYMENT_TARGET: "27.0"
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGN_STYLE: Manual
-    GENERATE_INFOPLIST_FILE: NO
+    ENABLE_HARDENED_RUNTIME: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_INCLUDE_PATHS: '"$(SRCROOT)/Config"'
+    HEADER_SEARCH_PATHS: '"$(SRCROOT)/Runtime"'
 targets:
   FaceAnimationStudio:
     type: application
+    productName: "Face Animation Studio"
     platform: macOS
     sources:
       - path: App
@@ -29,8 +48,13 @@ targets:
         type: folder
         buildPhase: resources
     dependencies:
-      - package: FaceAnimationStudio
-        product: StudioKit
+      - target: FaceAnimationStudioKit
+      - target: FaceAnimationStudioCLI
+        embed: true
+        codeSign: true
+        link: false
+        copy:
+          destination: executables
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.theisegoria.faceanimationstudio
@@ -38,5 +62,57 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: FaceAnimationStudio
         PRODUCT_NAME: "Face Animation Studio"
         INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        OTHER_SWIFT_FLAGS: "$(inherited) -module-alias StudioKit=FaceAnimationStudioKit"
     scheme:
-      gatherCoverageData: false
+      testTargets: [FaceAnimationStudioTests]
+      gatherCoverageData: true
+      coverageTargets: [FaceAnimationStudioKit]
+  FaceAnimationStudioKit:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: Sources/Kit
+      - path: Runtime/face.c
+    settings:
+      base:
+        SKIP_INSTALL: YES
+        PRODUCT_MODULE_NAME: FaceAnimationStudioKit
+        DEFINES_MODULE: YES
+  FaceAnimationStudioCLI:
+    type: tool
+    productName: "face-animation"
+    platform: macOS
+    sources: [Sources/CLI]
+    dependencies:
+      - target: FaceAnimationStudioKit
+    settings:
+      base:
+        PRODUCT_NAME: "face-animation"
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.theisegoria.faceanimationstudio.cli
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: YES
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        OTHER_SWIFT_FLAGS: "$(inherited) -module-alias StudioKit=FaceAnimationStudioKit"
+    scheme:
+      commandLineArguments:
+        '--help': true
+      testTargets: [FaceAnimationStudioTests]
+      gatherCoverageData: true
+      coverageTargets: [FaceAnimationStudioKit]
+  FaceAnimationStudioTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/KitTests]
+    dependencies:
+      - target: FaceAnimationStudioKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.theisegoria.faceanimationstudio.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+        OTHER_SWIFT_FLAGS: "$(inherited) -module-alias StudioKit=FaceAnimationStudioKit"
+    scheme:
+      testTargets: [FaceAnimationStudioTests]
+      gatherCoverageData: true
+      coverageTargets: [FaceAnimationStudioKit]

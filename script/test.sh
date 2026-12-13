@@ -16,6 +16,10 @@ test -s "$work/Baked.facetrack" || test -d "$work/Baked.facetrack"
 ./script/build_and_run.sh --build
 app="$PWD/build/Build/Products/Debug/Face Animation Studio.app"
 # Direct the copied document to this build, including when another build owns the file type.
+# Compare the independent SwiftPM and Xcode products before launching the app.
+"$cli" inspect "$example" > "$work/swiftpm.json"
+"$app/Contents/MacOS/face-animation" inspect "$example" > "$work/xcode.json"
+cmp "$work/swiftpm.json" "$work/xcode.json"
 open -n -g -a "$app" --env "STUDIO_SMOKE_RESULT=$work/render.txt" "$work/Sample.faceproject"
 for ((i=0;i<180;i++)); do
     if test -s "$work/render.txt" && test -s "$work/render.txt.pid"; then

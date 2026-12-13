@@ -16,7 +16,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "51E6EA8521F0CA549D5BC352"
-               BuildableName = "FaceAnimationStudio.app"
+               BuildableName = "Face Animation Studio.app"
                BlueprintName = "FaceAnimationStudio"
                ReferencedContainer = "container:FaceAnimationStudio.xcodeproj">
             </BuildableReference>
@@ -28,20 +28,41 @@
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES"
-      onlyGenerateCoverageForSpecifiedTargets = "NO">
+      codeCoverageEnabled = "YES"
+      onlyGenerateCoverageForSpecifiedTargets = "YES">
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "51E6EA8521F0CA549D5BC352"
-            BuildableName = "FaceAnimationStudio.app"
+            BuildableName = "Face Animation Studio.app"
             BlueprintName = "FaceAnimationStudio"
             ReferencedContainer = "container:FaceAnimationStudio.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "77A93F36757D18016BA5F4DE"
+               BuildableName = "FaceAnimationStudioTests.xctest"
+               BlueprintName = "FaceAnimationStudioTests"
+               ReferencedContainer = "container:FaceAnimationStudio.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>
+      <CodeCoverageTargets>
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "DC14B61E212BA5699544826C"
+            BuildableName = "libFaceAnimationStudioKit.a"
+            BlueprintName = "FaceAnimationStudioKit"
+            ReferencedContainer = "container:FaceAnimationStudio.xcodeproj">
+         </BuildableReference>
+      </CodeCoverageTargets>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
@@ -58,7 +79,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "51E6EA8521F0CA549D5BC352"
-            BuildableName = "FaceAnimationStudio.app"
+            BuildableName = "Face Animation Studio.app"
             BlueprintName = "FaceAnimationStudio"
             ReferencedContainer = "container:FaceAnimationStudio.xcodeproj">
          </BuildableReference>
@@ -77,7 +98,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "51E6EA8521F0CA549D5BC352"
-            BuildableName = "FaceAnimationStudio.app"
+            BuildableName = "Face Animation Studio.app"
             BlueprintName = "FaceAnimationStudio"
             ReferencedContainer = "container:FaceAnimationStudio.xcodeproj">
          </BuildableReference>
