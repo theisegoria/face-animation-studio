@@ -66,8 +66,7 @@ targets:
         OTHER_SWIFT_FLAGS: "$(inherited) -module-alias StudioKit=FaceAnimationStudioKit"
     scheme:
       testTargets: [FaceAnimationStudioTests]
-      gatherCoverageData: true
-      coverageTargets: [FaceAnimationStudioKit]
+      gatherCoverageData: false
   FaceAnimationStudioKit:
     type: library.static
     platform: macOS
@@ -79,6 +78,7 @@ targets:
         SKIP_INSTALL: YES
         PRODUCT_MODULE_NAME: FaceAnimationStudioKit
         DEFINES_MODULE: YES
+        SWIFT_INSTALL_OBJC_HEADER: NO
   FaceAnimationStudioCLI:
     type: tool
     productName: "face-animation"
@@ -98,8 +98,7 @@ targets:
       commandLineArguments:
         '--help': true
       testTargets: [FaceAnimationStudioTests]
-      gatherCoverageData: true
-      coverageTargets: [FaceAnimationStudioKit]
+      gatherCoverageData: false
   FaceAnimationStudioTests:
     type: bundle.unit-test
     platform: macOS
