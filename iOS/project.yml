@@ -1,0 +1,81 @@
+name: FaceCapture
+options:
+  deploymentTarget:
+    iOS: "27.0"
+  xcodeVersion: "27.2"
+  createIntermediateGroups: true
+  developmentLanguage: en
+packages:
+  Studio:
+    path: ..
+fileGroups:
+  - docs
+  - project.yml
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "27.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGNING_ALLOWED: NO
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  FaceCapture:
+    type: application
+    platform: iOS
+    productName: "Face Capture"
+    sources:
+      - path: App
+        excludes: ["Info.plist"]
+    dependencies:
+      - package: Studio
+        product: CompanionFormat
+      - package: Studio
+        product: FaceCaptureCore
+      - package: Studio
+        product: CompanionFixtures
+      - package: Studio
+        product: CompanionLink
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.theisegoria.faceanimationstudio.capture
+        PRODUCT_NAME: "Face Capture"
+        PRODUCT_MODULE_NAME: FaceCapture
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+    scheme:
+      testTargets: [FaceCaptureTests, FaceCaptureUITests]
+      gatherCoverageData: false
+  FaceCaptureTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: FaceCapture
+      - package: Studio
+        product: CompanionFormat
+      - package: Studio
+        product: FaceCaptureCore
+      - package: Studio
+        product: CompanionFixtures
+      - package: Studio
+        product: CompanionLink
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.theisegoria.faceanimationstudio.capture.tests
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Face Capture.app/Face Capture"
+  FaceCaptureUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: FaceCapture
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.theisegoria.faceanimationstudio.capture.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: FaceCapture

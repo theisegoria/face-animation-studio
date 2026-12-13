@@ -1,0 +1,656 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		15A1410A0E7F8BFCD3713FE2 /* CompanionFixtures in Frameworks */ = {isa = PBXBuildFile; productRef = E6A47D8D6D2F2E28717E9E9C /* CompanionFixtures */; };
+		17EDB823D2DCE837AA87F1DB /* FaceCaptureCore in Frameworks */ = {isa = PBXBuildFile; productRef = FFAE57B03542B870AFC42AB0 /* FaceCaptureCore */; };
+		1E31B8A4273E2F2271990CCB /* CaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B3896383EF3F2A3CC4B0E27 /* CaptureView.swift */; };
+		1F06363E4A229F6B5324A376 /* FaceCaptureAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1129EF63E680CEF98C61760E /* FaceCaptureAppTests.swift */; };
+		2264F9B1292AE5E3534A2937 /* CompanionFormat in Frameworks */ = {isa = PBXBuildFile; productRef = E42FBEEE9745F070C3DF1D7E /* CompanionFormat */; };
+		2682CEDAB131EDBB6722A2E2 /* CompanionFormat in Frameworks */ = {isa = PBXBuildFile; productRef = B0123BD581E30D41BF849234 /* CompanionFormat */; };
+		2F1282CE148529FA275680B4 /* CompanionLink in Frameworks */ = {isa = PBXBuildFile; productRef = 071F00D46137DDEA62536681 /* CompanionLink */; };
+		32E65FF0567163DA4C8387BA /* FaceCaptureCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0550DED1BC376328AF0E30E1 /* FaceCaptureCore */; };
+		4DA570D917EC620707CA24FF /* MacsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44B435E871223B68937C46D3 /* MacsView.swift */; };
+		8E4A7731A12C5CE7C2885DBF /* FaceCaptureApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAF94D100C29359E6DF6F4E6 /* FaceCaptureApp.swift */; };
+		8E9E0A91E37685F3DFB1057C /* ScriptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45C016920EDD5CE88CCE5B69 /* ScriptView.swift */; };
+		9B0264342D21ACC6D89D714D /* FirstRunView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EDAE5B2641901E76C181D03 /* FirstRunView.swift */; };
+		9B9D51F34BDA450596C619EF /* CompanionFixtures in Frameworks */ = {isa = PBXBuildFile; productRef = 3C2D2AFBA093D2D0DA7EB17A /* CompanionFixtures */; };
+		A1725EA530A8E58E06E766B7 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66C1A5ADCACE4317277B1689 /* SettingsView.swift */; };
+		A6C01848D5FED381D09B7D1E /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 712F0FF99AABE6FBC4E22627 /* AppModel.swift */; };
+		B0192235B24F5F6B3F1B925E /* FaceCaptureUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9340827FB089CE281ABC94 /* FaceCaptureUITests.swift */; };
+		B07E81E734D04D5A302BF9D2 /* LinkModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 767FD0230662132B5574C8A0 /* LinkModel.swift */; };
+		B12DABA650D6A2E4195D5876 /* CompanionLink in Frameworks */ = {isa = PBXBuildFile; productRef = 6457894522B2739D5ABFC79A /* CompanionLink */; };
+		CD23DAE3953BF9445A515CF4 /* LiveFaceSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = C89B397FCB486A4FD802B8EC /* LiveFaceSource.swift */; };
+		DE6D5EAD333E3A4E83A211C6 /* WordRecogniser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65CDAF16A6C66211E8CA3F26 /* WordRecogniser.swift */; };
+		F16BFF8FC54A9A3F489C60EA /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8113E7186BCA884901961EE5 /* LibraryView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		39F3450CC3356135BE595C9A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 74DB2F6419DD3DDED8B39EBF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 63FAE969DB6FB1B37046470A;
+			remoteInfo = FaceCapture;
+		};
+		D4F9932629AC443E3E4FE526 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 74DB2F6419DD3DDED8B39EBF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 63FAE969DB6FB1B37046470A;
+			remoteInfo = FaceCapture;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0E6BD735DD5B1B825F6D368E /* FIXTURES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = FIXTURES.md; sourceTree = "<group>"; };
+		1129EF63E680CEF98C61760E /* FaceCaptureAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceCaptureAppTests.swift; sourceTree = "<group>"; };
+		44B435E871223B68937C46D3 /* MacsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacsView.swift; sourceTree = "<group>"; };
+		45C016920EDD5CE88CCE5B69 /* ScriptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptView.swift; sourceTree = "<group>"; };
+		5EDAE5B2641901E76C181D03 /* FirstRunView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstRunView.swift; sourceTree = "<group>"; };
+		639116282A539334D5EE176E /* Face Animation Studio */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "Face Animation Studio"; path = ..; sourceTree = SOURCE_ROOT; };
+		65CDAF16A6C66211E8CA3F26 /* WordRecogniser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordRecogniser.swift; sourceTree = "<group>"; };
+		66C1A5ADCACE4317277B1689 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		712F0FF99AABE6FBC4E22627 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		767FD0230662132B5574C8A0 /* LinkModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkModel.swift; sourceTree = "<group>"; };
+		8113E7186BCA884901961EE5 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		8B3896383EF3F2A3CC4B0E27 /* CaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureView.swift; sourceTree = "<group>"; };
+		A6BC885A20C9250B81056072 /* DEVICE_CHECKS.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = DEVICE_CHECKS.md; sourceTree = "<group>"; };
+		B261EA4173E029FDE851FCB2 /* FaceCaptureUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FaceCaptureUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C89B397FCB486A4FD802B8EC /* LiveFaceSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveFaceSource.swift; sourceTree = "<group>"; };
+		CA7FC4F0732AE4A57B74A275 /* project.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = project.yml; sourceTree = "<group>"; };
+		CAA0F91D6A038B7E67375D48 /* FaceCaptureTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FaceCaptureTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC9340827FB089CE281ABC94 /* FaceCaptureUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceCaptureUITests.swift; sourceTree = "<group>"; };
+		EAF94D100C29359E6DF6F4E6 /* FaceCaptureApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceCaptureApp.swift; sourceTree = "<group>"; };
+		F794186525B4BE0504AA4387 /* Face Capture.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "Face Capture.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		5CC35304410D20340792749D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2264F9B1292AE5E3534A2937 /* CompanionFormat in Frameworks */,
+				17EDB823D2DCE837AA87F1DB /* FaceCaptureCore in Frameworks */,
+				9B9D51F34BDA450596C619EF /* CompanionFixtures in Frameworks */,
+				B12DABA650D6A2E4195D5876 /* CompanionLink in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A019E8174FB82B53BB43397E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2682CEDAB131EDBB6722A2E2 /* CompanionFormat in Frameworks */,
+				32E65FF0567163DA4C8387BA /* FaceCaptureCore in Frameworks */,
+				15A1410A0E7F8BFCD3713FE2 /* CompanionFixtures in Frameworks */,
+				2F1282CE148529FA275680B4 /* CompanionLink in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		4440BE2A4A3ED25E1AC06B06 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				CC9340827FB089CE281ABC94 /* FaceCaptureUITests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		59A61E421AEAE3201FAD92D6 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				639116282A539334D5EE176E /* Face Animation Studio */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		6281C2758BA0084975D9966C = {
+			isa = PBXGroup;
+			children = (
+				CA7FC4F0732AE4A57B74A275 /* project.yml */,
+				EDB12EAD7D7A53FB460F1A23 /* App */,
+				E09F1AA5BFD43C8F62971616 /* docs */,
+				59A61E421AEAE3201FAD92D6 /* Packages */,
+				795E3511F04FE47329C7EC10 /* Tests */,
+				4440BE2A4A3ED25E1AC06B06 /* UITests */,
+				8FB60D429C9D347F80C011E4 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		795E3511F04FE47329C7EC10 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				1129EF63E680CEF98C61760E /* FaceCaptureAppTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		8FB60D429C9D347F80C011E4 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F794186525B4BE0504AA4387 /* Face Capture.app */,
+				CAA0F91D6A038B7E67375D48 /* FaceCaptureTests.xctest */,
+				B261EA4173E029FDE851FCB2 /* FaceCaptureUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E09F1AA5BFD43C8F62971616 /* docs */ = {
+			isa = PBXGroup;
+			children = (
+				A6BC885A20C9250B81056072 /* DEVICE_CHECKS.md */,
+				0E6BD735DD5B1B825F6D368E /* FIXTURES.md */,
+			);
+			path = docs;
+			sourceTree = "<group>";
+		};
+		EDB12EAD7D7A53FB460F1A23 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				712F0FF99AABE6FBC4E22627 /* AppModel.swift */,
+				8B3896383EF3F2A3CC4B0E27 /* CaptureView.swift */,
+				EAF94D100C29359E6DF6F4E6 /* FaceCaptureApp.swift */,
+				5EDAE5B2641901E76C181D03 /* FirstRunView.swift */,
+				8113E7186BCA884901961EE5 /* LibraryView.swift */,
+				767FD0230662132B5574C8A0 /* LinkModel.swift */,
+				C89B397FCB486A4FD802B8EC /* LiveFaceSource.swift */,
+				44B435E871223B68937C46D3 /* MacsView.swift */,
+				45C016920EDD5CE88CCE5B69 /* ScriptView.swift */,
+				66C1A5ADCACE4317277B1689 /* SettingsView.swift */,
+				65CDAF16A6C66211E8CA3F26 /* WordRecogniser.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0605EF6B522DA919BB943926 /* FaceCaptureUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CBADD4E402EF4DE993013DB3 /* Build configuration list for PBXNativeTarget "FaceCaptureUITests" */;
+			buildPhases = (
+				730EDC9ED67318289582F590 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9B90434E51C5F0FF0582538B /* PBXTargetDependency */,
+			);
+			name = FaceCaptureUITests;
+			packageProductDependencies = (
+			);
+			productName = FaceCaptureUITests;
+			productReference = B261EA4173E029FDE851FCB2 /* FaceCaptureUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		1A24C1BC84E5222289964D67 /* FaceCaptureTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C8E2612B215DCDB72147FA66 /* Build configuration list for PBXNativeTarget "FaceCaptureTests" */;
+			buildPhases = (
+				6F2E48B07593FC24598967BB /* Sources */,
+				A019E8174FB82B53BB43397E /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				13766FB61BAF570C2BD3FE39 /* PBXTargetDependency */,
+			);
+			name = FaceCaptureTests;
+			packageProductDependencies = (
+				B0123BD581E30D41BF849234 /* CompanionFormat */,
+				0550DED1BC376328AF0E30E1 /* FaceCaptureCore */,
+				E6A47D8D6D2F2E28717E9E9C /* CompanionFixtures */,
+				071F00D46137DDEA62536681 /* CompanionLink */,
+			);
+			productName = FaceCaptureTests;
+			productReference = CAA0F91D6A038B7E67375D48 /* FaceCaptureTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		63FAE969DB6FB1B37046470A /* FaceCapture */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D714483C0ED9CDAC7492ED6D /* Build configuration list for PBXNativeTarget "FaceCapture" */;
+			buildPhases = (
+				AF6DD5B25A88A003EC2EDB9F /* Sources */,
+				5CC35304410D20340792749D /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FaceCapture;
+			packageProductDependencies = (
+				E42FBEEE9745F070C3DF1D7E /* CompanionFormat */,
+				FFAE57B03542B870AFC42AB0 /* FaceCaptureCore */,
+				3C2D2AFBA093D2D0DA7EB17A /* CompanionFixtures */,
+				6457894522B2739D5ABFC79A /* CompanionLink */,
+			);
+			productName = FaceCapture;
+			productReference = F794186525B4BE0504AA4387 /* Face Capture.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		74DB2F6419DD3DDED8B39EBF /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					0605EF6B522DA919BB943926 = {
+						DevelopmentTeam = "";
+						TestTargetID = 63FAE969DB6FB1B37046470A;
+					};
+					1A24C1BC84E5222289964D67 = {
+						DevelopmentTeam = "";
+					};
+					63FAE969DB6FB1B37046470A = {
+						DevelopmentTeam = "";
+					};
+				};
+			};
+			buildConfigurationList = 03D075BD401F881B06B5B104 /* Build configuration list for PBXProject "FaceCapture" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 6281C2758BA0084975D9966C;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				6203A6B1BA6801906CD87D69 /* XCLocalSwiftPackageReference ".." */,
+			);
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				63FAE969DB6FB1B37046470A /* FaceCapture */,
+				1A24C1BC84E5222289964D67 /* FaceCaptureTests */,
+				0605EF6B522DA919BB943926 /* FaceCaptureUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		6F2E48B07593FC24598967BB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1F06363E4A229F6B5324A376 /* FaceCaptureAppTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		730EDC9ED67318289582F590 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B0192235B24F5F6B3F1B925E /* FaceCaptureUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AF6DD5B25A88A003EC2EDB9F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A6C01848D5FED381D09B7D1E /* AppModel.swift in Sources */,
+				1E31B8A4273E2F2271990CCB /* CaptureView.swift in Sources */,
+				8E4A7731A12C5CE7C2885DBF /* FaceCaptureApp.swift in Sources */,
+				9B0264342D21ACC6D89D714D /* FirstRunView.swift in Sources */,
+				F16BFF8FC54A9A3F489C60EA /* LibraryView.swift in Sources */,
+				B07E81E734D04D5A302BF9D2 /* LinkModel.swift in Sources */,
+				CD23DAE3953BF9445A515CF4 /* LiveFaceSource.swift in Sources */,
+				4DA570D917EC620707CA24FF /* MacsView.swift in Sources */,
+				8E9E0A91E37685F3DFB1057C /* ScriptView.swift in Sources */,
+				A1725EA530A8E58E06E766B7 /* SettingsView.swift in Sources */,
+				DE6D5EAD333E3A4E83A211C6 /* WordRecogniser.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		13766FB61BAF570C2BD3FE39 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 63FAE969DB6FB1B37046470A /* FaceCapture */;
+			targetProxy = D4F9932629AC443E3E4FE526 /* PBXContainerItemProxy */;
+		};
+		9B90434E51C5F0FF0582538B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 63FAE969DB6FB1B37046470A /* FaceCapture */;
+			targetProxy = 39F3450CC3356135BE595C9A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		2B69F91DB29A7D8421B2DB57 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.faceanimationstudio.capture;
+				PRODUCT_MODULE_NAME = FaceCapture;
+				PRODUCT_NAME = "Face Capture";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		3A178DA795C2570125DEFAF4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		6C1A7E8835296723D0598545 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A44CDD1770CF864554F6AB9E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.faceanimationstudio.capture;
+				PRODUCT_MODULE_NAME = FaceCapture;
+				PRODUCT_NAME = "Face Capture";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		AD804D546EE624D286B008E8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.faceanimationstudio.capture.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Face Capture.app/Face Capture";
+			};
+			name = Release;
+		};
+		B1A36B9A9FE9BB02E39EBE5B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.faceanimationstudio.capture.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = FaceCapture;
+			};
+			name = Debug;
+		};
+		C3C654A0749CF7F08C314876 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.faceanimationstudio.capture.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Face Capture.app/Face Capture";
+			};
+			name = Debug;
+		};
+		F9ACBD6EDB90BC502538C994 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.faceanimationstudio.capture.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = FaceCapture;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		03D075BD401F881B06B5B104 /* Build configuration list for PBXProject "FaceCapture" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6C1A7E8835296723D0598545 /* Debug */,
+				3A178DA795C2570125DEFAF4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C8E2612B215DCDB72147FA66 /* Build configuration list for PBXNativeTarget "FaceCaptureTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C3C654A0749CF7F08C314876 /* Debug */,
+				AD804D546EE624D286B008E8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CBADD4E402EF4DE993013DB3 /* Build configuration list for PBXNativeTarget "FaceCaptureUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B1A36B9A9FE9BB02E39EBE5B /* Debug */,
+				F9ACBD6EDB90BC502538C994 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D714483C0ED9CDAC7492ED6D /* Build configuration list for PBXNativeTarget "FaceCapture" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2B69F91DB29A7D8421B2DB57 /* Debug */,
+				A44CDD1770CF864554F6AB9E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		6203A6B1BA6801906CD87D69 /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0550DED1BC376328AF0E30E1 /* FaceCaptureCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FaceCaptureCore;
+		};
+		071F00D46137DDEA62536681 /* CompanionLink */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CompanionLink;
+		};
+		3C2D2AFBA093D2D0DA7EB17A /* CompanionFixtures */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CompanionFixtures;
+		};
+		6457894522B2739D5ABFC79A /* CompanionLink */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CompanionLink;
+		};
+		B0123BD581E30D41BF849234 /* CompanionFormat */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CompanionFormat;
+		};
+		E42FBEEE9745F070C3DF1D7E /* CompanionFormat */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CompanionFormat;
+		};
+		E6A47D8D6D2F2E28717E9E9C /* CompanionFixtures */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CompanionFixtures;
+		};
+		FFAE57B03542B870AFC42AB0 /* FaceCaptureCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FaceCaptureCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 74DB2F6419DD3DDED8B39EBF /* Project object */;
+}

@@ -16,6 +16,30 @@
 				<string>io.github.theisegoria.faceanimationstudio.project</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Face Capture</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>io.github.theisegoria.facecapture</string>
+			</array>
+			<key>LSTypeIsPackage</key>
+			<true/>
+		</dict>
+	</array>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_studiocompanion._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Face Animation Studio listens on your local network so that Face Capture on your iPhone can send takes you approve.</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>io.github.theisegoria.faceanimationstudio.capture.continue-on-mac</string>
 	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
@@ -37,6 +61,27 @@
 	<true/>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>com.apple.package</string>
+				<string>public.composite-content</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Face Capture</string>
+			<key>UTTypeIdentifier</key>
+			<string>io.github.theisegoria.facecapture</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>facecapture</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>

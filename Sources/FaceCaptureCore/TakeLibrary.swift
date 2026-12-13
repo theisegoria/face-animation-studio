@@ -1,0 +1,148 @@
+import Foundation
+import CompanionFormat
+
+/// One line of the script the user reads from.
+public struct ScriptLine: Codable, Sendable, Equatable, Identifiable {
+    public var id: UUID
+    public var text: String
+    public var language: String
+    public var emotion: String?
+    public init(id: UUID = UUID(), text: String, language: String = "en", emotion: String? = nil) {
+        self.id = id; self.text = text; self.language = language; self.emotion = emotion
+    }
+}
+
+public enum Script {
+    public static let maximumLines = 2000
+
+    /// Lines from pasted or imported text: one line each, or the `text` of NPCVoice speech-info JSON.
+    public static func lines(from data: Data, language: String = "en") throws -> [ScriptLine] {
+        if let object = try? JSONSerialization.jsonObject(with: data) {
+            var found = [(String, String?)]()
+            func visit(_ value: Any) {
+                if let dictionary = value as? [String: Any] {
+                    if let text = dictionary["text"] as? String {
+                        found.append((text, dictionary["emotion"] as? String))
+                    } else {
+                        for key in dictionary.keys.sorted() { if let child = dictionary[key] { visit(child) } }
+                    }
+                } else if let array = value as? [Any] { array.forEach(visit) }
+            }
+            visit(object)
+            let lines = found.compactMap { text, emotion -> ScriptLine? in
+                let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !clean.isEmpty else { return nil }
+                return ScriptLine(text: clean, language: guess(clean, default: language),
+                                  emotion: emotion.flatMap { FaceCapture.emotions.contains($0) ? $0 : nil })
+            }
+            guard !lines.isEmpty else { throw CaptureError("The JSON file has no text field to read.") }
+            guard lines.count <= maximumLines else { throw CaptureError("A script holds at most \(maximumLines) lines.") }
+            return lines
+        }
+        guard let text = String(data: data, encoding: .utf8) else {
+            throw CaptureError("The script is not UTF-8 text.")
+        }
+        return try lines(from: text, language: language)
+    }
+
+    public static func lines(from text: String, language: String = "en") throws -> [ScriptLine] {
+        let lines = text.split(whereSeparator: \.isNewline).compactMap { raw -> ScriptLine? in
+            let clean = raw.trimmingCharacters(in: .whitespaces)
+            return clean.isEmpty ? nil : ScriptLine(text: clean, language: guess(clean, default: language))
+        }
+        guard lines.count <= maximumLines else { throw CaptureError("A script holds at most \(maximumLines) lines.") }
+        return lines
+    }
+
+    /// Kana or kanji in a line marks it Japanese. Anything else keeps the default.
+    public static func guess(_ text: String, default language: String) -> String {
+        let japanese = text.unicodeScalars.contains {
+            (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value)
+        }
+        return japanese ? "ja" : language
+    }
+
+    public static func locale(for language: String) -> String { language == "ja" ? "ja-JP" : "en-US" }
+}
+
+/// A capture on this device, read from its manifest alone.
+public struct TakeSummary: Sendable, Equatable, Identifiable {
+    public let url: URL
+    public let captureId: String
+    public let createdAt: String
+    public let prompt: FaceCaptureStudio.Prompt
+    public let take: Int?
+    public let durationSeconds: Double
+    public let frameCount: Int
+    public let droppedFrames: Int
+    public let bytes: Int
+    public let hasAudio: Bool
+    public let hasWords: Bool
+    public var id: String { url.lastPathComponent }
+}
+
+/// The folder of captures in the app's Documents.
+public struct TakeLibrary: Sendable {
+    public let directory: URL
+    public init(directory: URL) { self.directory = directory }
+
+    public func summary(of bundle: URL) throws -> TakeSummary {
+        let manifest = try CaptureBundle.manifest(at: bundle, format: FaceCapture.format,
+                                                  maximumVersion: FaceCapture.formatVersion)
+        let studio = try manifest.studio.unwrap(FaceCaptureStudio.self)
+        let manifestBytes = (try? Data(contentsOf: bundle.appendingPathComponent(CaptureBundle.manifestName)).count) ?? 0
+        // One spelling of the URL, whether or not the caller's had a trailing slash.
+        let bundle = URL(fileURLWithPath: bundle.path, isDirectory: true)
+        return TakeSummary(url: bundle, captureId: manifest.captureId, createdAt: manifest.createdAt, prompt: studio.prompt,
+                           take: studio.take, durationSeconds: studio.durationSeconds, frameCount: studio.frameCount,
+                           droppedFrames: studio.droppedFrames ?? 0,
+                           bytes: manifest.files.reduce(manifestBytes) { $0 + $1.bytes },
+                           hasAudio: studio.audio != nil,
+                           hasWords: manifest.files.contains { $0.path == FaceCapture.wordsFile })
+    }
+
+    /// Captures on this device, newest first. A folder that is not a valid capture is skipped.
+    public func takes() -> [TakeSummary] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return names.filter { $0.hasSuffix("." + FaceCapture.fileExtension) }
+            .compactMap { try? summary(of: directory.appendingPathComponent($0)) }
+            .sorted { ($0.createdAt, $0.id) > ($1.createdAt, $1.id) }
+    }
+
+    public var bytesUsed: Int { takes().reduce(0) { $0 + $1.bytes } }
+
+    /// The next take number for a script line, counting what is already on this device.
+    public func nextTake(line: Int) -> Int {
+        (takes().filter { $0.prompt.scriptLine == line }.compactMap(\.take).max() ?? 0) + 1
+    }
+
+    /// A file name for a new take that no existing capture uses.
+    public func name(line: Int?, take: Int, date: Date = Date()) -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = TimeZone(identifier: "UTC")
+        format.dateFormat = "yyyyMMdd-HHmmss"
+        let base = "Face-" + format.string(from: date) + (line.map { "-L\($0)" } ?? "") + "-T\(take)"
+        var name = base, suffix = 2
+        while FileManager.default.fileExists(atPath: directory.appendingPathComponent(name + "." + FaceCapture.fileExtension).path) {
+            name = base + "-\(suffix)"
+            suffix += 1
+        }
+        return name
+    }
+
+    public func delete(_ take: TakeSummary) throws {
+        try FileManager.default.removeItem(at: take.url)
+    }
+
+    /// Deletes every capture and any recording left unfinished. Returns how many captures went.
+    @discardableResult public func deleteAll() throws -> Int {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        var count = 0
+        for name in names where name.hasSuffix("." + FaceCapture.fileExtension) || name.hasPrefix(".recording-") {
+            try FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+            if !name.hasPrefix(".") { count += 1 }
+        }
+        return count
+    }
+}

@@ -72,6 +72,10 @@ Use **Send to Game** (⌥⌘L) to publish a snapshot into a local development ch
 
 To send an existing asset, substitute its path in `face-animation link send Arc.facetrack --channel preview --id sample`. Use the returned sequence number with `face-animation link status --channel preview --seq 1`. Run `./script/check_link.sh` for an isolated sender and C99 receiver check. The inspection receiver deliberately rejects updates.
 
+## Capture from iPhone
+
+[Face Capture](iOS) is the iPhone companion app. It records a read line as ARKit face coefficients, head pose, gaze and audio in a `.facecapture` bundle. Open a bundle from Finder or with **File > Import Capture…**, or run `face-animation import-capture Line.facecapture --out line.facetrack`. **Speech > Reference Capture…** shows a take under the bake of the same line and measures the difference, as does `face-animation compare-capture`. **File > Pair iPhone…** receives takes over the local network after you approve each one. The [capture format](docs/FACECAPTURE_FORMAT.md) covers the files, the conversion and the commands. A capture is a recording of a person: keep it under `captures/`, which Git ignores. What still needs an iPhone to check is listed in the [device checks](iOS/docs/DEVICE_CHECKS.md).
+
 ## Local benchmarks
 
 Run `face-animation bench` to record a local measurement. The [benchmark guide](docs/Benchmarks.md) explains how to compare measurements, combine histories and interpret alerts.

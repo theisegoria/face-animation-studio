@@ -1,0 +1,233 @@
+# The `.facecapture` bundle
+
+A `.facecapture` is one take recorded by Face Capture on an iPhone: the face coefficients, head pose and eye
+transforms ARKit reported while a line was read, with the audio. Face Animation Studio imports it as a 61-channel
+track and as a reference to compare a procedural bake against.
+
+The code that reads, writes and validates this format is the `CompanionFormat` target
+([FaceCapture.swift](../Sources/CompanionFormat/FaceCapture.swift),
+[FaceFrame.swift](../Sources/CompanionFormat/FaceFrame.swift),
+[CaptureManifest.swift](../Sources/CompanionFormat/CaptureManifest.swift)). It builds for macOS 27 and iOS 27 and is
+the same code on the phone and the Mac.
+
+A capture holds a recording of a person's face and voice. Treat it as personal data. `captures/` is ignored by Git in
+this repository.
+
+## Layout
+
+A directory with the extension `facecapture` and the type identifier `io.github.theisegoria.facecapture`, which
+conforms to `com.apple.package`. The iPhone app exports the type and the Mac app imports it.
+
+```
+Line.facecapture/
+  manifest.json     required
+  frames.bin        required
+  audio.wav         when the take has audio
+  speech24k.wav     when the take has audio
+  words.json        when word recognition ran
+```
+
+The whole bundle is at most 1 GiB.
+
+## `manifest.json`
+
+UTF-8 JSON. The writer sorts keys and pretty-prints, so the same capture always gives the same bytes.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `format` | string | `io.github.theisegoria.facecapture` |
+| `formatVersion` | int | 1 |
+| `captureId` | UUID string | unique per capture |
+| `createdAt` | RFC 3339 string | device clock, UTC |
+| `app` | `{name, version, build}` | the app that wrote the capture |
+| `device` | `{model, systemVersion, capabilities[]}` | `model` is the model identifier, such as `iPhone17,1`. `capabilities` lists `truedepth` and `lidar` when the phone has them |
+| `clock` | `{source, unit, audio?}` | `source` is `ARFrame.timestamp` for a live take and `unit` is `s`. `audio` names the path that delivered the audio: `ARSession.audioSampleBuffer`, or `AVAudioEngine.hostTime` when the fallback was used |
+| `files` | array of `{path, role, bytes, sha256}` | every payload file. Hashes are lowercase hex |
+| `notes` | string, optional | free text |
+| `studio` | object | below |
+
+Roles are `frames`, `audio`, `speech` and `words`.
+
+### `studio`
+
+```json
+"studio": {
+  "prompt": {"text": "Hold the door.", "language": "en", "emotion": "neutral", "scriptLine": 12},
+  "frameCount": 371, "durationSeconds": 6.1667,
+  "neutral": {"start": 0.0, "end": 1.5},
+  "videoFormat": {"fps": 60, "width": 1280, "height": 720},
+  "audio": {"sampleRate": 48000, "channels": 1, "firstSampleTime": 1234.567},
+  "blendShapeNames": ["browDownLeft", "...", "tongueOut"],
+  "take": 1, "droppedFrames": 0
+}
+```
+
+- `prompt.language` is `en` or `ja`. `prompt.emotion` is optional and, when present, one of the studio's 12 names:
+  neutral, happy, sad, angry, fear, surprise, disgust, contempt, pain, exertion, concentration, fatigue.
+  `prompt.scriptLine` is the 1-based line number in the phone's script.
+- `durationSeconds` is the last frame's timestamp minus the first frame's.
+- `neutral` is the window, in seconds from the first frame, in which the reader looked at the lens with a relaxed
+  face. The importer takes the head's rest pose from it.
+- `videoFormat` is the camera format ARKit ran. `fps` is the nominal rate; the timestamps in `frames.bin` are the
+  truth.
+- `audio` is present exactly when `audio.wav` is. `firstSampleTime` is the capture-clock time of its first sample.
+- `blendShapeNames` is the 52 ARKit names in the order the coefficients are stored. Version 1 requires the studio's
+  own order (alphabetical, `browDownLeft` first, `tongueOut` last).
+- `take` counts takes of the same script line from 1. `droppedFrames` counts frames the phone could not write in
+  time. Both are optional.
+
+## `frames.bin`
+
+Little-endian. A 16-byte header, then one 424-byte record per frame.
+
+| Offset | Type | Value |
+|---|---|---|
+| 0 | 4 bytes | `FCAP` |
+| 4 | uint32 | version, 1 |
+| 8 | uint32 | frame count |
+| 12 | uint32 | floats per frame, 103 |
+
+Each record:
+
+| Offset | Type | Value |
+|---|---|---|
+| 0 | float64 | timestamp in seconds on the clock named in `clock.source` |
+| 8 | uint32 | flags. Bit 0: the face is tracked. Bit 1: camera tracking is normal |
+| 12 | 52 × float32 | coefficients, 0 to 1, in `blendShapeNames` order |
+| 220 | 16 × float32 | head transform, column-major (`ARFaceAnchor.transform`) |
+| 284 | 16 × float32 | left eye transform, column-major, in face space |
+| 348 | 16 × float32 | right eye transform, column-major, in face space |
+| 412 | 3 × float32 | `lookAtPoint`, in face space |
+
+The brief for this format gave the float count as 89. The fields it lists add up to 103
+(52 + 16 + 16 + 16 + 3), and 103 is what the file holds.
+
+A frame in which no face was found is still written, with bit 0 clear and the last tracked values repeated, so the
+timeline has no holes.
+
+`face-animation capture-dump <bundle> [--frames N]` prints the manifest summary and the first N frames as text.
+
+## Audio
+
+- `audio.wav`: mono 16-bit PCM at the device's rate, usually 48 kHz, with the canonical 44-byte header. A hole in the
+  microphone's delivery is filled with silence so that sample *n* is always at `firstSampleTime + n / sampleRate`.
+- `speech24k.wav`: mono 24 kHz 16-bit PCM, cut to the span from the first frame to the last. This is the form the
+  studio accepts with a line. It is resampled from `audio.wav` with a Hann-windowed sinc.
+
+## `words.json`
+
+```json
+[{"word": "Hold", "start": 0.42, "end": 0.61, "confidence": 0.93}]
+```
+
+Times are seconds from the first frame. Words are in order of `start`. An empty list is valid and means recognition
+ran and heard no words. The file is absent when recognition did not run or was refused.
+
+## Validation
+
+`FaceCapture.read` checks everything below and rejects the whole bundle on the first failure, with a message that
+names the problem:
+
+| Check | Message begins |
+|---|---|
+| `format` is this format | `The capture format is …` |
+| `formatVersion` is at most 1 | `The capture uses formatVersion 2, but this importer reads up to formatVersion 1.` |
+| file paths are plain relative names, not repeated | `The capture manifest names an unsafe or repeated file path` |
+| total size is at most 1 GiB | `The capture is … bytes, above the 1 GiB limit.` |
+| every file is present with the stated size | `The capture is missing …`, `… is N bytes, but the manifest says M.` |
+| every file matches its SHA-256 | `SHA-256 mismatch for …` |
+| `frames.bin` starts with `FCAP` | `frames.bin does not start with the FCAP magic.` |
+| the header count matches the file size and the manifest | `Frame count mismatch: …` |
+| every value is finite | `Frame N has a non-finite value in float K.` |
+| timestamps strictly increase | `Timestamps are not strictly increasing at frame N` |
+| coefficients are within 0 to 1, with 0.001 of slack | `Frame N coefficient jawOpen is 1.002, outside 0 to 1.` |
+| emotion, language, neutral window, audio rate, word times | named in the message |
+
+Unknown fields at the top level of the manifest and inside `studio` are kept and ignored. Unknown fields inside
+`app`, `device`, `clock` and `files` entries are ignored and not kept if the bundle is rewritten. The importer never
+rewrites a bundle: it copies the files as they are.
+
+## Import into the studio
+
+```
+face-animation import-capture <bundle> --out <line.facetrack|line.json> [--project <file.faceproject>]
+```
+
+In the app: **File > Import Capture…**, or open a `.facecapture` from Finder.
+
+The conversion ([CaptureImport.swift](../Sources/Kit/CaptureImport.swift)):
+
+1. **Resample** to an exact 60 Hz grid from the first frame's timestamp, with `1 + ceil(duration × 60)` frames.
+   Coefficients and head angles are interpolated linearly, gaze by normalized linear interpolation. Only tracked
+   frames are used. Where more than 100 ms passes without a tracked frame, the last tracked value is held and the
+   gap is reported.
+2. **Head.** The mean head rotation over the neutral window is the rest pose. Each frame's rotation is expressed
+   relative to it and decomposed into X, Y and Z angles in radians for a rotation built as Z · Y · X, which is how
+   the studio rebuilds it (`Engine.orientation`). ARKit's face frame and the studio's head frame are both taken to be
+   +X toward the face's own left, +Y up and +Z out of the face, so no axis is flipped. That is an assumption about
+   ARKit until the device check confirms it.
+3. **Gaze.** The +Z axis of each eye transform, normalized. A vector that points backward is moved to the nearest
+   forward direction and counted.
+4. **Left and right** are the face's own sides in both ARKit and the studio. Names pass through unchanged.
+5. **Emotion** comes from the prompt, or `neutral`. **Seed** is 0. The track format requires both and neither
+   changes a captured frame.
+6. The result is written by the studio's existing track writer and passes `face_open` in `Runtime/face.c`.
+
+A capture longer than 600 s cannot become a track, because the track format stops there.
+
+With `--project`, the bundle is copied to `captures/` beside the project file and recorded in the project's
+`suite.references` with kind `capture`, role `capture-<first 12 characters of the capture id>` and the SHA-256 of its
+`manifest.json`. The project must have history enabled (`face-animation history init <project>`).
+
+## Compare with a bake
+
+```
+face-animation compare-capture <bundle> (--speech <line.speech-info.json> | --track <track.facetrack|track.json>)
+    [--emotion <name>] [--seed <number>] [--out <history.jsonl>]
+```
+
+The capture is imported as above and compared with the bake of the line, or with a track, over the time both cover.
+The command prints the root-mean-square difference for five groups: jaw and mouth (27 coefficients), brows (5), eyes
+and lids (14), head (three angles, radians) and gaze (the angle between the two gaze directions, degrees). It then
+looks for the time offset within ±200 ms, in steps of a quarter frame, at which jaw and mouth agree best. A positive
+offset means the bake is late. With `--speech`, the capture's own 24 kHz audio drives the bake's prosody when it has
+the line's length.
+
+With `--out`, the seven numbers are appended to a `studio.bench` history as records with gate `capture-compare`
+(`jawMouthRMS`, `browsRMS`, `eyesLidsRMS`, `headRMS`, `gazeRMS`, `absoluteOffset`, `jawMouthRMSAtOffset`), which
+`face-animation bench report` reads. These records carry no installation identifier and no Git commit: they describe
+a capture and a bake, not this Mac's speed.
+
+In the app, **Speech > Reference Capture…** shows the capture's jaw, funnel and blink curves in a Reference lane under
+the bake's, with the same numbers.
+
+## Training set
+
+```
+face-animation capture-set <folder> --out <set.json>
+```
+
+Lists every `.facecapture` under the folder: its path, capture id, manifest hash, prompt, frame and gap counts, neutral
+window, device, the 24 kHz audio path, the word timings, and a `<name>.speech-info.json` beside the bundle when one has
+been supplied. Paths are relative to the folder that holds `set.json`. A bundle that fails validation is listed under
+`skipped` with the reason. Keep captures under `captures/`, which Git ignores.
+
+## Local link and live preview
+
+**File > Pair iPhone…** starts the studio's listener and shows a pairing code. The protocol is CompanionLink 1.0,
+described at the top of [LinkProtocol.swift](../Sources/CompanionLink/LinkProtocol.swift); its files are pinned by
+`script/companion-link-1.0.sha256` and shared unchanged with the other studios. A take sent this way is a bundle of
+format `io.github.theisegoria.facecapture`: `manifest.json` first, then the files it lists. After approval it is saved
+as `<captureId>.facecapture` in the app's `Captures` folder in Application Support and opened.
+
+The live preview uses the link's live mode with format `io.github.theisegoria.facecapture.live`
+([FaceLive.swift](../Sources/CompanionFormat/FaceLive.swift)):
+
+```json
+{"type":"event","name":"face","seq":12,"frame":"<base64 of one 424-byte frames.bin record>"}
+{"type":"event","name":"ping","id":3}
+{"type":"event","name":"pong","id":3}
+```
+
+The studio converts each frame as it converts a take, with the first tracked frame as the rest pose. The phone sends
+a ping every second and shows the median round trip.

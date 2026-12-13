@@ -1,0 +1,246 @@
+import Foundation
+import Testing
+import simd
+import FaceRuntime
+import CompanionFormat
+import CompanionFixtures
+@testable import StudioKit
+
+private func scratch() throws -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("capture-import-" + UUID().uuidString)
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+}
+
+private func slot(_ name: String) -> Int { Track.names.firstIndex(of: name) ?? -1 }
+
+private func rebuilt(_ capture: FaceCapture, frames: [FaceFrame]) throws -> FaceCapture {
+    var studio = capture.studio
+    studio.frameCount = frames.count
+    studio.durationSeconds = frames[frames.count-1].timestamp - frames[0].timestamp
+    studio.neutral.end = min(studio.neutral.end, studio.durationSeconds)
+    return try FaceCapture(captureId: SyntheticFaceCapture.captureId, createdAt: Date(timeIntervalSince1970: 0),
+                           app: capture.manifest.app, device: capture.manifest.device, clock: capture.manifest.clock,
+                           studio: studio, frames: frames, audio: nil, speech: nil)
+}
+
+@Test func importedFixtureMatchesItsSignalAndPassesTheRuntime() throws {
+    let capture = try SyntheticFaceCapture.make()
+    let (track, report) = try CaptureImport.convert(capture)
+    #expect(track.frames.count == 601 && track.durationMicroseconds == 10_000_000 && track.schemaVersion == 1)
+    #expect(track.emotion == "neutral" && track.seed == 0 && track.channels == Track.names)
+    var worstJaw = 0.0, worstBlink = 0.0, worstYaw = 0.0, worstOther = 0.0, worstGaze = 0.0, worstRest = 0.0
+    for (index, row) in track.frames.enumerated() {
+        let t = Double(index) / 60
+        worstJaw = max(worstJaw, abs(Double(row[slot("jawOpen")]) - SyntheticFaceCapture.jawOpen(at: t)))
+        worstBlink = max(worstBlink, abs(Double(row[slot("eyeBlinkLeft")]) - SyntheticFaceCapture.blink(at: t)),
+                         abs(Double(row[slot("eyeBlinkRight")]) - SyntheticFaceCapture.blink(at: t)))
+        worstYaw = max(worstYaw, abs(Double(row[53]) - SyntheticFaceCapture.yaw(at: t)))
+        worstOther = max(worstOther, abs(Double(row[52])), abs(Double(row[54])))
+        let gaze = SyntheticFaceCapture.gaze(at: t)
+        for eye in [55, 58] {
+            worstGaze = max(worstGaze, Double(simd_length(SIMD3(row[eye], row[eye+1], row[eye+2]) - gaze)))
+        }
+        for other in 0..<52 where ![slot("jawOpen"), slot("eyeBlinkLeft"), slot("eyeBlinkRight")].contains(other) {
+            worstRest = max(worstRest, Double(abs(row[other])))
+        }
+    }
+    #expect(worstJaw < 1e-4, "jawOpen differs by \(worstJaw)")
+    #expect(worstBlink < 1e-4, "blink differs by \(worstBlink)")
+    #expect(worstYaw < 1e-4, "head yaw differs by \(worstYaw) rad")
+    #expect(worstOther < 1e-4, "head pitch or roll drifted by \(worstOther) rad")
+    #expect(worstGaze < 1e-4, "gaze differs by \(worstGaze)")
+    #expect(worstRest == 0)
+    print("importedFixture: worst jaw \(worstJaw), blink \(worstBlink), yaw \(worstYaw) rad, pitch/roll \(worstOther) rad, gaze \(worstGaze)")
+    #expect(report.capturedFrames == 601 && report.outputFrames == 601 && report.untrackedFrames == 0)
+    #expect(report.gaps.isEmpty && report.gazeClamps == 0 && report.coefficientClamps == 0 && report.neutralFrames == 91)
+    #expect(abs(report.captureRate - 60) < 1e-9 && report.hasAudio && !report.emotionFromCapture == false)
+    #expect(report.lines.contains("Gaps held: 0") && report.lines.contains("Gaze clamps: 0"))
+    #expect(report.lines.contains { $0.hasPrefix("Seed: 0.") } && report.lines.contains { $0.hasPrefix("Emotion: neutral (from the capture's prompt)") })
+
+    // The C runtime accepts the bytes and plays them back.
+    let bytes = try track.encoded()
+    var opened = face_track()
+    var pose = [Float](repeating: 0, count: 61)
+    let time = 96.0 / 60
+    let ok = bytes.withUnsafeBytes { raw -> Bool in
+        face_open(&opened, raw.baseAddress, raw.count) != 0 && face_eval(&opened, time, &pose) != 0
+    }
+    #expect(ok && opened.frames == 601 && opened.fps == 60 && opened.duration_us == 10_000_000)
+    #expect(abs(Double(pose[slot("jawOpen")]) - SyntheticFaceCapture.jawOpen(at: time)) < 1e-4)
+    #expect(try Track(bytes).frames == track.frames)
+}
+
+@Test func resamplesACaptureThatIsNotOnTheSixtyHertzGrid() throws {
+    let capture = try SyntheticFaceCapture.make(seconds: 6, rate: 50, audio: false)
+    let (track, report) = try CaptureImport.convert(capture)
+    #expect(track.frames.count == 361 && abs(report.captureRate - 50) < 1e-9)
+    var worst = 0.0
+    for (index, row) in track.frames.enumerated() {
+        worst = max(worst, abs(Double(row[53]) - SyntheticFaceCapture.yaw(at: Double(index) / 60)))
+        let left = SIMD3(row[55], row[56], row[57])
+        #expect(abs(simd_length(left) - 1) < 1e-4 && left.z > 0)
+    }
+    // Linear interpolation of a 0.5 Hz, 0.3 rad sine sampled every 20 ms is within 1.5e-4 rad.
+    #expect(worst < 2e-4, "yaw differs by \(worst) rad")
+}
+
+@Test func holdsAndReportsGapsLongerThanOneHundredMilliseconds() throws {
+    let capture = try SyntheticFaceCapture.make()
+    var frames = capture.frames
+    for index in 200..<212 { frames[index].flags = FaceFrame.cameraNormalFlag }   // 0.2 s lost
+    for index in 300..<303 { frames[index].flags = 0 }                            // 0.05 s lost
+    let (track, report) = try CaptureImport.convert(try rebuilt(capture, frames: frames))
+    #expect(report.untrackedFrames == 15)
+    #expect(report.gaps.count == 1)
+    #expect(abs(report.gaps[0].start - 199.0 / 60) < 1e-9 && abs(report.gaps[0].end - 212.0 / 60) < 1e-9)
+    #expect(report.lines.contains("Gaps held: 1 (3.317–3.533 s)"))
+    for index in 200..<212 { #expect(track.frames[index] == track.frames[199]) }
+    #expect(track.frames[212] != track.frames[199])
+    // The short loss is bridged by a straight line between its neighbours.
+    let before = track.frames[299][53], after = track.frames[303][53]
+    #expect(abs(track.frames[301][53] - (before + (after - before) * 0.5)) < 1e-6)
+    _ = try track.encoded()
+}
+
+@Test func holdsTheEdgesWhenTrackingStartsLateOrEndsEarly() throws {
+    let capture = try SyntheticFaceCapture.make(seconds: 4, audio: false)
+    var frames = capture.frames
+    for index in 0..<30 { frames[index].flags = 0 }
+    for index in 221...240 { frames[index].flags = 0 }
+    let (track, report) = try CaptureImport.convert(try rebuilt(capture, frames: frames))
+    #expect(report.gaps.map { ($0.start * 60).rounded() } == [0, 220] && report.gaps.map { ($0.end * 60).rounded() } == [30, 240])
+    #expect(track.frames[0] == track.frames[30] && track.frames[240] == track.frames[220])
+    #expect(report.neutralFrames == 61)
+}
+
+@Test func clampsBackwardGazeAndOutOfRangeCoefficients() throws {
+    let capture = try SyntheticFaceCapture.make(seconds: 3, audio: false)
+    var frames = capture.frames
+    // A left eye that points backward and to its left, which only bad data can produce.
+    frames[100].values[68+8] = 0.6; frames[100].values[68+9] = 0; frames[100].values[68+10] = -0.8
+    frames[120].values[24] = 1.0008
+    let (track, report) = try CaptureImport.convert(try rebuilt(capture, frames: frames))
+    #expect(report.gazeClamps >= 1 && report.coefficientClamps == 1)
+    let left = SIMD3(track.frames[100][55], track.frames[100][56], track.frames[100][57])
+    #expect(left.z > 0 && left.x > 0.99 && abs(simd_length(left) - 1) < 1e-4)
+    #expect(track.frames[120][24] == 1)
+    _ = try track.encoded()
+}
+
+@Test func removesTheNeutralHeadPoseOnEveryAxis() throws {
+    let capture = try SyntheticFaceCapture.make(seconds: 3, audio: false)
+    var frames = capture.frames
+    let rest = simd_quatf(angle: 0.1, axis: [0, 1, 0]) * simd_quatf(angle: -0.05, axis: [1, 0, 0])
+    // After the neutral window: a nod of 0.2 rad, a turn of -0.15 rad and a tilt of 0.1 rad, composed Z · Y · X.
+    let turn = simd_quatf(angle: 0.1, axis: [0, 0, 1]) * simd_quatf(angle: -0.15, axis: [0, 1, 0]) * simd_quatf(angle: 0.2, axis: [1, 0, 0])
+    for index in 100..<frames.count {
+        var head = simd_float4x4(rest * turn)
+        head.columns.3 = [0, 0, -0.4, 1]
+        for column in 0..<4 { for row in 0..<4 { frames[index].values[52 + column*4 + row] = head[column][row] } }
+    }
+    let (track, _) = try CaptureImport.convert(try rebuilt(capture, frames: frames))
+    #expect(abs(track.frames[150][52] - 0.2) < 1e-5 && abs(track.frames[150][53] + 0.15) < 1e-5 && abs(track.frames[150][54] - 0.1) < 1e-5)
+    // The studio's own orientation rebuilds the same rotation from those angles.
+    var pose = Pose()
+    pose.values = track.frames[150]
+    #expect(simd_length(Engine.orientation(pose).vector - turn.vector) < 1e-5)
+}
+
+@Test func rejectsCapturesThatCannotBecomeATrack() throws {
+    let capture = try SyntheticFaceCapture.make(seconds: 1, audio: false)
+    var untracked = capture.frames
+    for index in untracked.indices { untracked[index].flags = 0 }
+    #expect(throws: StudioError.self) { try CaptureImport.convert(try rebuilt(capture, frames: untracked)) }
+    var long = Array(capture.frames.prefix(2))
+    long[1].timestamp = long[0].timestamp + 601
+    do {
+        _ = try CaptureImport.convert(try rebuilt(capture, frames: long))
+        Issue.record("a 601 s capture was accepted")
+    } catch { #expect(error.localizedDescription == "The capture spans 601.000 s. A face track holds more than 0 s and at most 600 s.") }
+    var labelled = capture
+    labelled.studio.prompt.emotion = nil
+    let plain = try CaptureImport.convert(labelled)
+    #expect(plain.track.emotion == "neutral" && !plain.report.emotionFromCapture)
+    labelled.studio.prompt.emotion = "fear"
+    #expect(try CaptureImport.convert(labelled).track.emotion == "fear")
+}
+
+@Test func commandImportsDumpsAndLinksACapture() throws {
+    let folder = try scratch()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let bundle = folder.appendingPathComponent("incoming/Line.facecapture")
+    try FileManager.default.createDirectory(at: bundle.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let capture = try SyntheticFaceCapture.make()
+    try capture.write(to: bundle)
+    let binary = folder.appendingPathComponent("line.facetrack"), json = folder.appendingPathComponent("line.json")
+    let output = try CaptureCommand.run(["import-capture", bundle.path, "--out", binary.path])
+    #expect(output.contains("Track: 601 frames at 60 Hz, 10.000 s") && output.hasSuffix("Wrote 601 frames to line.facetrack."))
+    #expect(try Engine.run(["inspect", binary.path]) == "FTRK v1 · 601 frames at 60 Hz · 10000000 µs · 52 shapes · neutral · seed 0")
+    _ = try CaptureCommand.run(["import-capture", bundle.path, "--out", json.path])
+    let decoded = try JSONDecoder().decode(Track.self, from: Data(contentsOf: json))
+    #expect(try decoded.encoded() == Data(contentsOf: binary))
+    // The existing convert command accepts the result, so every export path is open to a capture.
+    let table = folder.appendingPathComponent("line.csv")
+    #expect(try Engine.run(["convert", binary.path, "--out", table.path]) == "Wrote 601 frames to line.csv.")
+    #expect(throws: StudioError.self) { try CaptureCommand.run(["import-capture", bundle.path, "--out", folder.appendingPathComponent("x.txt").path]) }
+    #expect(throws: StudioError.self) { try CaptureCommand.run(["import-capture", bundle.path]) }
+    #expect(throws: StudioError.self) { try CaptureCommand.run(["import-capture", folder.appendingPathComponent("Missing.facecapture").path, "--out", json.path]) }
+
+    let dump = try CaptureCommand.run(["capture-dump", bundle.path, "--frames", "2"])
+    #expect(dump.contains("frames.bin: FCAP v1 · 601 frames · 103 floats per frame"))
+    #expect(dump.contains("frame 1  t=1000.016667 (+0.016667)  tracked=1 camera=1") && dump.contains("… 599 more frames (use --frames N)"))
+    #expect(dump.contains("prompt [en] Hold the door."))
+
+    // Linking needs a project with history, and leaves nothing behind when it is refused.
+    let project = folder.appendingPathComponent("Scene.faceproject")
+    try Project().encoded().write(to: project)
+    let linked = folder.appendingPathComponent("linked.facetrack")
+    #expect(throws: (any Error).self) { try CaptureCommand.run(["import-capture", bundle.path, "--out", linked.path, "--project", project.path]) }
+    #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("captures/Line.facecapture").path))
+    #expect(!FileManager.default.fileExists(atPath: linked.path))
+    _ = try HistoryCommand.run(["init", project.path], tool: Studio.cli, extensions: [Studio.projectExtension]) { bytes, _ in _ = try Project.read(bytes) }
+    let report = try CaptureCommand.run(["import-capture", bundle.path, "--out", linked.path, "--project", project.path])
+    #expect(report.contains("Linked in Scene.faceproject as capture-5f4c41500000: captures/Line.facecapture"))
+    let copy = folder.appendingPathComponent("captures/Line.facecapture")
+    #expect(try FaceCapture.read(copy) == capture)
+    let verify = try HistoryCommand.run(["verify", project.path], tool: Studio.cli, extensions: [Studio.projectExtension]) { bytes, _ in _ = try Project.read(bytes) }
+    let object = try #require(try JSONSerialization.jsonObject(with: Data(verify.utf8)) as? [String: Any])
+    let references = try #require(object["references"] as? [[String: String]])
+    let manifest = try Data(contentsOf: copy.appendingPathComponent("manifest.json"))
+    #expect(references == [["kind": "capture", "role": "capture-5f4c41500000", "path": "captures/Line.facecapture",
+                            "sha256": CaptureBundle.sha256(manifest), "status": "current"]])
+    // Importing the same capture again keeps one reference and one copy.
+    _ = try CaptureCommand.run(["import-capture", bundle.path, "--out", folder.appendingPathComponent("again.facetrack").path, "--project", project.path])
+    let again = try HistoryCommand.run(["list", project.path], tool: Studio.cli, extensions: [Studio.projectExtension]) { bytes, _ in _ = try Project.read(bytes) }
+    let listed = try #require(try JSONSerialization.jsonObject(with: Data(again.utf8)) as? [String: Any])
+    #expect((listed["references"] as? [[String: String]])?.map { $0["role"] } == ["capture-5f4c41500000"])
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("captures").path) == ["Line.facecapture"])
+}
+
+@Test func importedCaptureFeedsThePreviewAndTheStudioAcceptsItsSpeech() throws {
+    let folder = try scratch()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let bundle = folder.appendingPathComponent("Line.facecapture")
+    try SyntheticFaceCapture.make().write(to: bundle)
+    let imported = try CaptureImport.read(bundle)
+    #expect(imported.frameCount == 601 && imported.duration == 10 && imported.words.isEmpty)
+    let time = 96.0 / 60
+    #expect(abs(Double(imported.pose(at: time)[slot("jawOpen")]) - SyntheticFaceCapture.jawOpen(at: time)) < 1e-4)
+    #expect(imported.pose(at: -1) == imported.pose(at: 0) && imported.pose(at: 99) == imported.pose(at: 10))
+    let curve = imported.curve("jawOpen")
+    #expect(curve.count == 360 && (curve.max() ?? 0) > 0.9 && curve[0] == 0)
+    let preview = imported.preview(time: 0.5)
+    #expect(preview.mesh.vertices.count > 300 && preview.duration == 10)
+    // The 24 kHz copy is the WAV form the studio takes with a line: mono PCM16 within 40 ms of the timing.
+    let prosody = try Prosody.read(try #require(imported.speech), duration: imported.duration)
+    #expect(!prosody.isEmpty)
+    // A damaged bundle is refused whole, with the format's own message.
+    var audio = try Data(contentsOf: bundle.appendingPathComponent("audio.wav"))
+    audio[100] ^= 0xFF
+    try audio.write(to: bundle.appendingPathComponent("audio.wav"))
+    do {
+        _ = try CaptureImport.read(bundle)
+        Issue.record("a damaged capture was imported")
+    } catch { #expect(error.localizedDescription == "SHA-256 mismatch for audio.wav: the file does not match the manifest.") }
+}

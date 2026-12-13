@@ -1,0 +1,84 @@
+import XCTest
+
+/// Drives the app on the replay source: the synthetic recording goes through the same
+/// engine, recorder and library as a live take. No camera or microphone is used.
+@MainActor final class FaceCaptureUITests: XCTestCase {
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-replaySynthetic", "-resetState"] + extra
+        app.launch()
+        return app
+    }
+
+    func testFirstRunListsCapabilitiesAndPrivacy() {
+        continueAfterFailure = false
+        let app = launch()
+        let proceed = app.buttons["firstRunContinue"]
+        XCTAssertTrue(proceed.waitForExistence(timeout: 30))
+        func shows(_ text: String) -> Bool {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(shows("What Face Capture records"))
+        XCTAssertTrue(shows("No video and no face mesh are saved"))
+        app.swipeUp()
+        XCTAssertTrue(shows("personal data"))
+        app.swipeUp()
+        XCTAssertTrue(shows("Face tracking"))
+        XCTAssertTrue(shows("TrueDepth"))
+        XCTAssertTrue(shows("LiDAR"))
+        app.buttons["firstRunContinue"].tap()
+        XCTAssertTrue(app.buttons["recordButton"].waitForExistence(timeout: 10))
+    }
+
+    func testReplaySourcePlaysTheFixtureThroughATake() {
+        continueAfterFailure = false
+        let app = launch(["-skipFirstRun"])
+        let record = app.buttons["recordButton"]
+        XCTAssertTrue(record.waitForExistence(timeout: 20))
+        XCTAssertEqual(app.staticTexts["prompterLine"].label, "Hold the door.")
+        // The replay is running before a take starts: the badge and the bars are live.
+        let badge = app.staticTexts["qualityBadge"]
+        XCTAssertTrue(badge.waitForExistence(timeout: 10))
+        let live = NSPredicate(format: "label == %@", "Replay")
+        wait(for: [expectation(for: live, evaluatedWith: badge)], timeout: 10)
+        XCTAssertFalse(app.buttons["retakeButton"].isEnabled)
+        record.tap()
+        let phase = app.staticTexts["phaseLabel"]
+        // The 1.5 s neutral countdown can be over before the first query returns, so only its end is awaited.
+        wait(for: [expectation(for: NSPredicate(format: "label == %@", "Read the line"), evaluatedWith: phase)], timeout: 15)
+        // The fixture's 4 Hz jaw is among the most active coefficients once reading starts.
+        XCTAssertTrue(app.staticTexts["jawOpen"].waitForExistence(timeout: 5))
+        sleep(1)
+        record.tap()
+        let saved = app.staticTexts["takeSaved"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 20))
+        XCTAssertTrue(saved.label.hasPrefix("Saved take 1: "), saved.label)
+        XCTAssertTrue(saved.label.hasSuffix(" 0 dropped"), saved.label)
+        XCTAssertTrue(app.buttons["retakeButton"].isEnabled)
+
+        app.tabBars.buttons["Library"].tap()
+        let detail = app.staticTexts["takeDetail"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 10))
+        XCTAssertTrue(detail.label.hasPrefix("Line 1, take 1 · "), detail.label)
+        XCTAssertTrue(app.staticTexts["Hold the door."].exists)
+        XCTAssertTrue(app.buttons["sendTake"].exists)
+
+        // No Mac is paired, so the take offers the share sheet only, and Macs explains how to pair.
+        XCTAssertFalse(app.buttons["sendToMac"].exists)
+        app.tabBars.buttons["Macs"].tap()
+        XCTAssertTrue(app.staticTexts["noMacs"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["scanCode"].exists)
+
+        app.tabBars.buttons["Script"].tap()
+        XCTAssertTrue(app.staticTexts["takes-1"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["takes-1"].label, "1 take")
+        XCTAssertEqual(app.staticTexts["takes-2"].label, "No takes")
+
+        app.tabBars.buttons["Settings"].tap()
+        XCTAssertTrue(app.buttons["deleteAll"].waitForExistence(timeout: 10))
+        app.buttons["deleteAll"].tap()
+        app.buttons["Delete 1 captures"].firstMatch.tap()
+        app.tabBars.buttons["Library"].tap()
+        XCTAssertTrue(app.staticTexts["No captures"].waitForExistence(timeout: 10))
+    }
+}

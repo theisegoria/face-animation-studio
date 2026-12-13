@@ -53,6 +53,8 @@ targets:
         buildPhase: resources
     dependencies:
       - target: FaceAnimationStudioKit
+      - target: CompanionFormat
+      - target: CompanionLink
       - target: FaceAnimationStudioCLI
         embed: true
         codeSign: true
@@ -77,10 +79,46 @@ targets:
     sources:
       - path: Sources/Kit
       - path: Runtime/face.c
+    dependencies:
+      - target: CompanionFormat
+        link: false
     settings:
       base:
         SKIP_INSTALL: YES
         PRODUCT_MODULE_NAME: FaceAnimationStudioKit
+        DEFINES_MODULE: YES
+        SWIFT_INSTALL_OBJC_HEADER: NO
+  CompanionFormat:
+    type: library.static
+    platform: macOS
+    sources: [Sources/CompanionFormat]
+    settings:
+      base:
+        SKIP_INSTALL: YES
+        PRODUCT_MODULE_NAME: CompanionFormat
+        DEFINES_MODULE: YES
+        SWIFT_INSTALL_OBJC_HEADER: NO
+  CompanionLink:
+    type: library.static
+    platform: macOS
+    sources: [Sources/CompanionLink]
+    settings:
+      base:
+        SKIP_INSTALL: YES
+        PRODUCT_MODULE_NAME: CompanionLink
+        DEFINES_MODULE: YES
+        SWIFT_INSTALL_OBJC_HEADER: NO
+  CompanionFixtures:
+    type: library.static
+    platform: macOS
+    sources: [Sources/CompanionFixtures]
+    dependencies:
+      - target: CompanionFormat
+        link: false
+    settings:
+      base:
+        SKIP_INSTALL: YES
+        PRODUCT_MODULE_NAME: CompanionFixtures
         DEFINES_MODULE: YES
         SWIFT_INSTALL_OBJC_HEADER: NO
   FaceAnimationStudioCLI:
@@ -90,6 +128,7 @@ targets:
     sources: [Sources/CLI]
     dependencies:
       - target: FaceAnimationStudioKit
+      - target: CompanionFormat
     settings:
       base:
         PRODUCT_NAME: "face-animation"
@@ -109,6 +148,9 @@ targets:
     sources: [Tests/KitTests]
     dependencies:
       - target: FaceAnimationStudioKit
+      - target: CompanionFormat
+      - target: CompanionFixtures
+      - target: CompanionLink
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.theisegoria.faceanimationstudio.tests

@@ -12,6 +12,7 @@ let usage = """
 \(StudioBench.usage)
 \(StudioLink.usage)
 \(HistoryCommand.usage)
+\(CaptureCommand.usage)
 """
 
 func read(_ path: String) throws -> Project {
@@ -34,6 +35,7 @@ func execute() throws -> String {
     }
     if args.first == "link" { return try StudioLink.run(Array(args.dropFirst()),tool:Studio.cli) }
     if args.first == "bench" { return try StudioBench.run(Array(args.dropFirst())) }
+    if let command = args.first, CaptureCommand.names.contains(command) { return try CaptureCommand.run(args) }
     switch args.first {
     case nil, "-h", "help", "--help":
         return usage

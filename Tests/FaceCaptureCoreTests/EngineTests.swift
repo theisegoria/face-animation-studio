@@ -1,0 +1,163 @@
+import Foundation
+import Testing
+import CompanionFormat
+import CompanionFixtures
+@testable import FaceCaptureCore
+
+/// A source the test drives by hand.
+final class ManualSource: FaceSource, @unchecked Sendable {
+    let info = FaceSourceInfo(videoFormat: .init(fps: 60, width: 1280, height: 720), clockSource: "manual",
+                              device: .init(model: "test", systemVersion: "27.0", capabilities: ["truedepth"]))
+    private let lock = NSLock()
+    private var handler: (@Sendable (FaceSourceEvent) -> Void)?
+    private var fallbacks = 0
+    var hasFallback = true
+    func start(_ handler: @escaping @Sendable (FaceSourceEvent) -> Void) throws {
+        lock.lock(); self.handler = handler; lock.unlock()
+    }
+    func stop() { lock.lock(); handler = nil; lock.unlock() }
+    func send(_ event: FaceSourceEvent) {
+        lock.lock(); let handler = handler; lock.unlock()
+        handler?(event)
+    }
+    func useAudioFallback() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        fallbacks += 1
+        return hasFallback
+    }
+    var fallbackRequests: Int { lock.lock(); defer { lock.unlock() }; return fallbacks }
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+    func add() { lock.lock(); value += 1; lock.unlock() }
+    var count: Int { lock.lock(); defer { lock.unlock() }; return value }
+}
+
+@Test func engineRecordsATakeWithNeutralThenReading() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let capture = try SyntheticFaceCapture.make(seconds: 3)
+    let source = ManualSource()
+    let engine = CaptureEngine(source: source)
+    let beeps = Counter()
+    engine.onReadingStarted { beeps.add() }
+    #expect(throws: CaptureError.self) { try engine.beginTake(configuration(folder, source)) }
+    try engine.start()
+    source.send(.frame(capture.frames[0]))
+    #expect(engine.snapshot.phase == .idle && engine.snapshot.quality == .good && !engine.isRecording)
+    try engine.beginTake(configuration(folder, source))
+    #expect(throws: CaptureError.self) { try engine.beginTake(configuration(folder, source, name: "Second")) }
+    #expect(engine.snapshot.phase == .neutral(remaining: 1.5))
+    let wave = try WAV.decode(try #require(capture.audio))
+    for (index, frame) in capture.frames.enumerated() {
+        source.send(.audio(AudioChunk(time: frame.timestamp, sampleRate: 48_000,
+                                      samples: Array(wave.samples[(index*800)..<min(wave.samples.count, index*800+800)]), path: "manual")))
+        source.send(.frame(frame))
+        if index == 45 {
+            guard case .neutral(let remaining) = engine.snapshot.phase else { Issue.record("expected the neutral phase"); return }
+            #expect(abs(remaining - 0.75) < 1e-9 && beeps.count == 0)
+        }
+        if index == 90 { #expect(engine.snapshot.phase == .reading && beeps.count == 1) }
+    }
+    let live = engine.snapshot
+    #expect(live.frames == 181 && abs(live.elapsed - 3) < 1e-9 && live.hasAudio && live.audioPath == "manual")
+    #expect(abs(live.framesPerSecond - 60) < 0.01)
+    #expect(live.level > 0.7 && live.level < 0.85, "a 0.2 amplitude tone is about −17 dBFS, level \(live.level)")
+    #expect(live.bars.count == 8 && live.bars.contains { $0.name == "jawOpen" })
+    let result = try engine.endTake()
+    #expect(beeps.count == 1 && source.fallbackRequests == 0)
+    #expect(engine.snapshot.phase == .idle && !engine.isRecording)
+    let read = try FaceCapture.read(result.bundle)
+    #expect(read.frames == capture.frames && read.manifest.clock.audio == "manual")
+    #expect(read.manifest.device.capabilities == ["truedepth"])
+    #expect(throws: CaptureError.self) { try engine.endTake() }
+}
+
+@Test func engineAsksForTheAudioFallbackAfterOneSilentSecond() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let capture = try SyntheticFaceCapture.make(seconds: 2, audio: false)
+    let source = ManualSource()
+    let engine = CaptureEngine(source: source)
+    try engine.start()
+    try engine.beginTake(configuration(folder, source))
+    for frame in capture.frames.prefix(60) { source.send(.frame(frame)) }
+    #expect(source.fallbackRequests == 0)
+    source.send(.frame(capture.frames[60]))
+    #expect(source.fallbackRequests == 1)
+    // The fallback path now delivers audio, and the manifest names it.
+    for frame in capture.frames[61...] {
+        source.send(.audio(AudioChunk(time: frame.timestamp, sampleRate: 48_000, samples: [Int16](repeating: 0, count: 800),
+                                      path: "AVAudioEngine.hostTime")))
+        source.send(.frame(frame))
+    }
+    #expect(source.fallbackRequests == 1)
+    let read = try FaceCapture.read(try engine.endTake().bundle)
+    #expect(read.manifest.clock.audio == "AVAudioEngine.hostTime")
+    #expect(read.studio.audio?.firstSampleTime == capture.frames[61].timestamp)
+}
+
+@Test func engineReportsTrackingLossFailureAndCancel() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let capture = try SyntheticFaceCapture.make(seconds: 1, audio: false)
+    let source = ManualSource()
+    let engine = CaptureEngine(source: source)
+    try engine.start()
+    var lost = capture.frames[1]
+    lost.flags = 0
+    source.send(.frame(lost))
+    #expect(engine.snapshot.quality == .noFace)
+    var limited = capture.frames[2]
+    limited.flags = FaceFrame.trackedFlag
+    source.send(.frame(limited))
+    #expect(engine.snapshot.quality == .limited)
+    try engine.beginTake(configuration(folder, source))
+    source.send(.frame(capture.frames[3]))
+    engine.cancelTake()
+    #expect(!engine.isRecording)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    source.send(.failed("The camera is in use."))
+    source.send(.ended)
+    #expect(engine.snapshot.failure == "The camera is in use." && engine.snapshot.ended)
+}
+
+@Test func libraryListsNumbersAndDeletesTakes() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let library = TakeLibrary(directory: folder)
+    #expect(library.takes().isEmpty && library.nextTake(line: 1) == 1)
+    var capture = try SyntheticFaceCapture.make(seconds: 1)
+    try capture.write(to: folder.appendingPathComponent("A.facecapture"))
+    capture.studio.take = 2
+    capture.manifest.createdAt = "2026-12-14T00:00:00Z"
+    try capture.write(to: folder.appendingPathComponent("B.facecapture"))
+    try FileManager.default.createDirectory(at: folder.appendingPathComponent("Broken.facecapture"), withIntermediateDirectories: true)
+    let takes = library.takes()
+    #expect(takes.map(\.id) == ["B.facecapture", "A.facecapture"])
+    #expect(takes[0].take == 2 && takes[0].hasAudio && !takes[0].hasWords && takes[0].frameCount == 61)
+    let onDisk = try FileManager.default.contentsOfDirectory(atPath: takes[0].url.path).reduce(0) {
+        $0 + ((try? Data(contentsOf: takes[0].url.appendingPathComponent($1)).count) ?? 0)
+    }
+    #expect(takes[0].bytes == onDisk && library.bytesUsed == onDisk * 2)
+    #expect(library.nextTake(line: 1) == 3 && library.nextTake(line: 2) == 1)
+    let name = library.name(line: 1, take: 3, date: Date(timeIntervalSince1970: 1_797_120_000))
+    #expect(name == "Face-20261213-000000-L1-T3")
+    try library.delete(takes[1])
+    #expect(library.takes().count == 1)
+    #expect(try library.deleteAll() == 2)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+}
+
+@Test func scriptReadsPlainTextAndSpeechInfo() throws {
+    let plain = try Script.lines(from: Data("Hold the door.\n\n  Over here!  \r\nドアを押さえて。\n".utf8))
+    #expect(plain.map(\.text) == ["Hold the door.", "Over here!", "ドアを押さえて。"])
+    #expect(plain.map(\.language) == ["en", "en", "ja"])
+    let json = try Script.lines(from: Data(#"[{"text":"Run.","emotion":"fear","visemes":[]},{"line":{"text":"待って"}},{"text":" "},{"text":"Hm","emotion":"bored"}]"#.utf8))
+    #expect(json.map(\.text) == ["Run.", "待って", "Hm"])
+    #expect(json.map(\.emotion) == ["fear", nil, nil] && json[1].language == "ja")
+    #expect(throws: CaptureError.self) { try Script.lines(from: Data(#"{"visemes":[]}"#.utf8)) }
+    #expect(Script.locale(for: "ja") == "ja-JP" && Script.locale(for: "en") == "en-US")
+}

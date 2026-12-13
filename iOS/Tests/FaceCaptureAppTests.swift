@@ -1,0 +1,89 @@
+import Foundation
+import Testing
+import CompanionLink
+import ARKit
+import CompanionFormat
+import CompanionFixtures
+import FaceCaptureCore
+@testable import FaceCapture
+
+@Test func blendShapeTableMatchesTheStudioOrder() {
+    #expect(LiveFaceSource.locations.count == 52)
+    #expect(Set(LiveFaceSource.locations.map(\.rawValue)).count == 52)
+    // ARKit spells its raw values with _L and _R. Spelled out, they are the studio's names in order.
+    let spelled = LiveFaceSource.locations.map {
+        $0.rawValue.replacingOccurrences(of: "_L", with: "Left").replacingOccurrences(of: "_R", with: "Right")
+    }
+    #expect(spelled == FaceFrame.blendShapeNames)
+}
+
+@Test func deviceFactsNameAModelIdentifier() {
+    #expect(!DeviceFacts.model.isEmpty && !DeviceFacts.model.contains(" "))
+    #expect(DeviceFacts.device.systemVersion.hasPrefix("27"))
+}
+
+@Test func fixtureRoundTripsOnTheSimulator() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let capture = try SyntheticFaceCapture.make(seconds: 2)
+    let bundle = folder.appendingPathComponent("A.facecapture")
+    try capture.write(to: bundle)
+    #expect(try FaceCapture.read(bundle) == capture)
+}
+
+@MainActor @Test func replayTakeIsRecordedAndListed() async throws {
+    let suite = "FaceCaptureTests-" + UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let model = AppModel(arguments: ["-replaySynthetic", "-resetState", "-skipFirstRun"], defaults: defaults)
+    defer { model.stopEngine(); model.deleteAll() }
+    #expect(model.mode == .replay && model.takes.isEmpty && model.lines.count == 3 && model.firstRunDone)
+    model.startEngine()
+    #expect(model.engine != nil)
+    model.record()
+    #expect(model.message == nil)
+    try await Task.sleep(for: .seconds(2.2))
+    #expect(model.snapshot.phase == .reading)
+    #expect(model.snapshot.quality == .good && model.snapshot.bars.count == 8)
+    model.stopTake()
+    for _ in 0..<100 where model.sealing { try await Task.sleep(for: .milliseconds(50)) }
+    let take = try #require(model.lastTake)
+    #expect(take.prompt.text == "Hold the door." && take.prompt.scriptLine == 1 && take.take == 1)
+    #expect(take.durationSeconds > 1.8 && take.durationSeconds < 6, "duration \(take.durationSeconds)")
+    #expect(take.droppedFrames == 0)
+    #expect(take.hasAudio)
+    #expect(model.takes == [take])
+    #expect(model.takeCount(line: 1) == 1)
+    let read = try FaceCapture.read(take.url)
+    #expect(read.frames.count == take.frameCount && read.manifest.clock.source == "replay:synthetic")
+    #expect(read.manifest.app.name == "Face Capture" && read.manifest.device.model == "synthetic")
+    // The replayed tone holds no speech: the take carries an empty, valid words.json.
+    #expect(read.words == [] && read.manifest.files.contains { $0.path == "words.json" && $0.role == "words" })
+    model.retake()
+    #expect(model.takes.isEmpty && model.isRecording)
+    try await Task.sleep(for: .milliseconds(400))
+    model.stopTake()
+    for _ in 0..<100 where model.sealing { try await Task.sleep(for: .milliseconds(50)) }
+    #expect(model.lastTake?.take == 1 && model.takes.count == 1)
+}
+
+@MainActor @Test func pairingTrustsOneMacAndRevokingForgetsIt() throws {
+    let link = LinkModel(store: MemorySecretStore())
+    #expect(link.macs.isEmpty && !link.canSend)
+    #expect(!link.accept(scanned: "not a code") && link.failure == "This is not a studio pairing code.")
+    let expired = PairingCode(leafSHA256: String(repeating: "ab", count: 32), token: CompanionLink.randomToken(),
+                              expires: Date().addingTimeInterval(-1), instance: "A", name: "Old Mac", studio: "face-animation")
+    #expect(!link.accept(scanned: String(decoding: try expired.encoded(), as: UTF8.self)))
+    #expect(link.failure == "The pairing code has expired. Show a new one on the Mac." && link.macs.isEmpty)
+    let code = PairingCode(leafSHA256: String(repeating: "cd", count: 32), token: CompanionLink.randomToken(),
+                           expires: Date().addingTimeInterval(300), instance: "B", name: "Studio Mac", studio: "face-animation")
+    #expect(link.accept(scanned: String(decoding: try code.encoded(), as: UTF8.self)))
+    link.stopBrowsing()
+    #expect(link.macs.map(\.name) == ["Studio Mac"] && link.canSend && link.failure == nil)
+    // Without the Mac on the network nothing is sent, and the reason is shown.
+    link.startLive()
+    #expect(!link.live && link.failure?.hasPrefix("The Mac was not found on this network.") == true)
+    link.revoke(try #require(link.macs.first))
+    #expect(link.macs.isEmpty && !link.canSend && link.status == "Studio Mac is no longer trusted.")
+}

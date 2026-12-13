@@ -34,6 +34,8 @@ struct Editor: View {
     @State private var analysing = false
     @State private var muted = false
     @State private var busy = false
+    @State private var reference: ReferenceLane?
+    @State private var referenceAudio = false
     @AppStorage("metrics") private var showMetrics = true
     @AppStorage("hints") private var hints = true
 
@@ -52,7 +54,7 @@ struct Editor: View {
         VStack(spacing: 0) {
             stage
             if let session, failure == nil {
-                PerformanceTimeline(session: session, title: document.project.name, time: seek, chooseSpeech: chooseSpeech)
+                PerformanceTimeline(session: session, title: document.project.name, time: seek, chooseSpeech: chooseSpeech, reference: reference)
                     .padding(.horizontal,14).padding(.vertical,8)
                 Divider()
             }
@@ -116,6 +118,7 @@ struct Editor: View {
         .onChange(of: document.project) {
             playing = false
             output = nil
+            compareReference()
         }
         .onDisappear { playing = false }
         .tint(Color.studio)
@@ -128,7 +131,8 @@ struct Editor: View {
         let length = preview.duration
         let start = time * length
         var player: AVAudioPlayer?
-        if let data = document.project.speechData, !muted {
+        let voice = referenceAudio ? reference?.capture.speech : document.project.speechData
+        if let data = voice, !muted {
             do {
                 let speech = try AVAudioPlayer(data: data)
                 speech.currentTime = min(start, speech.duration)
@@ -247,9 +251,49 @@ struct Editor: View {
                     }
                 }
             }
+            Divider()
+            Button("Reference Capture…", action: chooseReference)
+            if let reference {
+                Text(reference.name)
+                if reference.capture.speech != nil {
+                    Toggle("Play the Capture's Audio", isOn: $referenceAudio)
+                        .onChange(of: referenceAudio) { playing = false }
+                }
+                Button("Remove Reference") {
+                    playing = false
+                    self.reference = nil
+                    referenceAudio = false
+                }
+            }
         }
         .help("Attach a matching mono 24 kHz, 16-bit PCM WAV to this document.")
         .disabled(analysing)
+    }
+
+    /// Shows a take from Face Capture under the bake, and measures the bake against it.
+    private func chooseReference() {
+        playing = false
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.faceCapture]
+        panel.message = String(localized: "Choose a capture of this line to compare the bake with.")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task {
+            do {
+                let capture = try await Task.detached { try CaptureImport.read(url) }.value
+                reference = ReferenceLane(capture: capture, name: url.deletingPathExtension().lastPathComponent)
+                referenceAudio = false
+                compareReference()
+            } catch { NSAlert(error: error).runModal() }
+        }
+    }
+
+    private func compareReference() {
+        guard let lane = reference else { return }
+        let project = document.project
+        Task {
+            let result = await Task.detached(priority: .utility) { try? CaptureCompare.compare(lane.capture, with: project) }.value
+            if reference?.name == lane.name, document.project == project { reference?.comparison = result }
+        }
     }
 
     private func chooseSpeech() {

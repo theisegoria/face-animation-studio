@@ -125,6 +125,7 @@ struct PerformanceTimeline: View {
     let title: String
     @Binding var time: Double
     let chooseSpeech: () -> Void
+    var reference: ReferenceLane?
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -193,6 +194,7 @@ struct PerformanceTimeline: View {
                         }
                 }
             }.frame(height:117)
+            if let reference { ReferenceRow(reference: reference, duration: session.duration, time: time) }
             HStack(spacing:12) {
                 Text(title).lineLimit(1).truncationMode(.middle).fontWeight(.medium)
                 Spacer()
@@ -248,5 +250,56 @@ struct PerformanceTimeline: View {
             }
             context.fill(Path(CGRect(x:w*time,y:0,width:1.5,height:116)),with:.color(.primary))
         }
+    }
+}
+
+/// A captured take of the same line, shown under the bake's curves on the same time axis.
+struct ReferenceLane {
+    let capture: ImportedCapture
+    let name: String
+    var comparison: CaptureComparison?
+}
+
+private struct ReferenceRow: View {
+    let reference: ReferenceLane
+    let duration: Double
+    let time: Double
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        HStack(spacing:8) {
+            Text("Reference").font(.caption.weight(.medium)).frame(width:77,alignment:.leading)
+            Canvas { context, size in
+                guard duration > 0 else { return }
+                let capture = reference.capture
+                // The capture keeps its own length: one second is as wide here as in the lanes above.
+                let end = min(1, capture.duration / duration) * size.width
+                for (name, color) in [("jawOpen", Theme.accent), ("mouthFunnel", Color.teal), ("eyeBlinkLeft", Color.orange)] {
+                    let curve = capture.curve(name, points: 240)
+                    guard curve.count > 1 else { continue }
+                    var path = Path()
+                    for (i, v) in curve.enumerated() {
+                        let p = CGPoint(x: CGFloat(i) * end / CGFloat(curve.count - 1), y: size.height - 2 - CGFloat(v) * (size.height - 4))
+                        if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
+                    }
+                    context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: contrast == .increased ? 2 : 1.2, dash: [4, 2]))
+                }
+                context.fill(Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)), with: .color(Theme.separator))
+                context.fill(Path(CGRect(x: size.width * time, y: 0, width: 1.5, height: size.height)), with: .color(.primary))
+            }
+            .accessibilityLabel("Reference capture curves")
+            .accessibilityValue(summary)
+        }.frame(height:40)
+        HStack(spacing:8) {
+            Text(reference.name).lineLimit(1).truncationMode(.middle).frame(width:77,alignment:.leading)
+            Text(summary).lineLimit(1).monospacedDigit()
+            Spacer()
+        }.font(.caption).foregroundStyle(.secondary)
+    }
+
+    private var summary: String {
+        guard let result = reference.comparison else { return String(localized: "Comparing…") }
+        return String(format: String(localized: "Offset %+.0f ms · jaw and mouth %.3f · brows %.3f · eyes %.3f · head %.3f rad · gaze %.1f°"),
+                      result.offset * 1000, result.jawMouth, result.brows, result.eyesLids, result.head, result.gazeDegrees)
     }
 }
