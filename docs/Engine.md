@@ -6,6 +6,14 @@ In the app, choose **Speech → Embed Spoken WAV** to analyse and store the matc
 
 Save the document to keep the source WAV and analysis. **Remove Speech** removes both from the document before sharing. The **Export** menu writes a face track, animated glTF, CSV table or JSON track. None of these exports embeds the source audio.
 
+## Edit a performance
+
+The default schematic uses live jaw, lip, eye and brow values. Choose **3D Mask** to inspect the procedural mesh and rotate it by dragging. **All** opens the 52-channel meter sheet. The phoneme, audio and curve lanes use the same playhead. Stress is marked on the phoneme boxes, and pauses leave gaps. Use the left and right arrows with the timeline focused to step one frame.
+
+Open **Pose tables** in the inspector to adjust individual channel weights for a viseme. Closure constraints still apply. **Save Style** writes `.facestyle` JSON with the language label, expression and behavior controls, and edited viseme weights. Reusing the style leaves the new line and any embedded speech intact. The language setting records the voice language for the style. Both languages use the same timed viseme vocabulary.
+
+English and Japanese interface resources are included. The Japanese catalog entries await language review. The timing regression covers all 1,801 samples of a simulated 30-second audio clock. Actual device latency and display scheduling require a live playback check.
+
 ## Bake and convert
 
 ```sh
@@ -41,7 +49,7 @@ The twelve expressions in index order are neutral, happy, sad, angry, fear, surp
 2. Add upper-face movement from lexical stress. With supplied speech, estimate loudness and YIN-style pitch over 40 ms windows at a 20 ms hop.
 3. Blend visemes with asymmetric exponential dominance. A segment can influence the preceding and following 120 ms. Neighboring targets soften transitions.
 4. Force closure on P/B/M and F/V contacts, including matching PP and FF visemes. Clamp the 52 weights to 0–1. Labiodental contacts additionally roll the lower lip.
-5. Emit intrinsic head angles and two normalized forward gaze vectors. The stage displays these through a stylized mask. The Channels view orders the 52 weights left to right, top to bottom.
+5. Emit intrinsic head angles and two normalized forward gaze vectors. The stage displays these through a stylized mask. The channel sheet lists all 52 weights in track order.
 
 ## Live NPCVoice timing
 

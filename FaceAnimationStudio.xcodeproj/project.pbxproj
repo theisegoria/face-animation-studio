@@ -17,6 +17,7 @@
 		B9147C718229BF986B00F60F /* FaceAnimationStudio.icon in Resources */ = {isa = PBXBuildFile; fileRef = 623E61138E39CEC482F71AA5 /* FaceAnimationStudio.icon */; };
 		D37EE00491CAFFF4D3C58F61 /* Runtime in Resources */ = {isa = PBXBuildFile; fileRef = 297C40A13F9612949794B5D9 /* Runtime */; };
 		E3E381A76774B825231539FE /* Viewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89ACB1EEB235CFD67E3B0024 /* Viewport.swift */; };
+		E423B756B2DE817888F6FA42 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 9451CAB0D079F619BAFB7330 /* Localizable.xcstrings */; };
 		FBD96E22ADAC0A30D45C2B23 /* Editor.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA6E31050383039240420951 /* Editor.swift */; };
 		FCFDC612FB63D3F74589990D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3941EFDBBB6C73249BA17122 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
@@ -30,6 +31,7 @@
 		68200735ABFB92450EB7F942 /* FaceAnimationStudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FaceAnimationStudio.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8812AC8A36686E8408967495 /* Scene.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Scene.metal; sourceTree = "<group>"; };
 		89ACB1EEB235CFD67E3B0024 /* Viewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Viewport.swift; sourceTree = "<group>"; };
+		9451CAB0D079F619BAFB7330 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		9578FE6E611E6F5218B18B44 /* Performance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Performance.swift; sourceTree = "<group>"; };
 		96D556961739E27FEE0DA2F5 /* Face Animation Studio */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "Face Animation Studio"; path = .; sourceTree = SOURCE_ROOT; };
 		C9F3CC950A3B4A8B6E09A7D9 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
@@ -63,6 +65,7 @@
 				3941EFDBBB6C73249BA17122 /* Assets.xcassets */,
 				C9F3CC950A3B4A8B6E09A7D9 /* Controls.swift */,
 				DA6E31050383039240420951 /* Editor.swift */,
+				9451CAB0D079F619BAFB7330 /* Localizable.xcstrings */,
 				9578FE6E611E6F5218B18B44 /* Performance.swift */,
 				8812AC8A36686E8408967495 /* Scene.metal */,
 				1F92E4E4BF001B4377B94FF0 /* StudioApp.swift */,
@@ -144,6 +147,7 @@
 			knownRegions = (
 				Base,
 				en,
+				ja,
 			);
 			mainGroup = D3BC1A2D0B41019B4BD9BAF1;
 			minimizedProjectReferenceProxies = 1;
@@ -166,6 +170,7 @@
 			files = (
 				FCFDC612FB63D3F74589990D /* Assets.xcassets in Resources */,
 				B9147C718229BF986B00F60F /* FaceAnimationStudio.icon in Resources */,
+				E423B756B2DE817888F6FA42 /* Localizable.xcstrings in Resources */,
 				D37EE00491CAFFF4D3C58F61 /* Runtime in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
