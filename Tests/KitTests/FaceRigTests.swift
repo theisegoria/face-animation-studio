@@ -33,13 +33,13 @@ private func binaryRig() throws -> Data {
     return out
 }
 
-private func animatedChannels(_ data: Data) throws -> [[Float]] {
+func animatedChannels(_ data: Data,node: Int = 1) throws -> [[Float]] {
     let root = try metadata(data)
     let clips = try #require(root["animations"] as? [JSONObject])
     let last = try #require(clips.last)
     let paths = try #require(last["channels"] as? [JSONObject])
     let targets = paths.compactMap { $0["target"] as? JSONObject }
-    #expect(targets.compactMap { $0["node"] as? Int } == [1,1])
+    #expect(targets.compactMap { $0["node"] as? Int } == [node,node])
     #expect(targets.compactMap { $0["path"] as? String } == ["weights","rotation"])
     let samplers = try #require(last["samplers"] as? [JSONObject])
     let buffers = try #require(root["buffers"] as? [JSONObject])
@@ -260,8 +260,7 @@ import Metal
 
 /// This exercises the shipped shader without creating a window or accessing a
 /// display. Use a single-sample target so it also works on non-MSAA devices.
-@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
-func importedRigOffscreenFrames() throws {
+func makeRigRenderer() throws -> (StudioKit.Mesh,Float,Float) throws -> [UInt32] {
     let gpu = try #require(MTLCreateSystemDefaultDevice())
     let shader = examples.deletingLastPathComponent().appendingPathComponent("App/Scene.metal")
     let library = try gpu.makeLibrary(source:String(contentsOf:shader,encoding:.utf8),options:nil)
@@ -293,20 +292,13 @@ func importedRigOffscreenFrames() throws {
     pass.depthAttachment.loadAction = .clear
     pass.depthAttachment.clearDepth = 1
     pass.depthAttachment.storeAction = .dontCare
-    let rig = try FaceRig(data:grid())
-    var p = Project()
-    p.input = try Data(contentsOf:examples.appendingPathComponent("Closures.speech-info.json"))
-    p["head"] = 0
-    let session = try Engine.Session(p)
-    var images = [[UInt32]]()
-    for time in [0.06,0.24,0.46,0.80] {
-        let mesh = try session.preview(rig:rig,time:time/session.duration).mesh
+    return { mesh,yaw,zoom in
         let buffer = try #require(mesh.vertices.withUnsafeBytes { raw in
             gpu.makeBuffer(bytes:raw.baseAddress!,length:raw.count,options:.storageModeShared)
         })
         let command = try #require(queue.makeCommandBuffer())
         let encoder = try #require(command.makeRenderCommandEncoder(descriptor:pass))
-        var camera = SIMD4<Float>(0,0,1,1)
+        var camera = SIMD4<Float>(yaw,0,zoom,1)
         encoder.setRenderPipelineState(compiled)
         encoder.setDepthStencilState(depthState)
         encoder.setVertexBuffer(buffer,offset:0,index:0)
@@ -320,10 +312,27 @@ func importedRigOffscreenFrames() throws {
         pixels.withUnsafeMutableBytes { bytes in
             color.getBytes(bytes.baseAddress!,bytesPerRow:4*size,from:MTLRegionMake2D(0,0,size,size),mipmapLevel:0)
         }
+        return pixels
+    }
+}
+
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+func importedRigOffscreenFrames() throws {
+    let draw = try makeRigRenderer()
+    let rig = try FaceRig(data:grid())
+    var p = Project()
+    p.input = try Data(contentsOf:examples.appendingPathComponent("Closures.speech-info.json"))
+    p["head"] = 0
+    let session = try Engine.Session(p)
+    var images = [[UInt32]]()
+    for time in [0.06,0.24,0.46,0.80] {
+        let mesh = try session.preview(rig:rig,time:time/session.duration).mesh
+        let pixels = try draw(mesh,0,1)
         let coverage = pixels.filter { $0 & 0xffffff != 0 }.count
         print("RigGrid Metal \(time) s · \(coverage) coloured pixels")
         #expect(coverage > 1000 && !images.contains(pixels))
         images.append(pixels)
     }
 }
+
 #endif

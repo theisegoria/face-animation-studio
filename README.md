@@ -16,7 +16,7 @@ Open `FaceAnimationStudio.xcodeproj` with Xcode 27 and run the app, or use `./sc
 
 Scrub the performance and inspect the animated curves. Change emotion and compare mouth closures against timing data.
 
-Choose **Morph Rig → Try Channel Grid** to watch the 52 channels drive a mesh. You can also [open a local glTF or GLB rig](docs/Rigs.md) and export an animated copy.
+Choose **Morph Rig → Try Sorrel** to see an original stylized head follow the line. Scrub across a blink, compare expressions, then choose **Export → Animated Rig…**. **Try Channel Grid** isolates each of the 52 weights. The [rig guide](docs/Rigs.md) includes a silent example, source asset checks and instructions for opening a local glTF or GLB.
 
 Drag to orbit, use the zoom slider to inspect details, and double-click to reset the camera. Save the project to preserve the inputs. Export creates a separate runtime artifact.
 

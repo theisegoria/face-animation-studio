@@ -2,3 +2,7 @@ Face Animation Studio
 Copyright 2026 Benjamin Haire
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Sorrel, the original stylized head in Examples/Sorrel.gltf, its geometry,
+painted colours and 52 morph targets are distributed under this same license.
+The optional source generator is script/build_sorrel.py in the repository.

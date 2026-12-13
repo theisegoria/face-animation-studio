@@ -1,12 +1,48 @@
 # Animate a local morph rig
 
+Open a line and choose **Morph Rig → Try Sorrel**. Drag on the face to check the eyelids and the mouth in profile. The [Sorrel mesh](../Examples/Sorrel.gltf) includes swept hair, a brass pin pair, a high collar, separate lids and irises, articulated lips, teeth and a tongue. The left and right names refer to the character's own sides. Select **Export → Animated Rig…** to save the active performance as glTF.
+
 Open a line, choose **Morph Rig → Try Channel Grid** and scrub the playhead. Each of the 52 tiles rises with one facial weight. The [grid](../Examples/RigGrid.gltf) is an original diagnostic mesh with sparse deltas, interleaved colour and position data, and deliberately reversed target order. Its last target, `gridOffset`, stays at 0.25. This makes a mapping error visible without a character, camera or recording.
 
 Use **Morph Rig → Open Morph Rig…** (⇧⌘R) for a self-contained glTF or GLB file. The editor reads the file locally off the main thread. Drag on **3D Rig** to orbit and double-click to reset. The active rig belongs to that window. Reopen it after reopening the document. Removing it restores the mask option. The schematic and command-line export work without Metal.
 
 **Export → Animated Rig…** appends a clip to a **new** `.gltf` file. The export includes the source rig, embedded assets, metadata and previous clips. Check them before sharing. The project, undo history, style, FTRK and Studio Link payloads stay independent of the rig. **Export → Mask Animation…** still writes the procedural mask.
 
-## Reproduce the silent check
+## Follow a moving target with Sorrel
+
+Run from the repository root. This silent performance combines a moving gaze target, a startle, a second target and a switch from a closed lip contact to an open vowel.
+
+```sh
+swift build -c release --product face-animation
+cli=.build/release/face-animation
+mkdir -p build
+out=$(mktemp -d "$PWD/build/sorrel.XXXXXXXX")
+"$cli" rig-info Examples/Sorrel.gltf
+"$cli" bake Examples/Closures.speech-info.json --emotion happy --seed 42 \
+  --targets Examples/Moving.targets.json --reactions Examples/Reactions.json \
+  --rig Examples/Sorrel.gltf --out "$out/Handoff.gltf"
+FACE_RIG_PREVIEW_DIR="$out" swift test --filter sorrel
+```
+
+On a Mac with Metal, open `Hand-off.png` in that folder. The six panels use zero-based frames 6, 17, 24, 42, 66 and 76, in reading order. Watch the blink at frame 6, the turn towards the second target at 66 and the wider jaw opening by 76. The test reconstructs the mesh from the exported weight and rotation accessors, then renders it with the editor's shader. The other sheets isolate facial controls, single expressions and the same line at two viewing angles.
+
+The original model has 7,456 vertices, 11,976 triangles and 52 distinct sparse position targets. The [NOTICE](../NOTICE) and [Apache 2.0 license](../LICENSE) cover the asset. It is built for expression studies. Adjust its scale before attaching it to a body. Its overlapping surfaces and additive keys can intersect at extreme combinations. It has no skeleton or corrective solver.
+
+### What the checks establish
+
+The tests require different geometry for all 52 controls. They check the separation of lip landmarks at open and closed contacts and ensure the lids cover the pupils without moving them. In the local 512 × 512 Metal run, both visible iris regions moved over 15 pixels on horizontal gaze and disappeared on a blink. All six exported panels matched the corresponding in-memory previews pixel for pixel. An independent headless Blender 5.2.1 import at 60 Hz reproduced all 4,992 facial weights across 96 samples of this line. Sample 95 is at the exact 1.58-second endpoint. These checks measure animation transfer and visibility. They leave visual appeal and speech naturalness to the viewer.
+
+The model works offline without Blender. The optional source generator `script/build_sorrel.py` in the repository constructs the geometry, vertex colours and shape keys in Blender and writes a sparse self-contained glTF. The following command requires a local Blender installation and a fresh output name.
+
+```sh
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+  --python script/build_sorrel.py -- "$out/Rebuilt.gltf"
+cmp Examples/Sorrel.gltf "$out/Rebuilt.gltf"
+```
+
+Matching bytes were observed on the same Blender build and Mac. Floating-point rounding can differ between systems.
+
+## Reproduce the silent grid check
 
 Run from the repository root with the current source build.
 

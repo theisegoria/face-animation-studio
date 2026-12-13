@@ -162,6 +162,11 @@ struct Editor: View {
         Menu("Morph Rig",systemImage:"cube") {
             Button("Open Morph Rig…") { chooseRig() }
                 .keyboardShortcut("r",modifiers:[.command,.shift])
+            Button("Try Sorrel") {
+                if let example = Bundle.main.url(forResource:"Sorrel",withExtension:"gltf") {
+                    attachRig(example,zoom:1.36)
+                }
+            }.disabled(Bundle.main.url(forResource:"Sorrel",withExtension:"gltf") == nil)
             Button("Try Channel Grid") {
                 if let example = Bundle.main.url(forResource:"RigGrid",withExtension:"gltf") {
                     attachRig(example)
@@ -198,7 +203,7 @@ struct Editor: View {
         attachRig(url)
     }
 
-    private func attachRig(_ url: URL) {
+    private func attachRig(_ url: URL,zoom: Double = 1) {
         playing = false
         readingRig = true
         Task {
@@ -211,6 +216,7 @@ struct Editor: View {
                 rigName = url.lastPathComponent
                 rendererFailure = nil
                 camera = Camera()
+                camera.zoom = zoom
                 mode = 1
             } catch {
                 showRigError(error)

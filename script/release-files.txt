@@ -11,6 +11,7 @@ Examples/Reactions.json
 Examples/RigGrid.gltf
 Examples/Sample.faceproject
 Examples/Silent.json
+Examples/Sorrel.gltf
 Examples/receiver.c
 LICENSE
 NOTICE

@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		027A836F036F344FC515C6AC /* StudioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F92E4E4BF001B4377B94FF0 /* StudioApp.swift */; };
+		0427BA91D059B03FEBEE67AA /* Sorrel.gltf in Resources */ = {isa = PBXBuildFile; fileRef = 0B48B1D98E50EC2BA7972155 /* Sorrel.gltf */; };
 		05BE325F07C45BB9EED00FB1 /* libFaceAnimationStudioKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 18B96FB8862627AF972413E9 /* libFaceAnimationStudioKit.a */; };
 		08C97DF7981F1C815C050F86 /* Performance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9578FE6E611E6F5218B18B44 /* Performance.swift */; };
 		0A5590CC8CF9B30A96D9AD45 /* Stage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73494FF8ABD6A87DA273C1FB /* Stage.swift */; };
@@ -62,6 +63,7 @@
 		F479D448DC68EC569E02116A /* ThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0ADEA9C7E4EBD857DBDC00 /* ThemeTests.swift */; };
 		F4DE29472994BE6412688CB3 /* FaceRigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03CFAE11FFBA1FF5F5B31B7C /* FaceRigTests.swift */; };
 		F6B0974AF35476399EC5AB53 /* Track.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EC2D288330493DA71BAF23F /* Track.swift */; };
+		F83317AA59913EF1CF200B0E /* SorrelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6F17FED8475C737ACAAAC3 /* SorrelTests.swift */; };
 		FA41D8EE98E3209086C2C086 /* StudioDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DC33E3375DCCF396EE0A36D /* StudioDocument.swift */; };
 		FBD96E22ADAC0A30D45C2B23 /* Editor.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA6E31050383039240420951 /* Editor.swift */; };
 		FCFDC612FB63D3F74589990D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3941EFDBBB6C73249BA17122 /* Assets.xcassets */; };
@@ -120,6 +122,7 @@
 		03B10D3E114DA1ECEA33E8DA /* Benchmarks.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Benchmarks.md; sourceTree = "<group>"; };
 		03CFAE11FFBA1FF5F5B31B7C /* FaceRigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceRigTests.swift; sourceTree = "<group>"; };
 		06336BD1DFCEFBC05B37A364 /* StudioLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioLink.swift; sourceTree = "<group>"; };
+		0B48B1D98E50EC2BA7972155 /* Sorrel.gltf */ = {isa = PBXFileReference; path = Sorrel.gltf; sourceTree = "<group>"; };
 		0CDA1679BFC02DCADDE21610 /* HistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryTests.swift; sourceTree = "<group>"; };
 		0E446589ABEB9DAB48ACC7F5 /* Studio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
 		0E7D345FE508523430BFCBCE /* test_history.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = test_history.sh; sourceTree = "<group>"; };
@@ -144,6 +147,7 @@
 		3941EFDBBB6C73249BA17122 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		39A8EB71BA0D99A1BADB6EAE /* Arc.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Arc.txt; sourceTree = "<group>"; };
 		3A2576A64FF6C704F2ED054E /* HistoryTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryTimeline.swift; sourceTree = "<group>"; };
+		3BA02A67B30F300E0F8FF9B0 /* build_sorrel.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = build_sorrel.py; sourceTree = "<group>"; };
 		3DC33E3375DCCF396EE0A36D /* StudioDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioDocument.swift; sourceTree = "<group>"; };
 		433F8177180579B600315185 /* EmotionArcs.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = EmotionArcs.md; sourceTree = "<group>"; };
 		4BACBD6B006E14CC2D7F554C /* ReactionControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionControls.swift; sourceTree = "<group>"; };
@@ -210,6 +214,7 @@
 		C93C8BB46950B7A72726AE3A /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
 		C9F3CC950A3B4A8B6E09A7D9 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
 		CA2C76F7623C866D8E898E66 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+		CB6F17FED8475C737ACAAAC3 /* SorrelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SorrelTests.swift; sourceTree = "<group>"; };
 		CFD73CB2746FDEE6D3902D53 /* STUDIOLINK.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = STUDIOLINK.md; sourceTree = "<group>"; };
 		D1755C268D85115F3689FE5C /* HistoryReference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryReference.swift; sourceTree = "<group>"; };
 		D40B00A2E57C3361D06F4EAA /* studio-link-1.0.sha256 */ = {isa = PBXFileReference; path = "studio-link-1.0.sha256"; sourceTree = "<group>"; };
@@ -332,6 +337,7 @@
 			isa = PBXGroup;
 			children = (
 				4C14E39850A5D5E2A901DEFB /* build_and_run.sh */,
+				3BA02A67B30F300E0F8FF9B0 /* build_sorrel.py */,
 				51C50823E2A96AF5BE0527EC /* check_link.sh */,
 				12B5D13D761FDD6BFB36D9A3 /* release-files.txt */,
 				E2F6E1080CF35E6E37434498 /* release-payload.sh */,
@@ -433,6 +439,7 @@
 				BEC13C3B1DF23666D3EB6221 /* RigGrid.gltf */,
 				028AF87E2DE4E9CECDE2DDCB /* Sample.faceproject */,
 				DC597B0745179C5301DA045E /* Silent.json */,
+				0B48B1D98E50EC2BA7972155 /* Sorrel.gltf */,
 				6402385DB05DAF21101D3D30 /* LiveFace */,
 			);
 			path = Examples;
@@ -495,6 +502,7 @@
 				F803931ACACFAB445BC75675 /* ProjectTests.swift */,
 				629507F892ABB28FC20BEB12 /* ReactionTests.swift */,
 				52814FED08143EEF230715C2 /* ReferenceTests.swift */,
+				CB6F17FED8475C737ACAAAC3 /* SorrelTests.swift */,
 				762156639DC714310BFF9643 /* StyleHistoryTests.swift */,
 				FD0ADEA9C7E4EBD857DBDC00 /* ThemeTests.swift */,
 			);
@@ -637,6 +645,7 @@
 				E423B756B2DE817888F6FA42 /* Localizable.xcstrings in Resources */,
 				60F3DD7C1E993E4E6ABEEDD2 /* RigGrid.gltf in Resources */,
 				D37EE00491CAFFF4D3C58F61 /* Runtime in Resources */,
+				0427BA91D059B03FEBEE67AA /* Sorrel.gltf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -659,6 +668,7 @@
 				97DE5F0AADE94FDE3EBCEAC8 /* ProjectTests.swift in Sources */,
 				B2E42D4AC300A78FE49BE8A2 /* ReactionTests.swift in Sources */,
 				67F14C787C6744E65AB26AF0 /* ReferenceTests.swift in Sources */,
+				F83317AA59913EF1CF200B0E /* SorrelTests.swift in Sources */,
 				367BF7610DBDF981F2CEEE7A /* StyleHistoryTests.swift in Sources */,
 				F479D448DC68EC569E02116A /* ThemeTests.swift in Sources */,
 			);

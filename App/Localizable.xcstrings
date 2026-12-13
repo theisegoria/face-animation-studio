@@ -1,6 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Try Sorrel": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Try Sorrel"}},"ja":{"stringUnit":{"state":"needs_review","value":"ソレルを試す"}}}},
     "Animated Rig…": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"needs_review","value":"Animated Rig…"}},"ja":{"stringUnit":{"state":"needs_review","value":"リグのアニメーション…"}}}},
     "Mask Animation…": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"needs_review","value":"Mask Animation…"}},"ja":{"stringUnit":{"state":"needs_review","value":"マスクのアニメーション…"}}}},
     "3D Rig": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"needs_review","value":"3D Rig"}},"ja":{"stringUnit":{"state":"needs_review","value":"3Dリグ"}}}},
