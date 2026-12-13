@@ -73,19 +73,19 @@ The test suite compares streamed and offline poses sample for sample on the clos
 
 ## Output formats
 
-- The compact `.facetrack` is little-endian. Its 32-byte header is followed by 61 binary32 values per frame. The first 52 are ARKit-named channels in the exact order in the [JSON schema](track.schema.json), then head X/Y/Z radians, left gaze X/Y/Z and right gaze X/Y/Z. +Y is up and +Z is forward. The reference mask applies X, then Y, then Z.
+- The compact `.facetrack` is little-endian. Its 32-byte header and optional [v2 gaze metadata](Gaze.md) precede 61 binary32 values per frame. The first 52 are ARKit-named channels in the exact order in the [JSON schema](track.schema.json), then head X/Y/Z radians, left gaze X/Y/Z and right gaze X/Y/Z. +Y is up and +Z is forward. The reference mask applies X, then Y, then Z.
 - JSON stores the same metadata and samples. Converting a generated track through JSON preserves its bytes. CSV supplies seconds and all 61 named columns.
 - glTF 2.0 embeds the procedural mask, 52 linear morph targets, timed weight animation and quaternion head rotation. Target names are in `mesh.extras.targetNames`. Gaze motion is conveyed by the eye-look weights. Use FTRK or JSON for the explicit unit vectors. Linear morph addition can differ slightly from the procedural mask where controls interact.
 
 | Offset | Type | Meaning |
 | ---: | --- | --- |
 | 0 | 4 ASCII bytes | `FTRK` |
-| 4 | uint16 | Version 1 |
+| 4 | uint16 | Version 1 or 2 |
 | 6 | uint16 | 61 floats per frame |
 | 8 | uint32 | 60 frames/s |
 | 12 | uint32 | `1 + ceil(durationMicroseconds × 60 / 1,000,000)` |
 | 16 | uint32 | Duration in microseconds |
-| 20 | uint32 | Reserved, zero |
+| 20 | uint32 | Metadata bytes after header, 0 for v1 or 12 for v2 |
 | 24 | uint32 | Seed |
 | 28 | uint32 | Expression index |
 

@@ -129,6 +129,43 @@ struct PerformanceTimeline: View {
 
     var body: some View {
         VStack(alignment:.leading,spacing:8) {
+            if let events = session.project.gazeTargets, !events.isEmpty {
+                HStack(spacing:8) {
+                    Text("Targets").font(.caption.weight(.medium)).frame(width:77,alignment:.leading)
+                    Canvas { context, size in
+                        for i in events.indices where events[i].time < session.duration {
+                            let first = events[i]
+                            let start = size.width * first.time / session.duration
+                            let end = i+1 < events.count ? min(session.duration, events[i+1].time) : session.duration
+                            let width = size.width * end / session.duration - start
+                            guard width > 0, !first.targets.isEmpty else { continue }
+                            let box = CGRect(x:start,y:1,width:max(1,width-1),height:18)
+                            context.fill(Path(roundedRect:box,cornerRadius:4),with:.color(Theme.accent.opacity(0.22)))
+                            let label = first.targets.map { "#\($0.id)" }.joined(separator:" ")
+                            if width > CGFloat(label.count * 7 + 10) {
+                                context.draw(Text(label).font(.caption2),at:CGPoint(x:box.midX,y:10))
+                            }
+                        }
+                        context.fill(Path(CGRect(x:size.width*time,y:0,width:1.5,height:20)),with:.color(.primary))
+                    }
+                    .contentShape(Rectangle())
+                    .overlay {
+                        GeometryReader { g in
+                            Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance:0).onChanged {
+                                time = min(1,max(0,$0.location.x/max(1,g.size.width)))
+                            })
+                        }
+                    }
+                    .accessibilityLabel("Moving targets")
+                    .accessibilityValue("\(events.count)")
+                    .accessibilityAdjustableAction { direction in
+                        let t = time*session.duration
+                        let next = direction == .increment ? events.first { $0.time > t+0.001 }?.time ?? session.duration
+                            : events.last { $0.time < t-0.001 }?.time ?? 0
+                        time = min(1,next/session.duration)
+                    }
+                }.frame(height:20)
+            }
             HStack(spacing:8) {
                 VStack(alignment:.leading,spacing:5) {
                     Text("Phonemes").frame(height:25)

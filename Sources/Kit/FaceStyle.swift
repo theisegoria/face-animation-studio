@@ -25,16 +25,20 @@ public struct FaceStyle: Codable, Sendable, Equatable {
     public var language: String
     public var values: [String:Double]
     public var poses: [String:[String:Double]]
+    /// Version 2 adds controller settings only. World snapshots stay in the project.
+    public var gaze: GazeSettings?
 
     public init(project: Project) {
-        version = 1
+        gaze = project.gazeSettings
+        version = gaze == nil ? 1 : 2
         language = project.language ?? "en"
         values = project.values
         poses = project.poseEdits ?? [:]
     }
 
     func validate() throws {
-        guard version == 1, ["en","ja"].contains(language) else { throw StudioError("Unknown style version or language.") }
+        guard version == (gaze == nil ? 1 : 2), ["en","ja"].contains(language) else { throw StudioError("Unknown style version or language.") }
+        try gaze?.validate()
         for (name, value) in values {
             guard let c = Engine.controls.first(where: { $0.key == name }), c.range.contains(value) else {
                 throw StudioError("Invalid style control \(name).")
@@ -61,6 +65,7 @@ public struct FaceStyle: Codable, Sendable, Equatable {
         next.values = style.values
         next.language = style.language
         next.poseEdits = style.poses
+        next.gazeSettings = style.gaze
         return next
     }
 }

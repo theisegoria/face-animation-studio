@@ -29,6 +29,8 @@ public struct FaceStream: Sendable {
         parameters.values = project.values
         parameters.language = project.language
         parameters.poseEdits = project.poseEdits
+        parameters.gazeTargets = project.gazeTargets
+        parameters.gazeSettings = project.gazeSettings
         self.project = parameters
     }
 

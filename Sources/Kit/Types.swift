@@ -25,7 +25,12 @@ public struct Control: Sendable, Identifiable {
 
 public struct Project: Codable, Sendable, Equatable {
     public let format: String
-    public let version: Int
+    public private(set) var version: Int
+    public var gazeTargets: [GazeSnapshot]? { didSet { updateVersion() } }
+    public var gazeSettings: GazeSettings? { didSet { updateVersion() } }
+    private mutating func updateVersion() {
+        version = gazeTargets == nil && gazeSettings == nil ? 1 : 2
+    }
     public var name: String
     public var values: [String: Double]
     public var input: Data?
@@ -49,17 +54,21 @@ public struct Project: Codable, Sendable, Equatable {
 
     public static func read(_ data: Data) throws -> Project {
         let project = try JSONDecoder().decode(Self.self, from: data)
-        guard project.format == Studio.identifier, project.version == 1 else {
+        guard project.format == Studio.identifier,
+              project.version == (project.gazeTargets == nil && project.gazeSettings == nil ? 1 : 2) else {
             throw StudioError("This file is for another tool or project version.")
         }
         for control in Engine.controls where !control.range.contains(project[control.key]) {
             throw StudioError("Out of range: \(control.title)")
         }
         try FaceStyle(project: project).validate()
+        try GazeSnapshot.validate(project.gazeTargets ?? [])
         return project
     }
 
     public func encoded() throws -> Data {
+        try GazeSnapshot.validate(gazeTargets ?? [])
+        try gazeSettings?.validate()
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
         return try encoder.encode(self)

@@ -116,7 +116,7 @@ public enum Engine {
     public static let inputExtensions = ["json"]
     public static let outputExtension = "facetrack"
     public static let help = """
-      bake <speech-info.json> [--emotion <name>] [--seed <number>] [--audio <mono-24k.wav>] --out <line.facetrack>
+      bake <speech-info.json> [--emotion <name>] [--seed <number>] [--audio <mono-24k.wav>] [--targets <timeline.json>] [--style <settings.facestyle>] --out <line.facetrack>
       stream <chunks.jsonl|-> [--emotion <name>] [--seed <number>]
       inspect <line.facetrack>
       convert <line.facetrack> --out <line.json|line.csv|line.gltf>
@@ -130,6 +130,7 @@ struct Performer {
     let emotion: Int
     let seed: UInt32
     let blinks: [Double]
+    let gazeReplay: GazeReplay
     var microseconds: Int { Int((speech.duration * 1_000_000).rounded()) }
     var count: Int { 1 + (microseconds * 60 + 999_999) / 1_000_000 }
 
@@ -148,6 +149,8 @@ struct Performer {
         try line.validate()
         speech = line
         seed = UInt32(project["seed"].rounded())
+        gazeReplay = try GazeReplay(project.gazeTargets ?? [], seed: seed, settings: project.gazeSettings ?? .init(),
+                                   duration: Int((line.duration * 1_000_000).rounded()))
         emotion = Int(project["emotion"].rounded())
         var schedule = [Double]()
         if project["blink"] > 0 {
@@ -312,6 +315,7 @@ struct Performer {
             let norm = sqrt(1 + dx*dx + dy*dy)
             pose.values[i] = dx/norm; pose.values[i+1] = dy/norm; pose.values[i+2] = 1/norm
         }
+        gazeReplay.apply(at: t, to: &pose)
         for i in 0..<52 { pose.values[i] = min(1, max(0, pose.values[i])) }
         return pose
     }

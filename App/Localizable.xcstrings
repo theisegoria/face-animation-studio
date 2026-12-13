@@ -1,6 +1,14 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Targets": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Targets"}},"ja":{"stringUnit":{"state":"needs_review","value":"ターゲット"}}}},
+    "Moving targets": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Moving targets"}},"ja":{"stringUnit":{"state":"needs_review","value":"移動するターゲット"}}}},
+    "Load Targets…": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Load Targets…"}},"ja":{"stringUnit":{"state":"needs_review","value":"ターゲットを読み込む…"}}}},
+    "Try Demo": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Try Demo"}},"ja":{"stringUnit":{"state":"needs_review","value":"デモを試す"}}}},
+    "Pursuit speed": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Pursuit speed"}},"ja":{"stringUnit":{"state":"needs_review","value":"追従速度"}}}},
+    "Clear Targets": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Clear Targets"}},"ja":{"stringUnit":{"state":"needs_review","value":"ターゲットを消去"}}}},
+    "snapshots": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"snapshots"}},"ja":{"stringUnit":{"state":"needs_review","value":"スナップショット"}}}},
+    "Targets override idle motion. Save a copy for version 0.2.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Targets override idle motion. Save a copy for version 0.2."}},"ja":{"stringUnit":{"state":"needs_review","value":"ターゲットが通常の動きより優先されます。バージョン0.2用にコピーを保存してください。"}}}},
     "%.2f / %.2f s": {
       "extractionState": "manual",
       "localizations": {

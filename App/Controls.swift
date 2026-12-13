@@ -56,6 +56,7 @@ struct Controls: View {
                 DisclosureGroup("Gaze and posture") {
                     parameter("gaze","Gaze variation")
                     parameter("head","Head motion")
+                    gazeControls
                 }
                 Divider()
                 DisclosureGroup("Pose tables") {
@@ -87,6 +88,7 @@ struct Controls: View {
                     Button("Reset") {
                         var next = document.project
                         next.values = Project().values; next.poseEdits = nil; next.language = nil
+                        next.gazeTargets = nil; next.gazeSettings = nil
                         document.change(next, undo: undo, name: "Reset performance")
                     }
                     if document.project.input != nil {
@@ -95,6 +97,49 @@ struct Controls: View {
                 }.controlSize(.small)
             }.padding(Theme.Spacing.inspector).font(.callout)
         }
+    }
+
+    private var gazeControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Moving targets").font(.headline)
+            HStack {
+                Button("Load Targets…") {
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = [.json]
+                    guard panel.runModal() == .OK, let url = panel.url else { return }
+                    do { changeTargets(try GazeSnapshot.read(Data(contentsOf: url))) }
+                    catch { NSAlert(error: error).runModal() }
+                }
+                Button("Try Demo") { changeTargets(GazeSnapshot.demo) }
+            }
+            if let events = document.project.gazeTargets {
+                Text("Targets override idle motion. Save a copy for version 0.2.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                let pursuit = Binding<Double>(get: { document.project.gazeSettings?.pursuit ?? 30 }, set: { value in
+                    var next = document.project
+                    var settings = next.gazeSettings ?? GazeSettings()
+                    settings.pursuit = value
+                    next.gazeSettings = settings
+                    document.change(next, undo: undo, name: String(localized: "Pursuit speed"))
+                })
+                LabeledContent("Pursuit speed", value: "\(Int(pursuit.wrappedValue))°/s")
+                Slider(value: pursuit, in: 1...180, step: 1) { Text("Pursuit speed") }.labelsHidden()
+                HStack {
+                    Text(events.count, format: .number).monospacedDigit()
+                    Text("snapshots")
+                    Spacer()
+                    Button("Clear Targets") { changeTargets(nil) }
+                }
+            }
+        }.controlSize(.small)
+    }
+
+    private func changeTargets(_ events: [GazeSnapshot]?) {
+        var next = document.project
+        next.gazeTargets = events
+        if events != nil && next.gazeSettings == nil { next.gazeSettings = GazeSettings() }
+        if events == nil { next.gazeSettings = nil }
+        document.change(next, undo: undo, name: String(localized: "Moving targets"))
     }
 
     private func heading(_ label: LocalizedStringKey) -> some View {
