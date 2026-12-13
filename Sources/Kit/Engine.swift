@@ -116,8 +116,8 @@ public enum Engine {
     public static let inputExtensions = ["json"]
     public static let outputExtension = "facetrack"
     public static let help = """
-      bake <speech-info.json> [--emotion <name>] [--seed <number>] [--audio <mono-24k.wav>] [--targets <timeline.json>] [--style <settings.facestyle>] --out <line.facetrack>
-      stream <chunks.jsonl|-> [--emotion <name>] [--seed <number>]
+      bake <speech-info.json> [--emotion <name>] [--seed <number>] [--audio <mono-24k.wav>] [--targets <timeline.json>] [--reactions <events.json>] [--style <settings.facestyle>] --out <line.facetrack>
+      stream <chunks.jsonl|-> [--emotion <name>] [--seed <number>] [--reactions <events.json>] [--style <settings.facestyle>]
       inspect <line.facetrack>
       convert <line.facetrack> --out <line.json|line.csv|line.gltf>
       Emotions in order: \(emotions.joined(separator: ", ")).
@@ -131,6 +131,7 @@ struct Performer {
     let seed: UInt32
     let blinks: [Double]
     let gazeReplay: GazeReplay
+    let reactions: ReactionReplay
     var microseconds: Int { Int((speech.duration * 1_000_000).rounded()) }
     var count: Int { 1 + (microseconds * 60 + 999_999) / 1_000_000 }
 
@@ -152,13 +153,15 @@ struct Performer {
         gazeReplay = try GazeReplay(project.gazeTargets ?? [], seed: seed, settings: project.gazeSettings ?? .init(),
                                    duration: Int((line.duration * 1_000_000).rounded()))
         emotion = Int(project["emotion"].rounded())
+        reactions = try ReactionReplay(project, lineDuration: line.duration)
         var schedule = [Double]()
         if project["blink"] > 0 {
             let period = 60 / project["blink"]
             var target = period * (0.25 + 0.3 * Self.random(seed, 0))
             let pauses = line.visemes.filter { $0.viseme == "sil" && $0.end - $0.start > 0.15 }
             var i = 0
-            while target < line.duration {
+            let horizon = reactions.frames.last?.blinkTime ?? line.duration
+            while target < horizon {
                 // Combine the 75 ms blink lead with at most 40 ms of pause anticipation.
                 // Later chunks must never change an already emitted sample.
                 while i < pauses.count, pauses[i].end < target + 0.075 { i += 1 }
@@ -227,6 +230,10 @@ struct Performer {
         let seedPhase = Self.random(seed, 7) * 2 * .pi
         let breath = Float(sin(3.5*t + seedPhase))
         expression(&pose, intensity: Float(project["intensity"]) * (0.97 + 0.03 * breath))
+        let reaction = reactions.sample(at: t)
+        if let reaction {
+            for i in 0..<52 { pose.values[i] = max(pose.values[i], reaction.values[i]) }
+        }
         var accent: Float = 0, closure = ""
         let start = speech.phonemeTrack.lowerBound { $0.end > t - 0.12 }
         for phone in speech.phonemeTrack[start...] {
@@ -248,9 +255,10 @@ struct Performer {
         pose[.browInnerUp] += accent * 0.32
         pose[.browOuterUpLeft] += accent * 0.21
         pose[.browOuterUpRight] += accent * 0.21
-        let blinkIndex = blinks.lowerBound { $0 >= t-0.075 }
+        let blinkTime = reaction?.blinkTime ?? t
+        let blinkIndex = blinks.lowerBound { $0 >= blinkTime-0.075 }
         if blinkIndex < blinks.count {
-            let distance = abs(t - blinks[blinkIndex])
+            let distance = abs(blinkTime - blinks[blinkIndex])
             if distance < 0.075 {
                 pose.pair(.eyeBlinkLeft, max(pose[.eyeBlinkLeft], Float(0.5+0.5*cos(.pi*distance/0.075))))
             }
@@ -298,7 +306,7 @@ struct Performer {
         pose.values[52] = head * (0.05 * breath - accent * 0.095)
         pose.values[53] = head * 0.11 * Float(sin(t*2.8 + seedPhase))
         pose.values[54] = head * Float(cos(t*1.9 + seedPhase)) * 0.048
-        let period = t / 0.62
+        let period = (reaction?.gazeTime ?? t) / 0.62
         let f = min(1, (period - floor(period)) * 7)
         let ease = f * f * (3-2*f)
         func aim(_ base: Int) -> Float {
@@ -316,6 +324,9 @@ struct Performer {
             pose.values[i] = dx/norm; pose.values[i+1] = dy/norm; pose.values[i+2] = 1/norm
         }
         gazeReplay.apply(at: t, to: &pose)
+        if let reaction, reaction.values[52] > 0 {
+            pose.values[52] = min(.pi, pose.values[52]+reaction.values[52])
+        }
         for i in 0..<52 { pose.values[i] = min(1, max(0, pose.values[i])) }
         return pose
     }

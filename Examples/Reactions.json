@@ -1,0 +1,8 @@
+[
+  { "kind": "startle",  "time": 0.025, "intensity": 1 },
+  { "kind": "fear",     "time": 0.26,  "intensity": 0.8 },
+  { "kind": "pain_hit", "time": 0.64,  "intensity": 0.85 },
+  { "kind": "pain",     "time": 0.9,   "intensity": 0.6 },
+  { "kind": "fear",     "time": 1.2,   "intensity": 0 },
+  { "kind": "pain",     "time": 1.45,  "intensity": 0 }
+]

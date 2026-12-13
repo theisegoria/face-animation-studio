@@ -54,7 +54,7 @@ struct Editor: View {
         }
         .navigationSubtitle(document.project.inputName ?? "hello_there.speech-info.json")
         .inspector(isPresented: $inspector) {
-            Controls(document: document)
+            Controls(document: document, time: seek, duration: session?.duration ?? 0)
                 .inspectorColumnWidth(min: 226, ideal: Theme.Size.inspector, max: 355)
         }
         .toolbar {

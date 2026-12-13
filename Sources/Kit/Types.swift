@@ -28,8 +28,13 @@ public struct Project: Codable, Sendable, Equatable {
     public private(set) var version: Int
     public var gazeTargets: [GazeSnapshot]? { didSet { updateVersion() } }
     public var gazeSettings: GazeSettings? { didSet { updateVersion() } }
+    public var reactionCues: [ReactionCue]? { didSet { updateVersion() } }
+    public var reactionStyles: [String: ReactionStyle]? { didSet { updateVersion() } }
+    private var requiredVersion: Int {
+        gazeTargets == nil && gazeSettings == nil && reactionCues == nil && reactionStyles == nil ? 1 : 2
+    }
     private mutating func updateVersion() {
-        version = gazeTargets == nil && gazeSettings == nil ? 1 : 2
+        version = requiredVersion
     }
     public var name: String
     public var values: [String: Double]
@@ -55,7 +60,7 @@ public struct Project: Codable, Sendable, Equatable {
     public static func read(_ data: Data) throws -> Project {
         let project = try JSONDecoder().decode(Self.self, from: data)
         guard project.format == Studio.identifier,
-              project.version == (project.gazeTargets == nil && project.gazeSettings == nil ? 1 : 2) else {
+              project.version == project.requiredVersion else {
             throw StudioError("This file is for another tool or project version.")
         }
         for control in Engine.controls where !control.range.contains(project[control.key]) {
@@ -63,12 +68,18 @@ public struct Project: Codable, Sendable, Equatable {
         }
         try FaceStyle(project: project).validate()
         try GazeSnapshot.validate(project.gazeTargets ?? [])
+        if let cues = project.reactionCues {
+            try ReactionCue.validateTimeline(cues, styles: project.reactionStyles ?? [:])
+        }
         return project
     }
 
     public func encoded() throws -> Data {
         try GazeSnapshot.validate(gazeTargets ?? [])
         try gazeSettings?.validate()
+        if reactionCues != nil || reactionStyles != nil {
+            try ReactionCue.validateTimeline(reactionCues ?? [], styles: reactionStyles ?? [:])
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
         return try encoder.encode(self)

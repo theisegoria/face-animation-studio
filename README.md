@@ -4,7 +4,7 @@
 
 Bake timed speech metadata into facial animation with a seeded performance.
 
-**0.2 source preview** · Try [moving gaze](docs/Gaze.md) with a silent two-second fixture. The 0.1 signed preview remains unchanged.
+**0.2 source preview** · Try [moving gaze](docs/Gaze.md) and [reactive expressions](docs/Reactions.md) with silent fixtures. The 0.1 signed preview remains unchanged.
 
 **Developer preview** · macOS 27 on Apple silicon · Swift 6 · Apache-2.0
 

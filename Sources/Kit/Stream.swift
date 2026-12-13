@@ -31,6 +31,8 @@ public struct FaceStream: Sendable {
         parameters.poseEdits = project.poseEdits
         parameters.gazeTargets = project.gazeTargets
         parameters.gazeSettings = project.gazeSettings
+        parameters.reactionCues = project.reactionCues
+        parameters.reactionStyles = project.reactionStyles
         self.project = parameters
     }
 
@@ -73,6 +75,10 @@ extension Engine {
         p["emotion"] = 0
         for i in stride(from: 2, to: args.count, by: 2) {
             switch args[i] {
+            case "--style":
+                p = try FaceStyle.applying(Data(contentsOf: URL(fileURLWithPath: args[i+1])), to: p)
+            case "--reactions":
+                p.reactionCues = try ReactionCue.read(Data(contentsOf: URL(fileURLWithPath: args[i+1])))
             case "--emotion":
                 guard let index = emotions.firstIndex(of: args[i+1]) else { throw StudioError(help) }
                 p["emotion"] = Double(index)

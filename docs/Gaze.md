@@ -4,7 +4,7 @@
 
 Open [Silent.json](../Examples/Silent.json) with **Open Line**. In the inspector, expand **Gaze and posture** and choose **Try Demo**, or use **Load Targets** to select [Moving.targets.json](../Examples/Moving.targets.json). The first point moves right across the stage. At one second the character shifts attention to a second, higher point. At 1.8 seconds the targets disappear and the authored idle motion returns.
 
-Drag the **Targets** lane to scrub. Labels show the available IDs, and gaps indicate no targets. Use **Pursuit speed** to change the tracking limit. **Save Style** stores the settings. A project also preserves the timeline. Save a separate project copy for 0.2 because older readers reject version 2. **Clear Targets** removes the timeline and its controller settings, restoring v1 project and track output.
+Drag the **Targets** lane to scrub. Labels show the available IDs, and gaps indicate no targets. Use **Pursuit speed** to change the tracking limit. **Save Style** stores the settings. A project also preserves the timeline. Save a separate project copy for 0.2 because older readers reject version 2. **Clear Targets** removes the timeline and its controller settings. Removing both gaze and reaction data restores v1 project and track output.
 
 From the repository root, replay the same silent fixture without opening the editor.
 
@@ -39,9 +39,9 @@ A target timeline is a JSON array of snapshots ordered by strictly increasing `t
 
 Times must stay within 0…600 seconds, with at most 36,001 snapshots. IDs must be unique per snapshot. Position components are bounded to ±1,000,000 m, velocity to ±10,000 m/s and rotation to ±π. Snapshots after the end of a line have no effect on the pose.
 
-A version 2 `.faceproject` adds optional `gazeTargets` and `gazeSettings`. Version 2 `.facestyle` adds only the `gaze` settings object. The style never contains host targets. Projects without either addition and styles without settings remain version 1.
+Version 2 project files add optional gaze targets and settings alongside the [reaction fields](Reactions.md). Version 2 style files include gaze or reaction settings. The style never contains host targets or event times.
 
-FTRK v2 preserves the 32-byte v1 header and 61 little-endian Float32 values per sample. The low 16 bits at offset 4 contain version 2. The UInt32 at byte 20 gives a metadata length of exactly 12 bytes. Three UInt32 words follow the header, currently 1 for gazeTargets, 0 for the reserved reaction mask and 0 for the reserved emotion arc. The first sample starts at byte 44. Unknown lengths or flags are rejected. Track JSON adds `"gazeTargets": true` for schemaVersion 2. Target-free tracks retain v1 with a zero metadata length. Both versions play through `face_open` and `face_eval`.
+FTRK v2 preserves the 32-byte v1 header and 61 little-endian Float32 values per sample. The low 16 bits at offset 4 contain version 2. The UInt32 at byte 20 gives a metadata length of exactly 12 bytes. Three UInt32 words follow the header for gazeTargets (0 or 1), the [reaction mask](Reactions.md) and the reserved emotion arc (0). The first sample starts at byte 44. Unknown lengths or flags are rejected. Track JSON adds `"gazeTargets": true` when targets are present. Tracks without gaze or reactions retain v1 with a zero metadata length. Both versions play through `face_open` and `face_eval`.
 
 ## Synthetic checks
 

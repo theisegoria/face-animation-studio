@@ -4,6 +4,7 @@ import FaceRuntime
 struct Track: Codable {
     let schemaVersion: Int
     let gazeTargets: Bool?
+    let reactionKinds: [ReactionKind]?
     let framesPerSecond: Int
     let durationMicroseconds: Int
     let emotion: String
@@ -16,7 +17,8 @@ struct Track: Codable {
 
     init(_ driver: Performer) {
         gazeTargets = driver.project.gazeTargets?.contains(where: { !$0.targets.isEmpty }) == true ? true : nil
-        schemaVersion = gazeTargets == true ? 2 : 1
+        reactionKinds = driver.reactions.kinds.isEmpty ? nil : driver.reactions.kinds
+        schemaVersion = gazeTargets == true || reactionKinds != nil ? 2 : 1
         framesPerSecond = 60
         durationMicroseconds = driver.microseconds
         emotion = Engine.emotions[driver.emotion]
@@ -30,7 +32,10 @@ struct Track: Codable {
     func time(_ i: Int) -> Double { min(Double(i)/60, Double(durationMicroseconds)/1_000_000) }
 
     func encoded() throws -> Data {
-        guard (schemaVersion == 1 && gazeTargets == nil) || (schemaVersion == 2 && gazeTargets == true),
+        let bits = reactionKinds?.reduce(UInt32(0)) { $0 | $1.bit } ?? 0
+        let ordered = ReactionKind.allCases.filter { bits & $0.bit != 0 }
+        guard gazeTargets != false, reactionKinds == (ordered.isEmpty ? nil : ordered),
+              schemaVersion == (gazeTargets == true || bits != 0 ? 2 : 1),
               framesPerSecond == 60, (1...600_000_000).contains(durationMicroseconds),
               frames.count == 1 + (durationMicroseconds * 60 + 999_999) / 1_000_000,
               channels == Self.names, let index = Engine.emotions.firstIndex(of: emotion),
@@ -39,7 +44,7 @@ struct Track: Codable {
         data.reserveCapacity(32 + frames.count * 244)
         var header: [UInt32] = [UInt32(schemaVersion) | (61 << 16), 60, UInt32(frames.count),
                                 UInt32(durationMicroseconds), schemaVersion == 2 ? 12 : 0, seed, UInt32(index)]
-        if schemaVersion == 2 { header += [1,0,0] }
+        if schemaVersion == 2 { header += [gazeTargets == true ? 1 : 0,bits,0] }
         for word in header { withUnsafeBytes(of: word.littleEndian) { data.append(contentsOf: $0) } }
         for row in frames { row.withUnsafeBytes { data.append(contentsOf: $0) } }
         try Self.validate(data)
@@ -58,7 +63,9 @@ struct Track: Codable {
             data.withUnsafeBytes { UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: offset, as: UInt32.self)) }
         }
         schemaVersion = Int(word(4) & 0xffff)
-        gazeTargets = schemaVersion == 2 ? true : nil
+        gazeTargets = schemaVersion == 2 && word(32) == 1 ? true : nil
+        let bits = schemaVersion == 2 ? word(36) : 0
+        reactionKinds = bits == 0 ? nil : ReactionKind.allCases.filter { $0.bit & bits != 0 }
         let start = 32 + Int(word(20))
         framesPerSecond = 60
         durationMicroseconds = Int(word(16))
@@ -128,7 +135,8 @@ extension Engine {
         if args[0] == "inspect", args.count == 2 {
             let track = try Track(data)
             let gaze = track.gazeTargets == true ? " · gazeTargets" : ""
-            return "FTRK v\(track.schemaVersion) · \(track.frames.count) frames at 60 Hz · \(track.durationMicroseconds) µs · 52 shapes · \(track.emotion) · seed \(track.seed)\(gaze)"
+            let reactions = track.reactionKinds.map { " · " + $0.map(\.rawValue).joined(separator: ", ") } ?? ""
+            return "FTRK v\(track.schemaVersion) · \(track.frames.count) frames at 60 Hz · \(track.durationMicroseconds) µs · 52 shapes · \(track.emotion) · seed \(track.seed)\(gaze)\(reactions)"
         }
         guard args.count >= 4, args.count.isMultiple(of: 2), args[args.count-2] == "--out" else {
             throw StudioError(help)
@@ -144,6 +152,8 @@ extension Engine {
             for i in stride(from: 2, to: args.count-2, by: 2) {
                 let value = args[i+1]
                 switch args[i] {
+                case "--reactions":
+                    p.reactionCues = try ReactionCue.read(Data(contentsOf: URL(fileURLWithPath: value)))
                 case "--targets":
                     p.gazeTargets = try GazeSnapshot.read(Data(contentsOf: URL(fileURLWithPath: value)))
                 case "--style":

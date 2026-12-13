@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 
 struct Controls: View {
     let document: StudioDocument
+    @Binding var time: Double
+    let duration: Double
     @Environment(\.undoManager) private var undo
     @State private var token = "E"
     @State private var channel = "jawOpen"
@@ -58,6 +60,7 @@ struct Controls: View {
                     parameter("head","Head motion")
                     gazeControls
                 }
+                ReactionControls(document: document, time: $time, duration: duration)
                 Divider()
                 DisclosureGroup("Pose tables") {
                     VStack(alignment: .leading,spacing: 8) {
@@ -89,6 +92,7 @@ struct Controls: View {
                         var next = document.project
                         next.values = Project().values; next.poseEdits = nil; next.language = nil
                         next.gazeTargets = nil; next.gazeSettings = nil
+                        next.reactionCues = nil; next.reactionStyles = nil
                         document.change(next, undo: undo, name: "Reset performance")
                     }
                     if document.project.input != nil {

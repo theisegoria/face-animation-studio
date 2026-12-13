@@ -38,6 +38,37 @@ int face_set_targets(face_gaze *state, const face_target *targets, size_t count)
 int face_set_head_transform(face_gaze *state, face_head_transform transform);
 /* Step dt seconds, then overlay the authored pose. dt may be zero for the first sample. */
 int face_gaze_step(face_gaze *state, double dt, float pose[FACE_FLOATS]);
+
+/* Caller-owned, allocation-free event and sustained-state mixer. The kind order
+   defines the seven low bits of the v2 track's reaction mask. Times are seconds. */
+enum {
+    FACE_STARTLE, FACE_FLINCH, FACE_PAIN_HIT, FACE_EXERTION,
+    FACE_FEAR, FACE_PAIN, FACE_EXHAUSTION, FACE_REACTION_KINDS,
+    FACE_EVENT_CAPACITY = 64
+};
+enum { FACE_OPEN = 0, FACE_BILABIAL = 1, FACE_LABIODENTAL = 2 };
+typedef struct {
+    double onset, hold, decay, head_dip, blink_rate, saccade_rate;
+    float pose[FACE_SHAPES];
+} face_reaction_style;
+typedef struct { int kind; double level, time; } face_event;
+typedef struct { double time, from, to; } face_sustained;
+typedef struct {
+    face_reaction_style styles[FACE_REACTION_KINDS];
+    face_event events[FACE_EVENT_CAPACITY];
+    face_sustained states[3];
+    double time, blink_rate, saccade_rate;
+    unsigned count;
+} face_reactions;
+void face_reactions_init(face_reactions *state);
+int face_reaction_default(int kind, face_reaction_style *out);
+int face_reaction_configure(face_reactions *state, int kind, const face_reaction_style *style);
+int face_post_reaction(face_reactions *state, int kind, double intensity, double seconds);
+int face_set_state(face_reactions *state, int kind, double level);
+int face_set_state_at(face_reactions *state, int kind, double level, double seconds);
+/* Advance monotonically. Pass a fresh base pose and the line's active lip contact. */
+int face_reactions_step(face_reactions *state, double seconds, int contact, float pose[FACE_FLOATS]);
+uint32_t face_reaction_mask(const void *bytes, size_t length);
 #ifdef __cplusplus
 }
 #endif

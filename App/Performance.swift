@@ -210,6 +210,11 @@ struct PerformanceTimeline: View {
         Canvas { context, bounds in
             let w = bounds.width
             let line: CGFloat = contrast == .increased ? 2.4 : 1.5
+            for event in session.project.reactionCues ?? [] where event.time <= session.duration {
+                let x = CGFloat(event.time/session.duration)*w
+                let marker = CGRect(x:x,y:66,width:2,height:5+CGFloat(event.intensity)*38)
+                context.fill(Path(marker),with:.color(Theme.accent.opacity(0.65)))
+            }
             for y: CGFloat in [28,63,116] {
                 context.fill(Path(CGRect(x:0,y:y,width:w,height:1)),with:.color(Theme.separator))
             }

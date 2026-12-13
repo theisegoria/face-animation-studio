@@ -27,18 +27,22 @@ public struct FaceStyle: Codable, Sendable, Equatable {
     public var poses: [String:[String:Double]]
     /// Version 2 adds controller settings only. World snapshots stay in the project.
     public var gaze: GazeSettings?
+    /// Per-kind envelopes and poses. Timed state and event inputs are kept in the project.
+    public var reactions: [String: ReactionStyle]?
 
     public init(project: Project) {
         gaze = project.gazeSettings
-        version = gaze == nil ? 1 : 2
+        reactions = project.reactionStyles
+        version = gaze == nil && reactions == nil ? 1 : 2
         language = project.language ?? "en"
         values = project.values
         poses = project.poseEdits ?? [:]
     }
 
     func validate() throws {
-        guard version == (gaze == nil ? 1 : 2), ["en","ja"].contains(language) else { throw StudioError("Unknown style version or language.") }
+        guard version == (gaze == nil && reactions == nil ? 1 : 2), ["en","ja"].contains(language) else { throw StudioError("Unknown style version or language.") }
         try gaze?.validate()
+        if let reactions { _ = try ReactionController(styles: reactions) }
         for (name, value) in values {
             guard let c = Engine.controls.first(where: { $0.key == name }), c.range.contains(value) else {
                 throw StudioError("Invalid style control \(name).")
@@ -66,6 +70,10 @@ public struct FaceStyle: Codable, Sendable, Equatable {
         next.language = style.language
         next.poseEdits = style.poses
         next.gazeSettings = style.gaze
+        next.reactionStyles = style.reactions
+        if let cues = next.reactionCues {
+            try ReactionCue.validateTimeline(cues, styles: next.reactionStyles ?? [:])
+        }
         return next
     }
 }

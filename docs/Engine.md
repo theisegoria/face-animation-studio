@@ -45,7 +45,7 @@ Input lanes are ordered and non-overlapping. Empty lanes support an idle perform
 
 The twelve expressions in index order are neutral, happy, sad, angry, fear, surprise, disgust, contempt, pain, exertion, concentration and fatigue. Jaw and lip controls scale independently. A seed in 0–65,535 determines blink timing, gaze targets and idle phase.
 
-1. Apply a slow idle phase and the expression layer. Schedule 150 ms blinks near pauses where possible.
+1. Apply a slow idle phase and the expression layer. Merge [reaction cues](Reactions.md) by per-channel maximum. Schedule 150 ms base blinks near pauses where possible. Sustained fear accelerates the idle blink and glance clocks.
 2. Add upper-face movement from lexical stress. With supplied speech, estimate loudness and YIN-style pitch over 40 ms windows at a 20 ms hop.
 3. Blend visemes with asymmetric exponential dominance. A segment can influence the preceding and following 120 ms. Neighboring targets soften transitions.
 4. Force closure on P/B/M and F/V contacts, including matching PP and FF visemes. Clamp the 52 weights to 0–1. Labiodental contacts additionally roll the lower lip.

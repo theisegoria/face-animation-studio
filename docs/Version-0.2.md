@@ -20,6 +20,8 @@ First establish a single stationary target fixture and an explicit head-to-world
 
 ### 0.2-P0-2 · Events and sustained reactions
 
+**Source preview available.** The [reaction guide](Reactions.md) documents the editor, C and Swift controllers, silent fixture, metadata, synthetic checks and limits. Character rig and perceptual review remain open.
+
 Build on the closure tests and the stateful runtime. Let the host post `startle`, `flinch`, `pain_hit` and `exertion` with intensity and time through `face_post_reaction`. Use `face_set_state` for graded fear, pain and exhaustion. Store pose, onset, hold and decay by kind in the style’s `reactions` table.
 
 Apply reactions after the line expression and before upper-face behaviour. Combine overlaps by per-channel maximum and preserve final mouth constraints. Startle combines a rapid blink, raised brows, stretched lips and head dip. Map pain to brow lowering, orbital tightening, upper-lip lift and eye closure. Fear draws raised brows together, lifts lids, stretches lips and increases blink and saccade rates.

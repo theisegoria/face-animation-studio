@@ -19,7 +19,8 @@ int face_open(face_track *track, const void *bytes, size_t length) {
     uint32_t format = read32(p + 4), extra = read32(p + 20);
     if (format == (2u | (FACE_FLOATS << 16))) {
         if (extra != 12 || length < FACE_HEADER + 12 ||
-            read32(p+32) != 1 || read32(p+36) || read32(p+40)) return 0;
+            read32(p+32) > 1 || read32(p+36) > 127 || read32(p+40) ||
+            !(read32(p+32) | read32(p+36))) return 0;
     } else if (format != (1u | (FACE_FLOATS << 16)) || extra) return 0;
     uint32_t fps = read32(p + 8), n = read32(p + 12), us = read32(p + 16);
     if (fps != 60 || us == 0 || us > 600000000 || read32(p + 28) >= 12 ||
@@ -227,5 +228,142 @@ int face_gaze_step(face_gaze *s, double dt, float pose[FACE_FLOATS]) {
                     distance*cos(s->yaw)*cos(s->pitch)};
     ray = local(ray,r);
     for (int eye = 0; eye < 2; ++eye) aim_eye(pose,eye,ray,a.eye_limit_deg*rad);
+    return 1;
+}
+
+uint32_t face_reaction_mask(const void *bytes, size_t length) {
+    face_track track;
+    const uint8_t *src = (const uint8_t *)bytes;
+    return face_open(&track,bytes,length) && read32(src+20) == 12 ? read32(src+36) : 0;
+}
+
+static void bilateral(float *pose, int index, float weight) {
+    pose[index] = pose[index+1] = weight;
+}
+
+int face_reaction_default(int kind, face_reaction_style *out) {
+    if (!out || kind < 0 || kind >= FACE_REACTION_KINDS) return 0;
+    static const double timing[FACE_REACTION_KINDS][4] = {
+        /* attack, hold, release, pitch */
+        {.033,.050,.160,.135}, {.050,.060,.180,.090},
+        {.067,.120,.350,.075}, {.100,.180,.300,.045},
+        {.120,0,.340,0}, {.100,0,.400,.040}, {.250,0,.550,.100}
+    };
+    memset(out,0,sizeof(*out));
+    out->onset = timing[kind][0]; out->hold = timing[kind][1];
+    out->decay = timing[kind][2]; out->head_dip = timing[kind][3];
+    out->blink_rate = out->saccade_rate = 1;
+    float *p = out->pose;
+    switch (kind) {
+    case FACE_STARTLE:
+        p[2] = .90f; bilateral(p,3,.85f); bilateral(p,8,1); bilateral(p,45,.7f);
+        break;
+    case FACE_FLINCH:
+        bilateral(p,0,.72f); bilateral(p,8,.8f); bilateral(p,18,.85f); bilateral(p,35,.75f);
+        break;
+    case FACE_PAIN_HIT: case FACE_PAIN:
+        /* Brow lowering, orbital tightening, upper-lip lift and closure. */
+        bilateral(p,0,.95f); bilateral(p,6,.55f); bilateral(p,18,.9f);
+        bilateral(p,47,.8f); bilateral(p,49,.6f); bilateral(p,8,.75f);
+        break;
+    case FACE_EXERTION:
+        bilateral(p,0,.82f); bilateral(p,18,.65f); p[24] = .42f; bilateral(p,45,.35f);
+        break;
+    case FACE_FEAR:
+        p[2] = 1; bilateral(p,0,.42f); bilateral(p,3,.68f);
+        bilateral(p,20,.98f); bilateral(p,45,.75f);
+        out->blink_rate = 1.8; out->saccade_rate = 1.65;
+        break;
+    case FACE_EXHAUSTION:
+        p[2] = .45f; bilateral(p,8,.5f); bilateral(p,29,.4f); p[24] = .18f;
+        break;
+    }
+    return 1;
+}
+void face_reactions_init(face_reactions *s) {
+    if (!s) return;
+    memset(s,0,sizeof(*s));
+    s->blink_rate = s->saccade_rate = 1;
+    for (int i = 0; i < FACE_REACTION_KINDS; ++i) face_reaction_default(i,&s->styles[i]);
+}
+int face_reaction_configure(face_reactions *s, int kind, const face_reaction_style *v) {
+    if (!s || !v || kind < 0 || kind >= FACE_REACTION_KINDS ||
+        !(v->onset >= 0 && v->onset <= 10 && v->hold >= 0 && v->hold <= 30 &&
+          v->decay >= 0 && v->decay <= 10 && v->head_dip >= 0 && v->head_dip <= .8 &&
+          v->blink_rate >= 1 && v->blink_rate <= 4 && v->saccade_rate >= 1 && v->saccade_rate <= 4)) return 0;
+    for (int i=0; i<FACE_SHAPES; ++i)
+        if (!(v->pose[i] >= 0 && v->pose[i] <= 1)) return 0;
+    s->styles[kind] = *v;
+    return 1;
+}
+
+int face_post_reaction(face_reactions *s, int kind, double level, double time) {
+    if (!s || kind < 0 || kind >= FACE_FEAR || !isfinite(time) || time < s->time ||
+        !(level >= 0 && level <= 1)) return 0;
+    if (!level) return 1;
+    if (s->count >= FACE_EVENT_CAPACITY) return 0;
+    s->events[s->count++] = (face_event){kind,level,time};
+    return 1;
+}
+static double eased(double elapsed, double span) {
+    if (span <= 0 || elapsed >= span) return 1;
+    if (elapsed <= 0) return 0;
+    double t = elapsed / span;
+    return t*t*(3-2*t);
+}
+static double state_level(const face_reactions *s, int kind, double time) {
+    const face_sustained *a = &s->states[kind-FACE_FEAR];
+    const face_reaction_style *v = &s->styles[kind];
+    double t = eased(time-a->time,a->to > a->from ? v->onset : v->decay);
+    return a->from + t*(a->to-a->from);
+}
+int face_set_state_at(face_reactions *s, int kind, double level, double time) {
+    if (!s || kind < FACE_FEAR || kind >= FACE_REACTION_KINDS ||
+        !(level >= 0 && level <= 1) || !isfinite(time) || time < s->time) return 0;
+    face_sustained *a = &s->states[kind-FACE_FEAR];
+    if (a->to != level) *a = (face_sustained){time,state_level(s,kind,time),level};
+    s->time = time;
+    return 1;
+}
+int face_set_state(face_reactions *s, int kind, double level) {
+    return s && face_set_state_at(s,kind,level,s->time);
+}
+int face_reactions_step(face_reactions *s, double time, int contact, float pose[FACE_FLOATS]) {
+    if (!s || !pose || contact < FACE_OPEN || contact > FACE_LABIODENTAL ||
+        !isfinite(time) || time < s->time || s->count > FACE_EVENT_CAPACITY) return 0;
+    double weights[FACE_REACTION_KINDS] = {0};
+    unsigned count = 0;
+    for (unsigned i=0; i<s->count; ++i) {
+        face_event event = s->events[i];
+        if (event.kind < 0 || event.kind >= FACE_FEAR) return 0;
+        const face_reaction_style *v = &s->styles[event.kind];
+        double t = time-event.time;
+        if (t >= v->onset + v->hold + v->decay) continue;
+        s->events[count++] = event;
+        if (t < 0) continue;
+        double envelope = t < v->onset ? eased(t,v->onset) :
+            (t < v->onset + v->hold ? 1 : 1-eased(t-v->onset-v->hold,v->decay));
+        weights[event.kind] = fmax(weights[event.kind],event.level*envelope);
+    }
+    s->count = count;
+    s->time = time;
+    for (int k=FACE_FEAR; k<FACE_REACTION_KINDS; ++k) weights[k] = state_level(s,k,time);
+    s->blink_rate = s->saccade_rate = 1;
+    double dip = 0;
+    for (int k=0; k<FACE_REACTION_KINDS; ++k) {
+        double w = weights[k];
+        if (!w) continue;
+        const face_reaction_style *v = &s->styles[k];
+        for (int j=0; j<FACE_SHAPES; ++j) pose[j] = fmaxf(pose[j],(float)(v->pose[j]*w));
+        dip = fmax(dip,v->head_dip*w);
+        s->blink_rate = fmax(s->blink_rate,1+(v->blink_rate-1)*w);
+        s->saccade_rate = fmax(s->saccade_rate,1+(v->saccade_rate-1)*w);
+    }
+    if (dip) pose[52] = (float)bound(pose[52]+dip,180*rad);
+    if (contact) {
+        pose[26] = 1; pose[24] = pose[51] = 0;
+        if (contact == FACE_BILABIAL) bilateral(pose,35,.85f);
+        else { pose[39] = 1; pose[41] = .8f; }
+    }
     return 1;
 }
