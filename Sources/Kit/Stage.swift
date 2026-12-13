@@ -158,6 +158,7 @@ extension Engine {
         public let phonemes: [PhoneMarker]
         public let waveform: [SIMD2<Float>]
         public var duration: Double { driver.speech.duration }
+        public var emotionArc: [EmotionSegment] { driver.emotionArc ?? [] }
         public func pose(at progress: Double) -> [Float] { driver.pose(at: progress*duration).values }
         public func description(at progress: Double) -> String {
             let seconds = floor(progress*duration*4)/4

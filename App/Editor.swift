@@ -54,7 +54,7 @@ struct Editor: View {
         }
         .navigationSubtitle(document.project.inputName ?? "hello_there.speech-info.json")
         .inspector(isPresented: $inspector) {
-            Controls(document: document, time: seek, duration: session?.duration ?? 0)
+            Controls(document: document, time: seek, duration: session?.duration ?? 0, arc: session?.emotionArc ?? [])
                 .inspectorColumnWidth(min: 226, ideal: Theme.Size.inspector, max: 355)
         }
         .toolbar {
@@ -298,6 +298,7 @@ struct Editor: View {
             }.value
             var next = document.project
             next = try Engine.attachingSpeech(nil, named: nil, to: next)
+            next.emotionText = nil
             next.input = data
             next.inputName = url.lastPathComponent
             next.name = url.deletingPathExtension().lastPathComponent

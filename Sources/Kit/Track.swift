@@ -3,6 +3,7 @@ import FaceRuntime
 
 struct Track: Codable {
     let schemaVersion: Int
+    let emotionArc: [EmotionSegment]?
     let gazeTargets: Bool?
     let reactionKinds: [ReactionKind]?
     let framesPerSecond: Int
@@ -18,7 +19,8 @@ struct Track: Codable {
     init(_ driver: Performer) {
         gazeTargets = driver.project.gazeTargets?.contains(where: { !$0.targets.isEmpty }) == true ? true : nil
         reactionKinds = driver.reactions.kinds.isEmpty ? nil : driver.reactions.kinds
-        schemaVersion = gazeTargets == true || reactionKinds != nil ? 2 : 1
+        emotionArc = driver.emotionArc
+        schemaVersion = emotionArc != nil ? 3 : (gazeTargets == true || reactionKinds != nil ? 2 : 1)
         framesPerSecond = 60
         durationMicroseconds = driver.microseconds
         emotion = Engine.emotions[driver.emotion]
@@ -34,17 +36,23 @@ struct Track: Codable {
     func encoded() throws -> Data {
         let bits = reactionKinds?.reduce(UInt32(0)) { $0 | $1.bit } ?? 0
         let ordered = ReactionKind.allCases.filter { bits & $0.bit != 0 }
+        if let emotionArc { try EmotionSegment.validate(emotionArc,duration:durationMicroseconds) }
         guard gazeTargets != false, reactionKinds == (ordered.isEmpty ? nil : ordered),
-              schemaVersion == (gazeTargets == true || bits != 0 ? 2 : 1),
+              schemaVersion == (emotionArc != nil ? 3 : (gazeTargets == true || bits != 0 ? 2 : 1)),
               framesPerSecond == 60, (1...600_000_000).contains(durationMicroseconds),
               frames.count == 1 + (durationMicroseconds * 60 + 999_999) / 1_000_000,
               channels == Self.names, let index = Engine.emotions.firstIndex(of: emotion),
               frames.allSatisfy({ $0.count == 61 }) else { throw StudioError("Invalid face track layout.") }
         var data = Data("FTRK".utf8)
         data.reserveCapacity(32 + frames.count * 244)
+        let count = UInt32(emotionArc?.count ?? 0)
         var header: [UInt32] = [UInt32(schemaVersion) | (61 << 16), 60, UInt32(frames.count),
-                                UInt32(durationMicroseconds), schemaVersion == 2 ? 12 : 0, seed, UInt32(index)]
-        if schemaVersion == 2 { header += [gazeTargets == true ? 1 : 0,bits,0] }
+                                UInt32(durationMicroseconds), schemaVersion >= 2 ? 12 + 16*count : 0, seed, UInt32(index)]
+        if schemaVersion >= 2 { header += [gazeTargets == true ? 1 : 0,bits,count] }
+        for arc in emotionArc ?? [] {
+            header += [UInt32((arc.start*1e6).rounded()),UInt32((arc.end*1e6).rounded()),
+                       arc.multiplier.bitPattern,arc.source.code]
+        }
         for word in header { withUnsafeBytes(of: word.littleEndian) { data.append(contentsOf: $0) } }
         for row in frames { row.withUnsafeBytes { data.append(contentsOf: $0) } }
         try Self.validate(data)
@@ -63,9 +71,17 @@ struct Track: Codable {
             data.withUnsafeBytes { UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: offset, as: UInt32.self)) }
         }
         schemaVersion = Int(word(4) & 0xffff)
-        gazeTargets = schemaVersion == 2 && word(32) == 1 ? true : nil
-        let bits = schemaVersion == 2 ? word(36) : 0
+        gazeTargets = schemaVersion >= 2 && word(32) == 1 ? true : nil
+        let bits = schemaVersion >= 2 ? word(36) : 0
         reactionKinds = bits == 0 ? nil : ReactionKind.allCases.filter { $0.bit & bits != 0 }
+        if schemaVersion == 3 {
+            emotionArc = (0..<Int(word(40))).map { i in
+                let o = 44+16*i
+                return EmotionSegment(start:Double(word(o))/1e6,end:Double(word(o+4))/1e6,
+                                      multiplier:Float(bitPattern:word(o+8)),
+                                      source:EmotionSegment.Source.allCases[Int(word(o+12))])
+            }
+        } else { emotionArc = nil }
         let start = 32 + Int(word(20))
         framesPerSecond = 60
         durationMicroseconds = Int(word(16))
@@ -136,7 +152,10 @@ extension Engine {
             let track = try Track(data)
             let gaze = track.gazeTargets == true ? " · gazeTargets" : ""
             let reactions = track.reactionKinds.map { " · " + $0.map(\.rawValue).joined(separator: ", ") } ?? ""
-            return "FTRK v\(track.schemaVersion) · \(track.frames.count) frames at 60 Hz · \(track.durationMicroseconds) µs · 52 shapes · \(track.emotion) · seed \(track.seed)\(gaze)\(reactions)"
+            let arcs = track.emotionArc.map { records in
+                " · emotionArc " + records.map { $0.source.rawValue + " " + String(format:"%.3f", $0.multiplier) }.joined(separator:", ")
+            } ?? ""
+            return "FTRK v\(track.schemaVersion) · \(track.frames.count) frames at 60 Hz · \(track.durationMicroseconds) µs · 52 shapes · \(track.emotion) · seed \(track.seed)\(gaze)\(reactions)\(arcs)"
         }
         guard args.count >= 4, args.count.isMultiple(of: 2), args[args.count-2] == "--out" else {
             throw StudioError(help)
@@ -149,9 +168,16 @@ extension Engine {
             var line = try JSONDecoder().decode(Speech.self, from: data)
             try line.validate()
             p["emotion"] = Double(emotions.firstIndex(of: line.emotion ?? "neutral") ?? 0)
+            var arcLanguage: String?
             for i in stride(from: 2, to: args.count-2, by: 2) {
                 let value = args[i+1]
                 switch args[i] {
+                case "--arc-text":
+                    let text = try String(contentsOf:URL(fileURLWithPath:value),encoding:.utf8)
+                    p.emotionText = EmotionText(text)
+                case "--arc-language":
+                    guard ["en","ja"].contains(value) else { throw StudioError(help) }
+                    arcLanguage = value
                 case "--reactions":
                     p.reactionCues = try ReactionCue.read(Data(contentsOf: URL(fileURLWithPath: value)))
                 case "--targets":
@@ -169,6 +195,10 @@ extension Engine {
                     line.prosody = try Prosody.read(pcm, duration: line.duration)
                 default: throw StudioError(help)
                 }
+            }
+            if let arcLanguage {
+                guard p.emotionText != nil else { throw StudioError("--arc-language requires --arc-text.") }
+                p.language = arcLanguage
             }
             p.input = try JSONEncoder().encode(line)
             track = try Track(Performer(p))

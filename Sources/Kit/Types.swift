@@ -30,8 +30,11 @@ public struct Project: Codable, Sendable, Equatable {
     public var gazeSettings: GazeSettings? { didSet { updateVersion() } }
     public var reactionCues: [ReactionCue]? { didSet { updateVersion() } }
     public var reactionStyles: [String: ReactionStyle]? { didSet { updateVersion() } }
+    public var emotionText: EmotionText? { didSet { updateVersion() } }
+    public var emotionLexicons: [String:EmotionLexicon]? { didSet { updateVersion() } }
     private var requiredVersion: Int {
-        gazeTargets == nil && gazeSettings == nil && reactionCues == nil && reactionStyles == nil ? 1 : 2
+        if emotionText != nil || emotionLexicons != nil { return 3 }
+        return gazeTargets == nil && gazeSettings == nil && reactionCues == nil && reactionStyles == nil ? 1 : 2
     }
     private mutating func updateVersion() {
         version = requiredVersion
@@ -66,6 +69,7 @@ public struct Project: Codable, Sendable, Equatable {
         for control in Engine.controls where !control.range.contains(project[control.key]) {
             throw StudioError("Out of range: \(control.title)")
         }
+        try project.emotionText?.validate()
         try FaceStyle(project: project).validate()
         try GazeSnapshot.validate(project.gazeTargets ?? [])
         if let cues = project.reactionCues {
@@ -75,6 +79,8 @@ public struct Project: Codable, Sendable, Equatable {
     }
 
     public func encoded() throws -> Data {
+        try emotionText?.validate()
+        try FaceStyle(project:self).validate()
         try GazeSnapshot.validate(gazeTargets ?? [])
         try gazeSettings?.validate()
         if reactionCues != nil || reactionStyles != nil {

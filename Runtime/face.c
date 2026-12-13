@@ -17,7 +17,19 @@ int face_open(face_track *track, const void *bytes, size_t length) {
     const uint8_t *p = (const uint8_t *)bytes;
     if (!p || length < FACE_HEADER || memcmp(p, "FTRK", 4)) return 0;
     uint32_t format = read32(p + 4), extra = read32(p + 20);
-    if (format == (2u | (FACE_FLOATS << 16))) {
+    if (format == (3u | (FACE_FLOATS << 16))) {
+        if (length < FACE_HEADER+12 || read32(p+32)>1 || read32(p+36)>127) return 0;
+        uint32_t count=read32(p+40), previous=0;
+        if (!count || count>256 || extra!=12+16*count || length<FACE_HEADER+extra) return 0;
+        for (uint32_t i=0;i<count;i++) {
+            const uint8_t *entry=p+44+16*i;
+            uint32_t start=read32(entry), end=read32(entry+4), source=read32(entry+12);
+            float gain=scalar(entry+8);
+            if (start<previous || end<=start || end>read32(p+16) || source>5 ||
+                !(gain>=0.5f && gain<=1.5f) || (source>=2 && gain!=1)) return 0;
+            previous=end;
+        }
+    } else if (format == (2u | (FACE_FLOATS << 16))) {
         if (extra != 12 || length < FACE_HEADER + 12 ||
             read32(p+32) > 1 || read32(p+36) > 127 || read32(p+40) ||
             !(read32(p+32) | read32(p+36))) return 0;
@@ -234,7 +246,7 @@ int face_gaze_step(face_gaze *s, double dt, float pose[FACE_FLOATS]) {
 uint32_t face_reaction_mask(const void *bytes, size_t length) {
     face_track track;
     const uint8_t *src = (const uint8_t *)bytes;
-    return face_open(&track,bytes,length) && read32(src+20) == 12 ? read32(src+36) : 0;
+    return face_open(&track,bytes,length) && read32(src+20) >= 12 ? read32(src+36) : 0;
 }
 
 static void bilateral(float *pose, int index, float weight) {

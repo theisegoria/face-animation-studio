@@ -116,7 +116,7 @@ public enum Engine {
     public static let inputExtensions = ["json"]
     public static let outputExtension = "facetrack"
     public static let help = """
-      bake <speech-info.json> [--emotion <name>] [--seed <number>] [--audio <mono-24k.wav>] [--targets <timeline.json>] [--reactions <events.json>] [--style <settings.facestyle>] --out <line.facetrack>
+      bake <speech-info.json> [--arc-text <sentences.txt>] [--arc-language en|ja] [--emotion <name>] [--seed <number>] [--audio <mono-24k.wav>] [--targets <timeline.json>] [--reactions <events.json>] [--style <settings.facestyle>] --out <line.facetrack>
       stream <chunks.jsonl|-> [--emotion <name>] [--seed <number>] [--reactions <events.json>] [--style <settings.facestyle>]
       inspect <line.facetrack>
       convert <line.facetrack> --out <line.json|line.csv|line.gltf>
@@ -130,6 +130,7 @@ struct Performer {
     let emotion: Int
     let seed: UInt32
     let blinks: [Double]
+    let emotionArc: [EmotionSegment]?
     let gazeReplay: GazeReplay
     let reactions: ReactionReplay
     var microseconds: Int { Int((speech.duration * 1_000_000).rounded()) }
@@ -153,6 +154,7 @@ struct Performer {
         gazeReplay = try GazeReplay(project.gazeTargets ?? [], seed: seed, settings: project.gazeSettings ?? .init(),
                                    duration: Int((line.duration * 1_000_000).rounded()))
         emotion = Int(project["emotion"].rounded())
+        emotionArc = try EmotionSegment.analyse(project,line:line,label:Engine.emotions[emotion])
         reactions = try ReactionReplay(project, lineDuration: line.duration)
         var schedule = [Double]()
         if project["blink"] > 0 {
@@ -229,7 +231,9 @@ struct Performer {
         var pose = Pose()
         let seedPhase = Self.random(seed, 7) * 2 * .pi
         let breath = Float(sin(3.5*t + seedPhase))
-        expression(&pose, intensity: Float(project["intensity"]) * (0.97 + 0.03 * breath))
+        var strength = Float(project["intensity"]) * (0.97 + 0.03 * breath)
+        if let emotionArc { strength *= EmotionSegment.gain(emotionArc,at:t) }
+        expression(&pose, intensity: strength)
         let reaction = reactions.sample(at: t)
         if let reaction {
             for i in 0..<52 { pose.values[i] = max(pose.values[i], reaction.values[i]) }

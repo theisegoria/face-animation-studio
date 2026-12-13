@@ -28,7 +28,7 @@ A reaction timeline is a JSON array of cues ordered by nondecreasing `time` in s
 
 Version 2 `.faceproject` files add optional `reactionCues` and `reactionStyles`. The v2 `.facestyle` file carries a `reactions` dictionary keyed by the seven kinds. Each entry has a sparse `pose` of channel weights, a positive X rotation `headDip` in radians, `onset`, `hold` and `decay` in seconds, and `blinkRate` and `saccadeRate` multipliers. State cues control their own hold duration. The timeline stays with the project when a style changes.
 
-FTRK v2 keeps the [12-byte extension](Gaze.md) and all 61 floats of each frame. Offset 32 is a UInt32 gaze flag (0 or 1). At offset 36, bits 0…6 mark startle, flinch, pain_hit, exertion, fear, pain and exhaustion respectively. Offset 40 stays zero. All words are little-endian. Unknown bits and an empty extension are invalid. Track JSON carries the same names in `reactionKinds` in bit order. No timeline is embedded in a baked track. Target-free tracks without active reactions remain byte-identical to version 1.
+FTRK v2 keeps the [12-byte extension](Gaze.md) and all 61 floats of each frame. Offset 32 is a UInt32 gaze flag (0 or 1). At offset 36, bits 0…6 mark startle, flinch, pain_hit, exertion, fear, pain and exhaustion respectively. Offset 40 stays zero. All words are little-endian. Unknown bits and an empty extension are invalid. Track JSON carries the same names in `reactionKinds` in bit order. No timeline is embedded in a baked track. Target-free tracks without active reactions remain byte-identical to version 1 when [sentence intensity](EmotionArcs.md) is off.
 
 ## Live controls
 

@@ -4,7 +4,9 @@
 
 Bake timed speech metadata into facial animation with a seeded performance.
 
-**0.2 source preview** · Try [moving gaze](docs/Gaze.md) and [reactive expressions](docs/Reactions.md) with silent fixtures. The 0.1 signed preview remains unchanged.
+**0.2 source preview** · Try [moving gaze](docs/Gaze.md), [reactive expressions](docs/Reactions.md) and [sentence intensity](docs/EmotionArcs.md) with silent fixtures. The 0.1 signed preview remains unchanged.
+
+The speech provider chooses the emotion for a line and is the right place to assign different labels to individual sentences. Optional local text analysis only varies intensity within the selected label. The host posts reactions.
 
 **Developer preview** · macOS 27 on Apple silicon · Swift 6 · Apache-2.0
 

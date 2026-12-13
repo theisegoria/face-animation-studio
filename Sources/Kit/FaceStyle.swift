@@ -26,6 +26,7 @@ public struct FaceStyle: Codable, Sendable, Equatable {
     public var values: [String:Double]
     public var poses: [String:[String:Double]]
     /// Version 2 adds controller settings only. World snapshots stay in the project.
+    public var emotionLexicons: [String:EmotionLexicon]?
     public var gaze: GazeSettings?
     /// Per-kind envelopes and poses. Timed state and event inputs are kept in the project.
     public var reactions: [String: ReactionStyle]?
@@ -33,14 +34,19 @@ public struct FaceStyle: Codable, Sendable, Equatable {
     public init(project: Project) {
         gaze = project.gazeSettings
         reactions = project.reactionStyles
-        version = gaze == nil && reactions == nil ? 1 : 2
+        emotionLexicons = project.emotionLexicons
+        version = emotionLexicons == nil ? (gaze == nil && reactions == nil ? 1 : 2) : 3
         language = project.language ?? "en"
         values = project.values
         poses = project.poseEdits ?? [:]
     }
 
     func validate() throws {
-        guard version == (gaze == nil && reactions == nil ? 1 : 2), ["en","ja"].contains(language) else { throw StudioError("Unknown style version or language.") }
+        guard version == (emotionLexicons == nil ? (gaze == nil && reactions == nil ? 1 : 2) : 3), ["en","ja"].contains(language) else { throw StudioError("Unknown style version or language.") }
+        for (label,words) in emotionLexicons ?? [:] {
+            guard Engine.emotions.contains(label) else { throw StudioError("Unknown lexicon emotion.") }
+            try words.validate()
+        }
         try gaze?.validate()
         if let reactions { _ = try ReactionController(styles: reactions) }
         for (name, value) in values {
@@ -71,6 +77,7 @@ public struct FaceStyle: Codable, Sendable, Equatable {
         next.poseEdits = style.poses
         next.gazeSettings = style.gaze
         next.reactionStyles = style.reactions
+        next.emotionLexicons = style.emotionLexicons
         if let cues = next.reactionCues {
             try ReactionCue.validateTimeline(cues, styles: next.reactionStyles ?? [:])
         }

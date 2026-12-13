@@ -6,6 +6,7 @@ struct Controls: View {
     let document: StudioDocument
     @Binding var time: Double
     let duration: Double
+    let arc: [EmotionSegment]
     @Environment(\.undoManager) private var undo
     @State private var token = "E"
     @State private var channel = "jawOpen"
@@ -45,6 +46,7 @@ struct Controls: View {
                 heading("Emotion")
                 emotions
                 parameter("intensity","Intensity")
+                ArcControls(document: document, time: $time, duration: duration, arc: arc)
                 heading("Articulation")
                 parameter("jaw","Jaw activity")
                 parameter("lip","Lip activity")
@@ -93,6 +95,7 @@ struct Controls: View {
                         next.values = Project().values; next.poseEdits = nil; next.language = nil
                         next.gazeTargets = nil; next.gazeSettings = nil
                         next.reactionCues = nil; next.reactionStyles = nil
+                        next.emotionText = nil; next.emotionLexicons = nil
                         document.change(next, undo: undo, name: "Reset performance")
                     }
                     if document.project.input != nil {

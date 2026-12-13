@@ -30,6 +30,8 @@ Exercise every event and state at full strength across P/B/M and F/V, including 
 
 ### 0.2-P1-1 · Sentence-level emotion arcs
 
+**Source preview available.** The [sentence intensity guide](EmotionArcs.md) covers opt-in text analysis, project and track formats, the CLI fixture and the flat fallback observed for Japanese.
+
 Keep the host’s line label authoritative and leave arcs off by default. First obtain optional line text and sentence-to-phoneme alignment. Check NaturalLanguage sentiment support with the installed SDK and each language, including English and Japanese. If supported, combine sentence scores with editable per-label intensifiers and negations. Ease intensity across aligned boundaries and save each start, end, multiplier and source in `emotionArc`. Missing text, alignment or language support gives a flat arc with a recorded reason.
 
 Use constructed multi-sentence fixtures with expected directions. Measure agreement by language and set the lower regression limit at 80% of the observed baseline. Verify unchanged labels, intact closures, identical disabled output and no inferred reactions or speech generation.

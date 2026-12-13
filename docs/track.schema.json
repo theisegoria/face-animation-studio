@@ -1,9 +1,21 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "FTRK v1 and v2 JSON representation",
-  "if": { "properties": { "schemaVersion": { "const": 2 } } },
-  "then": { "anyOf": [{ "required": ["gazeTargets"] }, { "required": ["reactionKinds"] }] },
-  "else": { "not": { "anyOf": [{ "required": ["gazeTargets"] }, { "required": ["reactionKinds"] }] } },
+  "title": "FTRK v1, v2 and v3 JSON representation",
+  "allOf": [
+    {
+      "if": { "properties": { "schemaVersion": { "const": 1 } } },
+      "then": { "not": { "anyOf": [{ "required": ["gazeTargets"] }, { "required": ["reactionKinds"] }] } }
+    },
+    {
+      "if": { "properties": { "schemaVersion": { "const": 2 } } },
+      "then": { "anyOf": [{ "required": ["gazeTargets"] }, { "required": ["reactionKinds"] }] }
+    },
+    {
+      "if": { "properties": { "schemaVersion": { "const": 3 } } },
+      "then": { "required": ["emotionArc"] },
+      "else": { "not": { "required": ["emotionArc"] } }
+    }
+  ],
   "type": "object",
   "required": [
     "schemaVersion",
@@ -16,7 +28,20 @@
   ],
   "properties": {
     "schemaVersion": {
-      "enum": [1, 2]
+      "enum": [1, 2, 3]
+    },
+    "emotionArc": {
+      "type": "array", "minItems": 1, "maxItems": 256,
+      "items": {
+        "type": "object", "required": ["start", "end", "multiplier", "source"],
+        "properties": {
+          "start": { "type": "number", "minimum": 0, "maximum": 600 },
+          "end": { "type": "number", "exclusiveMinimum": 0, "maximum": 600 },
+          "multiplier": { "type": "number", "minimum": 0.5, "maximum": 1.5 },
+          "source": { "enum": ["sentiment", "sentimentAndLexicon", "missingText", "missingAlignment", "unsupportedLanguage", "scoreUnavailable"] }
+        },
+        "additionalProperties": false
+      }
     },
     "gazeTargets": { "const": true },
     "reactionKinds": {
