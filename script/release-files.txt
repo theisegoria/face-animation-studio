@@ -3,6 +3,7 @@ Examples/Arc.txt
 Examples/Closures.chunks.jsonl
 Examples/Closures.speech-info.json
 Examples/History.faceproject
+Examples/Kana.txt
 Examples/LiveFace/README.md
 Examples/LiveFace/host.c
 Examples/Moving.targets.json
@@ -28,6 +29,7 @@ docs/Benchmarks.md
 docs/EmotionArcs.md
 docs/Engine.md
 docs/Gaze.md
+docs/Kana.md
 docs/Reactions.md
 docs/Release.md
 docs/Rigs.md

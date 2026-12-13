@@ -133,29 +133,62 @@ public struct ReactionController {
     }
 }
 
+extension ReactionController: Sendable {}
+
+/// Index of the last 60 Hz sample at or before `seconds`. The comparison matches the one
+/// that decides whether a partial line already holds that sample.
+func lastTick(atOrBefore seconds: Double) -> Int {
+    var k = max(0, Int(seconds*60))
+    while k > 0 && Double(k)/60 > seconds { k -= 1 }
+    while Double(k+1)/60 <= seconds { k += 1 }
+    return k
+}
+
 /// Cache fixed-rate overlays and integrated idle clocks for deterministic random access.
+/// A stream extends the cache as timing arrives. Samples on the 60 Hz grid never depend
+/// on later input, so a partial cache is a prefix of the finished one.
 struct ReactionReplay: Sendable {
     struct Frame: Sendable {
         let values: [Float]
         let blinkTime: Double
         let gazeTime: Double
+        /// Seconds the idle blink clock has gained on the line clock.
+        let blink: Double
     }
-    let frames: [Frame]
-    let kinds: [ReactionKind]
-    let duration: Double
+    /// Empty until a cue with a nonzero intensity starts inside the line.
+    var frames: [Frame] { active ? cache : [] }
+    private(set) var kinds: [ReactionKind] = []
+    private(set) var duration = 0.0
+    private let cues: [ReactionCue]
+    private var controller: ReactionController
+    private var cache = [Frame](), active = false, next = 0, last = 0.0, blink = 0.0, gaze = 0.0
 
     init(_ project: Project, lineDuration: Double) throws {
-        let cues = project.reactionCues ?? []
+        try self.init(project)
+        try extend(to: lineDuration, final: true)
+    }
+
+    /// An empty replay for a line whose timing has not arrived yet.
+    init(_ project: Project) throws {
+        cues = project.reactionCues ?? []
         try ReactionCue.validate(cues)
+        controller = try ReactionController(styles: project.reactionStyles ?? [:])
+    }
+
+    /// Add the samples up to `lineDuration`. Only a final call adds the sample at a line end
+    /// that lies between two ticks.
+    mutating func extend(to lineDuration: Double, final: Bool) throws {
         duration = lineDuration
         let used = Set(cues.filter { $0.intensity > 0 && $0.time < lineDuration }.map(\.kind))
         kinds = ReactionKind.allCases.filter { used.contains($0) }
-        guard !used.isEmpty else { frames = []; return }
-        var controller = try ReactionController(styles: project.reactionStyles ?? [:])
-        var cache = [Frame](), next = 0, last = 0.0, blink = 0.0, gaze = 0.0
+        active = !used.isEmpty
+        guard active else { return }
         let us = Int((lineDuration*1_000_000).rounded())
-        for i in 0...((us*60+999_999)/1_000_000) {
-            let t = min(lineDuration,Double(i)/60)
+        let count = 1 + (us*60+999_999)/1_000_000
+        while cache.count < count {
+            let tick = Double(cache.count)/60
+            guard final || tick <= lineDuration else { break }
+            let t = min(lineDuration,tick)
             while next < cues.count && cues[next].time <= t {
                 try controller.post(cues[next])
                 next += 1
@@ -164,14 +197,18 @@ struct ReactionReplay: Sendable {
             try controller.step(at: t, pose: &values)
             blink += (controller.blinkRate-1) * (t-last)
             gaze += (controller.saccadeRate-1) * (t-last)
-            cache.append(Frame(values: values, blinkTime: t+blink, gazeTime: t+gaze))
+            cache.append(Frame(values: values, blinkTime: t+blink, gazeTime: t+gaze, blink: blink))
             last = t
         }
-        frames = cache
     }
     func sample(at t: Double) -> Frame? {
-        guard !frames.isEmpty else { return nil }
-        let i = t >= duration-0.0000005 ? frames.count-1 : Int((t*60).rounded())
-        return frames[min(i,frames.count-1)]
+        guard active, !cache.isEmpty else { return nil }
+        let i = t >= duration-0.0000005 ? cache.count-1 : Int((t*60).rounded())
+        return cache[min(i,cache.count-1)]
+    }
+    /// Map a line time onto the idle blink clock, which runs ahead while fear is sustained.
+    func blinkClock(_ seconds: Double) -> Double {
+        guard active, !cache.isEmpty else { return seconds }
+        return seconds + cache[min(cache.count-1,lastTick(atOrBefore: seconds))].blink
     }
 }

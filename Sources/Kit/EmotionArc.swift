@@ -21,6 +21,37 @@ public struct EmotionLexicon: Codable, Sendable, Equatable {
         self.softeners = softeners
     }
 
+    /// Japanese entries are matched against word tokens, so particles inside longer words never count.
+    public static let japanese = EmotionLexicon(intensifiers: ["とても","本当に","すごく","非常に"],
+                                                softeners: ["ない","あまり","全然","少し"])
+    /// The built-in list used while a label has no custom words.
+    public static func standard(for language: String?) -> EmotionLexicon {
+        language == "ja" ? japanese : EmotionLexicon()
+    }
+
+    /// Whole-word matches of each list. English splits on non-letters. Japanese has no
+    /// spaces, so an entry must equal one word token or a run of consecutive tokens.
+    static func hits(in sentence: String, language: String?, intensifiers: Set<String>,
+                     softeners: Set<String>) -> (up: Bool, down: Bool) {
+        guard language == "ja" else {
+            let words = Set(sentence.lowercased().split(whereSeparator:{ !$0.isLetter }).map(String.init))
+            return (!words.isDisjoint(with:intensifiers), !words.isDisjoint(with:softeners))
+        }
+        let text = sentence.lowercased()
+        let tokenizer = NLTokenizer(unit:.word)
+        tokenizer.setLanguage(.japanese)
+        tokenizer.string = text
+        let tokens = tokenizer.tokens(for:text.startIndex..<text.endIndex)
+        func found(_ entries: Set<String>) -> Bool {
+            for i in tokens.indices {
+                for j in i..<min(tokens.count,i+8)
+                where entries.contains(String(text[tokens[i].lowerBound..<tokens[j].upperBound])) { return true }
+            }
+            return false
+        }
+        return (found(intensifiers), found(softeners))
+    }
+
     func validate() throws {
         let words = intensifiers + softeners
         guard words.count <= 128, words.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 96 }) else {
@@ -102,7 +133,7 @@ public struct EmotionSegment: Codable, Sendable, Equatable {
             .contains(.sentimentScore) ? .sentence : .paragraph
         let available = NLTagger.availableTagSchemes(for:unit,language:language).contains(.sentimentScore)
         let tagger = NLTagger(tagSchemes:[.sentimentScore])
-        let lexicon = project.emotionLexicons?[label] ?? EmotionLexicon()
+        let lexicon = project.emotionLexicons?[label] ?? .standard(for:project.language)
         let positive = Set(lexicon.intensifiers.map { $0.lowercased() })
         let negative = Set(lexicon.softeners.map { $0.lowercased() })
         var result = [Self]()
@@ -115,8 +146,8 @@ public struct EmotionSegment: Codable, Sendable, Equatable {
                 tagger.setLanguage(language,range:sentence.startIndex..<sentence.endIndex)
                 let tag = tagger.tag(at:sentence.startIndex,unit:unit,scheme:.sentimentScore).0
                 if let raw = tag?.rawValue, let score = Float(raw), (-1...1).contains(score) {
-                    let words = Set(sentence.lowercased().split(whereSeparator:{ !$0.isLetter }).map(String.init))
-                    let up = !words.isDisjoint(with:positive), down = !words.isDisjoint(with:negative)
+                    let (up,down) = EmotionLexicon.hits(in:sentence,language:project.language,
+                                                        intensifiers:positive,softeners:negative)
                     let sign: Float
                     switch label {
                     case "happy": sign = score

@@ -146,7 +146,8 @@ extension Engine {
     public static func run(_ args: [String]) throws -> String {
         if args.first == "style-edit" { return try FaceStyleHistory.run(Array(args.dropFirst())) }
         guard args.count >= 2 else { throw StudioError(help) }
-        if args[0] == "stream" { return try streamCommand(args) }
+        if args[0] == "stream" || args[0] == "stream-profile" { return try streamCommand(args) }
+        if args[0] == "kana" { return try KanaTiming.command(args) }
         let source = URL(fileURLWithPath: args[1])
         if args[0] == "rig-info",args.count == 2 {
             return try FaceRig(contentsOf:source).inspection()

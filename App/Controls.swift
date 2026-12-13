@@ -57,6 +57,7 @@ struct Controls: View {
                     Text("English").tag("en")
                     Text("Japanese").tag("ja")
                 }.pickerStyle(.segmented).labelsHidden()
+                KanaControls(document: document, time: $time)
                 DisclosureGroup("Gaze and posture") {
                     parameter("gaze","Gaze variation")
                     parameter("head","Head motion")

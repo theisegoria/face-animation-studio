@@ -184,7 +184,7 @@ extension FaceStyleHistory {
             }
             return .reaction(target,settings)
         case ("lexicon",4...):
-            var words = style.emotionLexicons?[args[1]] ?? EmotionLexicon()
+            var words = style.emotionLexicons?[args[1]] ?? .standard(for:style.language)
             switch args[2] {
             case "intensifiers": words.intensifiers = Array(args.dropFirst(3))
             case "softeners": words.softeners = Array(args.dropFirst(3))

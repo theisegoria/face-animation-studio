@@ -43,9 +43,9 @@ struct Phoneme: Codable {
 }
 
 struct Speech: Codable {
-    let duration: Double
-    let visemes: [Segment]
-    let phonemeTrack: [Phoneme]
+    var duration: Double
+    var visemes: [Segment]
+    var phonemeTrack: [Phoneme]
     var emotion: String?
     var prosody: [Prosody]?
 
@@ -68,16 +68,27 @@ struct Speech: Codable {
     }()
 
     func validate() throws {
-        guard (0.001...600).contains(duration), visemes.count <= 50_000, phonemeTrack.count <= 50_000,
-              (prosody?.count ?? 0) <= 30_001 else {
-            throw StudioError("Use a line of 1 ms to 10 minutes and at most 50,000 segments per lane.")
+        guard (prosody?.count ?? 0) <= 30_001 else { throw StudioError(Self.limits) }
+        try Self.validate(visemes: visemes, phones: phonemeTrack, after: (0, 0), held: (0, 0), duration: duration)
+        for frame in prosody ?? [] where !(0...1).contains(frame.energy) || !(0...1000).contains(frame.pitchHz) {
+            throw StudioError("Prosody requires normalized energy and pitch in Hz.")
         }
+        if let emotion, !Engine.emotions.contains(emotion) { throw StudioError("Unknown emotion \(emotion).") }
+    }
+
+    private static let limits = "Use a line of 1 ms to 10 minutes and at most 50,000 segments per lane."
+
+    /// Check segments that continue two lanes already holding `held` segments ending at `after`.
+    static func validate(visemes: [Segment], phones: [Phoneme], after: (viseme: Double, phone: Double),
+                         held: (visemes: Int, phones: Int), duration: Double) throws {
+        guard (0.001...600).contains(duration), held.visemes + visemes.count <= 50_000,
+              held.phones + phones.count <= 50_000 else { throw StudioError(limits) }
         func validateSegment(_ start: Double, _ end: Double, _ previous: Double) throws {
             guard start >= 0, start >= previous - 0.00001, end >= start, end <= duration + 0.0001 else {
                 throw StudioError("Segments must be ordered, non-overlapping and inside the line.")
             }
         }
-        var previous = 0.0
+        var previous = after.viseme
         for v in visemes {
             try validateSegment(v.start, v.end, previous)
             guard Self.tokens.contains(v.viseme), (0...1).contains(v.weight) else {
@@ -85,15 +96,11 @@ struct Speech: Codable {
             }
             previous = v.end
         }
-        previous = 0
-        for p in phonemeTrack {
+        previous = after.phone
+        for p in phones {
             try validateSegment(p.start, p.end, previous)
             previous = p.end
         }
-        for frame in prosody ?? [] where !(0...1).contains(frame.energy) || !(0...1000).contains(frame.pitchHz) {
-            throw StudioError("Prosody requires normalized energy and pitch in Hz.")
-        }
-        if let emotion, !Engine.emotions.contains(emotion) { throw StudioError("Unknown emotion \(emotion).") }
     }
 }
 
@@ -118,6 +125,8 @@ public enum Engine {
     public static let help = """
       bake <speech-info.json> [--arc-text <sentences.txt>] [--arc-language en|ja] [--emotion <name>] [--seed <number>] [--audio <mono-24k.wav>] [--targets <timeline.json>] [--reactions <events.json>] [--style <settings.facestyle>] --out <line.facetrack>
       stream <chunks.jsonl|-> [--emotion <name>] [--seed <number>] [--reactions <events.json>] [--style <settings.facestyle>]
+      stream-profile <speech-info.json> [--chunk <seconds>] [--emotion <name>] [--seed <number>] [--reactions <events.json>] [--style <settings.facestyle>]
+      \(KanaTiming.usage)
       inspect <line.facetrack>
       convert <line.facetrack> --out <line.json|line.csv|line.gltf>
       rig-info <head.gltf|head.glb>
@@ -129,14 +138,17 @@ public enum Engine {
 }
 
 struct Performer {
-    let speech: Speech
+    private(set) var speech: Speech
     let project: Project
     let emotion: Int
     let seed: UInt32
-    let blinks: [Double]
-    let emotionArc: [EmotionSegment]?
-    let gazeReplay: GazeReplay
-    let reactions: ReactionReplay
+    private(set) var blinks = [Double]()
+    private(set) var emotionArc: [EmotionSegment]?
+    private(set) var gazeReplay: GazeReplay
+    private(set) var reactions: ReactionReplay
+    /// Pauses longer than 150 ms on the idle blink clock, and the blink scheduler's position.
+    private var pauses = [(start: Double, end: Double)]()
+    private var scanned = 0, blinkPause = 0, blinkTarget = 0.0
     var microseconds: Int { Int((speech.duration * 1_000_000).rounded()) }
     var count: Int { 1 + (microseconds * 60 + 999_999) / 1_000_000 }
 
@@ -147,39 +159,88 @@ struct Performer {
     }
 
     init(_ project: Project, line: Speech) throws {
+        try Self.check(project)
+        try line.validate()
+        try self.init(checked: project)
+        speech = line
+        try gazeReplay.extend(to: microseconds, final: true)
+        emotionArc = try EmotionSegment.analyse(project,line:line,label:Engine.emotions[emotion])
+        try reactions.extend(to: line.duration, final: true)
+        scheduleBlinks(final: true)
+    }
+
+    /// A line that grows as timing arrives. Every sample earlier than the received end time
+    /// minus `FaceStream.lookAhead` already equals the sample of the finished line.
+    init(streaming project: Project) throws {
+        try Self.check(project)
+        try self.init(checked: project)
+    }
+
+    private static func check(_ project: Project) throws {
         for c in Engine.controls where !c.range.contains(project[c.key]) {
             throw StudioError("Out of range: \(c.title)")
         }
-        self.project = project
         try FaceStyle(project: project).validate()
-        try line.validate()
-        speech = line
+    }
+
+    private init(checked project: Project) throws {
+        self.project = project
+        speech = Speech(duration: 0, visemes: [], phonemeTrack: [])
         seed = UInt32(project["seed"].rounded())
-        gazeReplay = try GazeReplay(project.gazeTargets ?? [], seed: seed, settings: project.gazeSettings ?? .init(),
-                                   duration: Int((line.duration * 1_000_000).rounded()))
         emotion = Int(project["emotion"].rounded())
-        emotionArc = try EmotionSegment.analyse(project,line:line,label:Engine.emotions[emotion])
-        reactions = try ReactionReplay(project, lineDuration: line.duration)
-        var schedule = [Double]()
+        gazeReplay = try GazeReplay(project.gazeTargets ?? [], seed: seed, settings: project.gazeSettings ?? .init())
+        reactions = try ReactionReplay(project)
         if project["blink"] > 0 {
             let period = 60 / project["blink"]
-            var target = period * (0.25 + 0.3 * Self.random(seed, 0))
-            let pauses = line.visemes.filter { $0.viseme == "sil" && $0.end - $0.start > 0.15 }
-            var i = 0
-            let horizon = reactions.frames.last?.blinkTime ?? line.duration
-            while target < horizon {
-                // Combine the 75 ms blink lead with at most 40 ms of pause anticipation.
-                // Later chunks must never change an already emitted sample.
-                while i < pauses.count, pauses[i].end < target + 0.075 { i += 1 }
-                var next = target
-                if i < pauses.count, pauses[i].start <= target + 0.04 {
-                    next = max(pauses[i].start + 0.075, target)
-                }
-                schedule.append(next)
-                target = next + period * (0.7 + 0.6 * Self.random(seed, schedule.count))
-            }
+            blinkTarget = period * (0.25 + 0.3 * Self.random(seed, 0))
         }
-        blinks = schedule
+    }
+
+    /// Reject segments that cannot continue the line. Nothing changes when this throws.
+    func checkExtension(visemes: [Segment], phones: [Phoneme], through seconds: Double) throws {
+        try Speech.validate(visemes: visemes, phones: phones,
+                            after: (speech.visemes.last?.end ?? 0, speech.phonemeTrack.last?.end ?? 0),
+                            held: (speech.visemes.count, speech.phonemeTrack.count), duration: seconds)
+    }
+
+    /// Append checked segments and move the line end to `seconds`. The work is proportional
+    /// to the new segments and samples, not to the length of the line so far.
+    mutating func extend(visemes: [Segment], phones: [Phoneme], through seconds: Double, final: Bool) throws {
+        speech.visemes.append(contentsOf: visemes)
+        speech.phonemeTrack.append(contentsOf: phones)
+        speech.duration = seconds
+        try gazeReplay.extend(to: microseconds, final: final)
+        try reactions.extend(to: seconds, final: final)
+        scheduleBlinks(final: final)
+    }
+
+    /// Blink times live on the idle blink clock, which sustained fear runs faster than the
+    /// line. Pauses are mapped onto that clock so a blink still lands in its pause. A blink
+    /// is fixed once every pause that could move it has arrived, at least 45 ms of line
+    /// time before the first sample it can affect is released by a stream.
+    private mutating func scheduleBlinks(final: Bool) {
+        guard project["blink"] > 0 else { return }
+        let period = 60 / project["blink"]
+        while scanned < speech.visemes.count {
+            let v = speech.visemes[scanned]
+            if v.viseme == "sil" && v.end - v.start > 0.15 {
+                pauses.append((reactions.blinkClock(v.start), reactions.blinkClock(v.end)))
+            }
+            scanned += 1
+        }
+        let horizon = final ? reactions.frames.last?.blinkTime ?? speech.duration : .infinity
+        let known = reactions.blinkClock(speech.duration)
+        while blinkTarget < horizon, final || blinkTarget + 0.04 < known {
+            // Combine the 75 ms blink lead with at most 40 ms of pause anticipation.
+            // Later chunks must never change an already emitted sample.
+            while blinkPause < pauses.count, pauses[blinkPause].end < blinkTarget + 0.075 { blinkPause += 1 }
+            var next = blinkTarget
+            if blinkPause < pauses.count, pauses[blinkPause].start <= blinkTarget + 0.04 {
+                next = max(pauses[blinkPause].start + 0.075, blinkTarget)
+            }
+            blinks.append(next)
+            blinkTarget = next + period * (0.7 + 0.6 * Self.random(seed, blinks.count))
+        }
     }
 
     private static func random(_ seed: UInt32, _ id: Int) -> Double {

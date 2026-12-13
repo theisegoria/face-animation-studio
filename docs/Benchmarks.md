@@ -1,6 +1,6 @@
 # Local benchmarks
 
-The CPU gate evaluates the built-in speech metadata fixture. It records pose evaluation time, the exact FTRK digest, maximum expression magnitude and blink count. It requires no external synthesiser or recording.
+The CPU gate evaluates the built-in speech metadata fixture. It records pose evaluation time, the exact FTRK digest, maximum expression magnitude and blink count. It then streams the same fixture in 50 ms chunks and records the largest difference from the bake (`face.stream.difference`, limit 0), the largest hold-back behind the received timing (`face.stream.holdBack`, limit 136.67 ms) and the median append time (`face.stream.append`). It requires no external synthesiser or recording.
 
 Run a Release build on the same Mac as previous runs. Each command appends to `.bench/history.jsonl` in the working directory. This directory is ignored by Git. Choose an empty destination directory name for the report.
 

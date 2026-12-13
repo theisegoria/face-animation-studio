@@ -4,7 +4,7 @@
 
 Bake timed speech metadata into facial animation with a seeded performance.
 
-**0.2 source preview** · Try [moving gaze](docs/Gaze.md), [reactive expressions](docs/Reactions.md) and [sentence intensity](docs/EmotionArcs.md) with silent fixtures. The 0.1 signed preview remains unchanged.
+**0.2 source preview** · Try [moving gaze](docs/Gaze.md), [reactive expressions](docs/Reactions.md), [sentence intensity](docs/EmotionArcs.md) and [Japanese kana timing](docs/Kana.md) with silent fixtures. The 0.1 signed preview remains unchanged.
 
 The speech provider chooses the emotion for a line and is the right place to assign different labels to individual sentences. Optional local text analysis only varies intensity within the selected label. The host posts reactions.
 
@@ -76,7 +76,7 @@ To send an existing asset, substitute its path in `face-animation link send Arc.
 
 Run `face-animation bench` to record a local measurement. The [benchmark guide](docs/Benchmarks.md) explains how to compare measurements, combine histories and interpret alerts.
 
-The CPU gate evaluates the built-in speech metadata fixture. It records pose evaluation time, the exact FTRK digest, maximum expression magnitude and blink count. It requires no external synthesiser or recording.
+The CPU gate evaluates the built-in speech metadata fixture. It records pose evaluation time, the exact FTRK digest, maximum expression magnitude and blink count, then the streamed difference from the bake, the stream hold-back and the append time. It requires no external synthesiser or recording.
 
 ## Verification
 

@@ -50,7 +50,7 @@ Allocate one `face_reactions` per character and call `face_reactions_init`. The 
 | Pain | 100 ms | Until changed | 400 ms | Sustained pain-hit pose |
 | Exhaustion | 250 ms | Until changed | 550 ms | Drooping lids, frown, open jaw and head dip |
 
-At full intensity fear scales the blink clock by 1.8 and idle glances by 1.65. The supported multiplier range is 1…4. Onset and decay accept 0…10 seconds, event hold accepts 0…30 seconds and pitch dip accepts 0…0.8 radians. The editor marks Japanese translations for review.
+At full intensity fear scales the blink clock by 1.8 and idle glances by 1.65. Idle blinks are scheduled on that faster clock. A pause longer than 150 ms is mapped onto the same clock before a blink is moved into it, so the blink lands in the pause however far the clock has run ahead. Earlier builds compared the pause's line time with the blink clock. A bake with sustained fear before such a pause can therefore differ from an earlier build in its blink channels. Lines without sustained fear, and all the included examples, bake to the same bytes. The supported multiplier range is 1…4. Onset and decay accept 0…10 seconds, event hold accepts 0…30 seconds and pitch dip accepts 0…0.8 radians. The editor marks Japanese translations for review.
 
 ## Verification
 
@@ -61,6 +61,6 @@ xcrun clang -std=c99 -Wall -Wextra -Werror -IRuntime Runtime/face.c Tests/Runtim
 build/reactions/live
 ```
 
-The [synthetic suite](../Tests/KitTests/ReactionTests.swift) checks all seven kinds at full intensity across P/B/M and F/V. All 35 combinations preserved contacts. The largest observed onset or decay discrepancy was 16.33 ms at 60 Hz. The closure fixture produced 96 streamed frames matching offline output exactly. The standalone [C example](../Tests/Runtime/reactions.c) exercises 121 poses, including two simultaneous states and release.
+The [synthetic suite](../Tests/KitTests/ReactionTests.swift) checks all seven kinds at full intensity across P/B/M and F/V. All 35 combinations preserved contacts. The largest observed onset or decay discrepancy was 16.33 ms at 60 Hz. The closure fixture produced 96 streamed frames matching offline output exactly. With full fear from 0.2 s over a 26.4 s line and 40 seeds, the blink clock ran up to 20.9 s ahead. All 16 blinks moved into a pause closed the lids on a sample inside that pause, and each streamed line equalled its bake. The standalone [C example](../Tests/Runtime/reactions.c) exercises 121 poses, including two simultaneous states and release.
 
 A numerical consistency test sums brow lowering, the stronger of cheek tightening and squint, the stronger of upper-lip lift and nose sneer, and blink weight. The sum increased at each of 11 equally spaced pain levels. It measures the authored channel mapping only. Perceptual review on character rigs remains open.

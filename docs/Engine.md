@@ -41,13 +41,13 @@ The CLI accepts a complete NPCVoice `speech-info.json` payload. The editor saves
 | `emotion` | Optional local extension. The CLI uses this when `--emotion` is absent, otherwise defaults to neutral. The editor uses its own expression controls. |
 | `prosody[]` | Optional local extension for precomputed features. Each 20 ms entry has normalized `energy` and `pitchHz`. |
 
-Input lanes are ordered and non-overlapping. Empty lanes support an idle performance. Additional NPCVoice metadata is ignored. This tool accepts timed English or Japanese speech through the same viseme vocabulary. Audio alignment and language-specific transcription belong upstream.
+Input lanes are ordered and non-overlapping. Empty lanes support an idle performance. Additional NPCVoice metadata is ignored. This tool accepts timed English or Japanese speech through the same viseme vocabulary. Audio alignment belongs upstream. For Japanese without upstream timing, `face-animation kana` builds a line from a [kana reading and a tempo](Kana.md).
 
 ## Animation model
 
 The twelve expressions in index order are neutral, happy, sad, angry, fear, surprise, disgust, contempt, pain, exertion, concentration and fatigue. Jaw and lip controls scale independently. A seed in 0–65,535 determines blink timing, gaze targets and idle phase.
 
-1. Apply a slow idle phase and the expression layer. Merge [reaction cues](Reactions.md) by per-channel maximum. Schedule 150 ms base blinks near pauses where possible. Sustained fear accelerates the idle blink and glance clocks.
+1. Apply a slow idle phase and the expression layer. Merge [reaction cues](Reactions.md) by per-channel maximum. Schedule 150 ms base blinks near pauses where possible. Sustained fear accelerates the idle blink and glance clocks. Pauses are mapped onto that faster clock before a blink is moved into one (changed on 13 December 2026: earlier builds compared the two clocks directly, so a line with sustained fear before a pause longer than 150 ms can now bake different blink channels; other lines are unchanged).
 2. Add upper-face movement from lexical stress. With supplied speech, estimate loudness and YIN-style pitch over 40 ms windows at a 20 ms hop.
 3. Blend visemes with asymmetric exponential dominance. A segment can influence the preceding and following 120 ms. Neighboring targets soften transitions.
 4. Force closure on P/B/M and F/V contacts, including matching PP and FF visemes. Clamp the 52 weights to 0–1. Labiodental contacts additionally roll the lower lip.
@@ -69,9 +69,50 @@ var stream = FaceStream(project: project)
 let frames = try stream.append(info: chunkData, through: audioEndSeconds, final: isLast)
 ```
 
-Each append returns stable 60 Hz frames with `seconds` and 61 `values` in `FaceStream.channels` order. Each CLI reply is one JSON array, possibly empty. The caller buffers speech by 120 ms plus its processing and delivery margin. The stream retains the current line's timing history and uses lexical stress for prosody. The offline baker can additionally analyse a speech WAV. The compact C reader samples precomputed tracks.
+Each append returns stable 60 Hz frames with `seconds` and 61 `values` in `FaceStream.channels` order. Each CLI reply is one JSON array, possibly empty. The stream retains the current line's timing history and uses lexical stress for prosody. The offline baker can additionally analyse a speech WAV. The compact C reader samples precomputed tracks.
 
-The test suite compares streamed and offline poses sample for sample on the closure fixture and rejects late or overlapping chunk data.
+### Latency bound
+
+A sample is released once timing has arrived for 120 ms beyond it (`FaceStream.lookAhead`). Three statements follow, and each is tested.
+
+- After an append with end time `through`, every sample earlier than `through − 120 ms` has been returned. The newest returned sample therefore trails `through` by at most 136.7 ms, the look-ahead plus one 60 Hz interval (`FaceStream.latencyBound`). The bound is reached when a sample falls exactly on the look-ahead edge.
+- A sample is returned by the first append whose `through` passes it by 120 ms. With chunks that cover at most C seconds, timing has arrived for at most 120 ms + C beyond a sample when it is released. The caller delays speech playback by 120 ms plus its own processing and delivery margin.
+- Every returned sample equals the offline bake of the finished line made with the same style, seed, reactions and gaze targets and no speech WAV. Later chunks never change a returned sample. Sentence intensity and audio prosody need the whole line and are not streamed.
+
+A chunk holds whole segments. Each segment starts at or after the previous `through` and ends by the new one, so a long pause arrives as one chunk and its samples are released together. A rejected chunk leaves the stream unchanged and a corrected chunk can follow. `stream.through` and `stream.newest` report the received end time and the newest returned sample.
+
+Each append costs time in proportion to its new segments and samples. It no longer rebuilds the line received so far. The stream keeps the segments and the 60 Hz reaction and gaze overlays of the current line, at most 600 seconds.
+
+### Profile a line
+
+`stream-profile` cuts a complete line into chunks of whole segments, streams it and compares every sample with the offline bake. It fails when a sample differs or a bound is exceeded.
+
+```sh
+"$cli" stream-profile Examples/Closures.speech-info.json --chunk 0.05 --emotion happy --seed 77
+```
+
+`--chunk` is the target span in seconds, 0.1 by default. A cut moves to the next segment end when a segment would straddle it. The command accepts the same `--emotion`, `--seed`, `--reactions` and `--style` options as `stream`. `FaceStream.profile(line:project:chunk:)` returns the same figures in Swift.
+
+### Local checks
+
+The measurements below come from a MacBook Pro (Mac17,2, Apple M5) on macOS 27.2.1 while other builds were running. Timings are from a Release build and vary between runs.
+
+- Six seeded lines of 150 random segments, with contacts as short as one frame and pauses of 60–600 ms, were streamed in single-segment, random and whole-line chunks under six setups: plain, edited poses with 55 blinks per minute, a reaction timeline with sustained fear, moving gaze targets with reactions, a first cue eight seconds into the line and release-only cues. All 133,200 samples over 6,414 appends equalled the offline bake. The largest hold-back was 136.662 ms.
+- The closure fixture gave 96 equal samples in 8 chunks, held back by at most 133.3 ms. Its 360 ms pause is one segment, so 476.7 ms of timing had arrived beyond one sample against a bound of 480 ms.
+- A 545.4 s kana line, 130 repetitions of [Kana.txt](../Examples/Kana.txt) at 150 ms per mora, was profiled with the reaction example in 20 ms chunks: 4,289 appends and 32,725 equal samples, held back by at most 134.2 ms. Across five runs the median append took 0.010–0.020 ms and the slowest 0.11–5.2 ms.
+- On a two-minute seeded line the median cost per released sample was no higher in the last quarter than in the first (0.018 against 0.028 ms in a Debug test run). Before this change each append rebuilt the whole line: a ten-minute seeded line in 4,918 single-segment chunks with reactions took 65.7 s to stream in a Debug build at commit `5d46bf9` and 1.5 s afterwards. Without reactions the two builds wrote identical bytes in 7.0 s and 0.7 s.
+- A kana line with the reaction demo streamed equal to its bake at chunk targets of 20 ms, 100 ms, 500 ms and one whole-line chunk. Chunks with an unknown viseme, a segment past the end time or malformed JSON were rejected and the stream then finished equal to the bake.
+
+To repeat the long profile:
+
+```sh
+mkdir -p build/stream
+for i in $(seq 130); do cat Examples/Kana.txt; done > build/stream/long.txt
+"$cli" kana build/stream/long.txt --mora 0.15 --out build/stream/long.speech-info.json
+"$cli" stream-profile build/stream/long.speech-info.json --chunk 0.02 --reactions Examples/Reactions.json
+```
+
+Processing time is the only measured delay. Audio device latency, display scheduling and delivery from the speech provider are outside these checks and need a live host.
 
 ## Output formats
 

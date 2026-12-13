@@ -30,7 +30,7 @@ Exercise every event and state at full strength across P/B/M and F/V, including 
 
 ### 0.2-P1-1 · Sentence-level emotion arcs
 
-**Source preview available.** The [sentence intensity guide](EmotionArcs.md) covers opt-in text analysis, project and track formats, the CLI fixture and the flat fallback observed for Japanese.
+**Source preview available.** The [sentence intensity guide](EmotionArcs.md) covers opt-in text analysis, project and track formats, the CLI fixture and the flat fallback observed for Japanese. [Kana timing](Kana.md) supplies Japanese lines and sentence pauses from a reading without audio.
 
 Keep the host’s line label authoritative and leave arcs off by default. First obtain optional line text and sentence-to-phoneme alignment. Check NaturalLanguage sentiment support with the installed SDK and each language, including English and Japanese. If supported, combine sentence scores with editable per-label intensifiers and negations. Ease intensity across aligned boundaries and save each start, end, multiplier and source in `emotionArc`. Missing text, alignment or language support gives a flat arc with a recorded reason.
 
@@ -48,7 +48,7 @@ The shared test host saw 1,000 ordered tickets from two senders. A separate test
 
 ### 0.2-S2 · Benchmark history
 
-**Shared benchmark preview.** The [local benchmark guide](Benchmarks.md) lists the implemented metrics and the remaining noise limitations. Each CLI can generate a combined offline board. Additional metrics and long-duration gates remain proposed.
+**Shared benchmark preview.** The [local benchmark guide](Benchmarks.md) lists the implemented metrics and the remaining noise limitations. Each CLI can generate a combined offline board. Streamed versus baked deviation, stream hold-back and append time are recorded. The other additional metrics and long-duration gates remain proposed.
 
 Add `face-animation bench [--gate cpu|gpu|long] [--out file]`. Record blink and gaze statistics, closure error, streamed versus baked deviation, runtime timing, pursuit error, reaction timing and arc agreement by language. Document stable metric IDs in the README. Append one `studio.bench` schema 1 JSON record per metric to ignored `.bench/history.jsonl` with tool version, commit or `unknown`, dirty flag, UTC date, machine model, chip, memory, OS, gate, metric, value, unit, better direction, item, threshold and seed.
 

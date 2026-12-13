@@ -20,6 +20,13 @@ extension StudioBench {
         }
         rows.append(BenchMetric("face.sample.peakExpression",Double(peak),"weight",threshold:1))
         rows.append(BenchMetric("face.sample.blinks",Double(driver.blinks.count),"blinks"))
+
+        // The same fixture in 50 ms chunks: equality with the bake, hold-back and append time.
+        let stream = try FaceStream.profile(line:JSONEncoder().encode(driver.speech),chunk:0.05)
+        rows.append(BenchMetric("face.stream.difference",Double(stream.largestDifference),"weight",threshold:0))
+        rows.append(BenchMetric("face.stream.holdBack",stream.largestHoldBack*1000,"ms",
+                                threshold:FaceStream.latencyBound*1000+0.000001))
+        rows.append(BenchMetric("face.stream.append",stream.medianAppend*1_000_000,"µs/append"))
         return (rows,Int(driver.seed))
     }
 }

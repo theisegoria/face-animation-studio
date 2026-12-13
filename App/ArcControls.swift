@@ -86,7 +86,7 @@ struct ArcControls: View {
     }
 
     private func begin() {
-        let words = document.project.emotionLexicons?[label] ?? EmotionLexicon()
+        let words = document.project.emotionLexicons?[label] ?? .standard(for:document.project.language)
         up = words.intensifiers.joined(separator:", ")
         down = words.softeners.joined(separator:", ")
         text = document.project.emotionText?.text ?? ""
@@ -102,7 +102,7 @@ struct ArcControls: View {
         next.emotionText = EmotionText(text)
         let lexicon = EmotionLexicon(intensifiers:words(up),softeners:words(down))
         var lexicons = next.emotionLexicons ?? [:]
-        lexicons[label] = lexicon == EmotionLexicon() ? nil : lexicon
+        lexicons[label] = lexicon == .standard(for:next.language) ? nil : lexicon
         next.emotionLexicons = lexicons.isEmpty ? nil : lexicons
         do {
             try next.validateArc()

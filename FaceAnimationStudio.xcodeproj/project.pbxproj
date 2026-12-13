@@ -15,6 +15,7 @@
 		0EF484E116A342BE0127EFF9 /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 705048B432A58B1A03D58A34 /* Engine.swift */; };
 		1A17C8C90285583C6BB4E8BA /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E446589ABEB9DAB48ACC7F5 /* Studio.swift */; };
 		1C7DFE25FD71EDA3B4E2B116 /* GazeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1BF82A6841AD6972200A983 /* GazeTests.swift */; };
+		1FBF8DD945DD192AF61412FE /* KanaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C01B2EA9DC5155967B818E7 /* KanaTests.swift */; };
 		204298BF62897A73FA6CC52F /* LinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9DC7E4C7E222E0C7CCD313A /* LinkTests.swift */; };
 		27B81461B150319E28F60D3D /* FaceStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6145722742BD348440526E4D /* FaceStyle.swift */; };
 		2A6F853FFDD4671EADE8DB5C /* StudioHistoryUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = A78EF7D2AEFC2AE5AA22C979 /* StudioHistoryUI.swift */; };
@@ -32,14 +33,17 @@
 		60F3DD7C1E993E4E6ABEEDD2 /* RigGrid.gltf in Resources */ = {isa = PBXBuildFile; fileRef = BEC13C3B1DF23666D3EB6221 /* RigGrid.gltf */; };
 		662979B9FD91809834CAA32B /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD51484019C0FBB2CE093391 /* main.swift */; };
 		67F14C787C6744E65AB26AF0 /* ReferenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52814FED08143EEF230715C2 /* ReferenceTests.swift */; };
+		694F94244D48FE79D047D97D /* KanaTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70151CEA8925AA54B53E8ACE /* KanaTiming.swift */; };
 		6B47354799F0E5F219C4AA59 /* libFaceAnimationStudioKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 18B96FB8862627AF972413E9 /* libFaceAnimationStudioKit.a */; };
 		6E0D4CC94856CC385CA9DA08 /* StyleEdits.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC16404F99E8B131D15EB84B /* StyleEdits.swift */; };
+		70240C43FB4DA4F6E5CA7F22 /* KanaControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AECABEC8693C65F70A674DD /* KanaControls.swift */; };
 		724889D9CA3F3DB89803054A /* RigFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECFA0B3CDF750311BF2E37DE /* RigFile.swift */; };
 		727BAA050788F5564D0EBD8C /* HistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CDA1679BFC02DCADDE21610 /* HistoryTests.swift */; };
 		756086EE1A1A40B7B2FFE89A /* FaceRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAE4ECCE58F59BB56A36C9AC /* FaceRig.swift */; };
 		77BC401284262782838320E2 /* Scene.metal in Sources */ = {isa = PBXBuildFile; fileRef = 8812AC8A36686E8408967495 /* Scene.metal */; };
 		7E19D6F88B404B9052E45114 /* BenchMeasurements.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC18EC31CF3593754BDEA0CD /* BenchMeasurements.swift */; };
 		7F2E14D7341DA1A5BFA99C41 /* Reactions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88B8B3AEF0B1E300493C3C1F /* Reactions.swift */; };
+		88BD71E86491D0635C05CDBE /* StreamTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5AD949135ED8EFAC5A85C05 /* StreamTests.swift */; };
 		8B5C2AF4BA61BAB04E796F42 /* GameLinkButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = B472F4E96384CC08CA84576E /* GameLinkButton.swift */; };
 		9715272977D42838E621E8FB /* ProjectHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75E1B025E958BA77AA6D826F /* ProjectHistoryTests.swift */; };
 		97DE5F0AADE94FDE3EBCEAC8 /* ProjectTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F803931ACACFAB445BC75675 /* ProjectTests.swift */; };
@@ -150,6 +154,7 @@
 		3BA02A67B30F300E0F8FF9B0 /* build_sorrel.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = build_sorrel.py; sourceTree = "<group>"; };
 		3DC33E3375DCCF396EE0A36D /* StudioDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioDocument.swift; sourceTree = "<group>"; };
 		433F8177180579B600315185 /* EmotionArcs.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = EmotionArcs.md; sourceTree = "<group>"; };
+		4AECABEC8693C65F70A674DD /* KanaControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KanaControls.swift; sourceTree = "<group>"; };
 		4BACBD6B006E14CC2D7F554C /* ReactionControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionControls.swift; sourceTree = "<group>"; };
 		4C14E39850A5D5E2A901DEFB /* build_and_run.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = build_and_run.sh; sourceTree = "<group>"; };
 		51C50823E2A96AF5BE0527EC /* check_link.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = check_link.sh; sourceTree = "<group>"; };
@@ -157,6 +162,7 @@
 		52814FED08143EEF230715C2 /* ReferenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferenceTests.swift; sourceTree = "<group>"; };
 		584390C1C9DDEC7A0D6119CE /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		5B01A873A1D894BAF1F82131 /* EmotionArcTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmotionArcTests.swift; sourceTree = "<group>"; };
+		5C01B2EA9DC5155967B818E7 /* KanaTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KanaTests.swift; sourceTree = "<group>"; };
 		5F490FA4827C204941B89B00 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		6145722742BD348440526E4D /* FaceStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceStyle.swift; sourceTree = "<group>"; };
 		623E61138E39CEC482F71AA5 /* FaceAnimationStudio.icon */ = {isa = PBXFileReference; path = FaceAnimationStudio.icon; sourceTree = "<group>"; };
@@ -166,6 +172,7 @@
 		69374B0B41B792EAC4C45A81 /* Gaze.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gaze.swift; sourceTree = "<group>"; };
 		6C2BCD5D861FF1EA55F8B378 /* track.schema.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = track.schema.json; sourceTree = "<group>"; };
 		6FBDB11C2FFE81C626BCC484 /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = THIRD_PARTY_NOTICES.md; sourceTree = "<group>"; };
+		70151CEA8925AA54B53E8ACE /* KanaTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KanaTiming.swift; sourceTree = "<group>"; };
 		705048B432A58B1A03D58A34 /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
 		70D5EE502395EF199D157536 /* face-animation */ = {isa = PBXFileReference; includeInIndex = 0; path = "face-animation"; sourceTree = BUILT_PRODUCTS_DIR; };
 		710038C8CB533233AAD651CB /* Release.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Release.md; sourceTree = "<group>"; };
@@ -216,6 +223,7 @@
 		CA2C76F7623C866D8E898E66 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
 		CB6F17FED8475C737ACAAAC3 /* SorrelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SorrelTests.swift; sourceTree = "<group>"; };
 		CFD73CB2746FDEE6D3902D53 /* STUDIOLINK.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = STUDIOLINK.md; sourceTree = "<group>"; };
+		D0C211ECBDC8ED770D8B6512 /* Kana.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Kana.txt; sourceTree = "<group>"; };
 		D1755C268D85115F3689FE5C /* HistoryReference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryReference.swift; sourceTree = "<group>"; };
 		D40B00A2E57C3361D06F4EAA /* studio-link-1.0.sha256 */ = {isa = PBXFileReference; path = "studio-link-1.0.sha256"; sourceTree = "<group>"; };
 		D8853DE91E33B7617F808830 /* CONTRIBUTING.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CONTRIBUTING.md; sourceTree = "<group>"; };
@@ -224,9 +232,11 @@
 		DD16C0C886B9920CE8D6B0EB /* ArcControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcControls.swift; sourceTree = "<group>"; };
 		E2F6E1080CF35E6E37434498 /* release-payload.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "release-payload.sh"; sourceTree = "<group>"; };
 		E466D07890E85319EAF59996 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		E5AD949135ED8EFAC5A85C05 /* StreamTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamTests.swift; sourceTree = "<group>"; };
 		EC16404F99E8B131D15EB84B /* StyleEdits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StyleEdits.swift; sourceTree = "<group>"; };
 		EC18EC31CF3593754BDEA0CD /* BenchMeasurements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchMeasurements.swift; sourceTree = "<group>"; };
 		ECFA0B3CDF750311BF2E37DE /* RigFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RigFile.swift; sourceTree = "<group>"; };
+		EE8F04DB2CA900EF4843A469 /* Kana.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Kana.md; sourceTree = "<group>"; };
 		EF5E569DC5602041CD5A149E /* Roadmap.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Roadmap.md; sourceTree = "<group>"; };
 		F2E05FEB1F506E3EC1A187D2 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		F803931ACACFAB445BC75675 /* ProjectTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectTests.swift; sourceTree = "<group>"; };
@@ -276,6 +286,7 @@
 				433F8177180579B600315185 /* EmotionArcs.md */,
 				AD8DAEA27A9B73C6A324762A /* Engine.md */,
 				254F932CD9B8859A7AD12C1B /* Gaze.md */,
+				EE8F04DB2CA900EF4843A469 /* Kana.md */,
 				1EB0FAD0ADD977A54BF2BD24 /* Reactions.md */,
 				710038C8CB533233AAD651CB /* Release.md */,
 				7DBC77B36827BADC3350499F /* Rigs.md */,
@@ -363,6 +374,7 @@
 				DA6E31050383039240420951 /* Editor.swift */,
 				B472F4E96384CC08CA84576E /* GameLinkButton.swift */,
 				5F490FA4827C204941B89B00 /* Info.plist */,
+				4AECABEC8693C65F70A674DD /* KanaControls.swift */,
 				9451CAB0D079F619BAFB7330 /* Localizable.xcstrings */,
 				9578FE6E611E6F5218B18B44 /* Performance.swift */,
 				4BACBD6B006E14CC2D7F554C /* ReactionControls.swift */,
@@ -397,6 +409,7 @@
 				85CB7165513E6BA19E5DAD8F /* HistoryCommand.swift */,
 				D1755C268D85115F3689FE5C /* HistoryReference.swift */,
 				3A2576A64FF6C704F2ED054E /* HistoryTimeline.swift */,
+				70151CEA8925AA54B53E8ACE /* KanaTiming.swift */,
 				143AFBCFDB15EB990F1DF54A /* MorphExport.swift */,
 				2070BE2F8281EB813223394A /* Prosody.swift */,
 				88B8B3AEF0B1E300493C3C1F /* Reactions.swift */,
@@ -432,6 +445,7 @@
 				8A0CD49941E41CBBE5A76155 /* Closures.chunks.jsonl */,
 				C40F590CCEFED688A6FBD993 /* Closures.speech-info.json */,
 				1B76677CD8A9B1877AC3674C /* History.faceproject */,
+				D0C211ECBDC8ED770D8B6512 /* Kana.txt */,
 				B3AAD6A2CC65305CA5E53608 /* Moving.targets.json */,
 				65FB4477B6CC5D4ACBF54A31 /* Performance.facestyle */,
 				9A9C94F58B2FD74EBA7F808E /* Reactions.json */,
@@ -497,12 +511,14 @@
 				03CFAE11FFBA1FF5F5B31B7C /* FaceRigTests.swift */,
 				C1BF82A6841AD6972200A983 /* GazeTests.swift */,
 				0CDA1679BFC02DCADDE21610 /* HistoryTests.swift */,
+				5C01B2EA9DC5155967B818E7 /* KanaTests.swift */,
 				A9DC7E4C7E222E0C7CCD313A /* LinkTests.swift */,
 				75E1B025E958BA77AA6D826F /* ProjectHistoryTests.swift */,
 				F803931ACACFAB445BC75675 /* ProjectTests.swift */,
 				629507F892ABB28FC20BEB12 /* ReactionTests.swift */,
 				52814FED08143EEF230715C2 /* ReferenceTests.swift */,
 				CB6F17FED8475C737ACAAAC3 /* SorrelTests.swift */,
+				E5AD949135ED8EFAC5A85C05 /* StreamTests.swift */,
 				762156639DC714310BFF9643 /* StyleHistoryTests.swift */,
 				FD0ADEA9C7E4EBD857DBDC00 /* ThemeTests.swift */,
 			);
@@ -663,12 +679,14 @@
 				F4DE29472994BE6412688CB3 /* FaceRigTests.swift in Sources */,
 				1C7DFE25FD71EDA3B4E2B116 /* GazeTests.swift in Sources */,
 				727BAA050788F5564D0EBD8C /* HistoryTests.swift in Sources */,
+				1FBF8DD945DD192AF61412FE /* KanaTests.swift in Sources */,
 				204298BF62897A73FA6CC52F /* LinkTests.swift in Sources */,
 				9715272977D42838E621E8FB /* ProjectHistoryTests.swift in Sources */,
 				97DE5F0AADE94FDE3EBCEAC8 /* ProjectTests.swift in Sources */,
 				B2E42D4AC300A78FE49BE8A2 /* ReactionTests.swift in Sources */,
 				67F14C787C6744E65AB26AF0 /* ReferenceTests.swift in Sources */,
 				F83317AA59913EF1CF200B0E /* SorrelTests.swift in Sources */,
+				88BD71E86491D0635C05CDBE /* StreamTests.swift in Sources */,
 				367BF7610DBDF981F2CEEE7A /* StyleHistoryTests.swift in Sources */,
 				F479D448DC68EC569E02116A /* ThemeTests.swift in Sources */,
 			);
@@ -682,6 +700,7 @@
 				AE70833B19BD148D54671589 /* Controls.swift in Sources */,
 				FBD96E22ADAC0A30D45C2B23 /* Editor.swift in Sources */,
 				8B5C2AF4BA61BAB04E796F42 /* GameLinkButton.swift in Sources */,
+				70240C43FB4DA4F6E5CA7F22 /* KanaControls.swift in Sources */,
 				08C97DF7981F1C815C050F86 /* Performance.swift in Sources */,
 				FF9354D1AD5A688AE3DC24D8 /* ReactionControls.swift in Sources */,
 				77BC401284262782838320E2 /* Scene.metal in Sources */,
@@ -707,6 +726,7 @@
 				48F172670B55CB34CC786CD1 /* HistoryCommand.swift in Sources */,
 				A14EC131B18CFBE8DBD161D7 /* HistoryReference.swift in Sources */,
 				E79F4690F5D66B64B093CAF1 /* HistoryTimeline.swift in Sources */,
+				694F94244D48FE79D047D97D /* KanaTiming.swift in Sources */,
 				C6143468207A35BD6AE21504 /* MorphExport.swift in Sources */,
 				FDE857D72DC3700C741D6F66 /* Prosody.swift in Sources */,
 				7F2E14D7341DA1A5BFA99C41 /* Reactions.swift in Sources */,

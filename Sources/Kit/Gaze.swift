@@ -113,28 +113,46 @@ public struct GazeController {
     }
 }
 
+extension GazeController: Sendable {}
+
 /// Precompute only gaze overlays so seeks and draws can arrive in any order.
+/// A stream extends the overlays as timing arrives. See `ReactionReplay`.
 struct GazeReplay: Sendable {
-    let frames: [[Float]?]
-    let duration: Double
+    private(set) var frames: [[Float]?] = []
+    private(set) var duration = 0.0
+    private let snapshots: [GazeSnapshot]
+    private var controller: GazeController?
+    private var index = 0, last = 0.0
+
     init(_ snapshots: [GazeSnapshot], seed: UInt32, settings: GazeSettings, duration: Int) throws {
+        try self.init(snapshots, seed: seed, settings: settings)
+        try extend(to: duration, final: true)
+    }
+
+    /// An empty replay for a line whose timing has not arrived yet.
+    init(_ snapshots: [GazeSnapshot], seed: UInt32, settings: GazeSettings) throws {
         try GazeSnapshot.validate(snapshots)
-        self.duration = Double(duration)/1e6
+        self.snapshots = snapshots
         // A single stationary forward cue without an explicit transform retains the
         // authored idle performance. Near targets still require eye convergence.
         let idle = snapshots.count == 1 && snapshots[0].time == 0 && snapshots[0].head == nil &&
             snapshots[0].targets.count == 1 && snapshots[0].targets.allSatisfy {
                 $0.position.x == 0 && $0.position.y == 0 && $0.position.z >= 1 && $0.velocity == .zero
             }
-        if snapshots.isEmpty || idle {
-            frames = []
-            return
-        }
-        var controller = try GazeController(seed: seed, settings: settings)
-        var index = 0, last = 0.0
-        var samples: [[Float]?] = []
-        for n in 0...((duration*60 + 999_999)/1_000_000) {
-            let t = min(Double(n)/60, Double(duration)/1e6)
+        if !snapshots.isEmpty && !idle { controller = try GazeController(seed: seed, settings: settings) }
+    }
+
+    /// Add the samples up to `duration` microseconds. Only a final call adds the sample at
+    /// a line end that lies between two ticks.
+    mutating func extend(to duration: Int, final: Bool) throws {
+        self.duration = Double(duration)/1e6
+        guard var controller else { return }
+        defer { self.controller = controller }
+        let count = 1 + (duration*60 + 999_999)/1_000_000
+        while frames.count < count {
+            let tick = Double(frames.count)/60
+            guard final || tick <= self.duration else { break }
+            let t = min(tick, self.duration)
             while index < snapshots.count && snapshots[index].time <= t { index += 1 }
             if index > 0 {
                 let event = snapshots[index-1]
@@ -142,10 +160,9 @@ struct GazeReplay: Sendable {
             }
             var values = [Float](repeating: 0, count: 61)
             try controller.step(seconds: t-last, pose: &values)
-            samples.append(controller.attendedID == nil ? nil : values)
+            frames.append(controller.attendedID == nil ? nil : values)
             last = t
         }
-        frames = samples
     }
     func apply(at seconds: Double, to pose: inout Pose) {
         guard !frames.isEmpty else { return }
