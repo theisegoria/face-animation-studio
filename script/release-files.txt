@@ -2,16 +2,20 @@ CONTRIBUTING.md
 Examples/Arc.txt
 Examples/Closures.chunks.jsonl
 Examples/Closures.speech-info.json
+Examples/LiveFace/README.md
+Examples/LiveFace/host.c
 Examples/Moving.targets.json
 Examples/Reactions.json
 Examples/Sample.faceproject
 Examples/Silent.json
+Examples/receiver.c
 LICENSE
 NOTICE
 README.md
 Resources/IconArtwork/Previews/Default-128.png
 Runtime/face.c
 Runtime/face.h
+Runtime/studiolink.h
 THIRD_PARTY_NOTICES.md
 Tests/Runtime/benchmark.c
 Tests/Runtime/reactions.c
@@ -22,5 +26,6 @@ docs/Gaze.md
 docs/Reactions.md
 docs/Release.md
 docs/Roadmap.md
+docs/STUDIOLINK.md
 docs/Version-0.2.md
 docs/track.schema.json

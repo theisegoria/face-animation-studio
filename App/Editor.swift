@@ -58,6 +58,7 @@ struct Editor: View {
                 .inspectorColumnWidth(min: 226, ideal: Theme.Size.inspector, max: 355)
         }
         .toolbar {
+            ToolbarItem { GameLinkButton(document:document) }
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Open Line…",systemImage:"doc") { playing = false; importing = true }
                     .keyboardShortcut("i",modifiers:[.command,.shift])
