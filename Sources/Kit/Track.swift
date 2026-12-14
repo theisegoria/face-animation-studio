@@ -99,7 +99,7 @@ struct Track: Codable {
         }
     }
 
-    func write(_ url: URL) throws {
+    func write(_ url: URL, options: Data.WritingOptions = .atomic) throws {
         let output: Data
         switch url.pathExtension.lowercased() {
         case "facetrack": output = try encoded()
@@ -116,7 +116,7 @@ struct Track: Codable {
         case "gltf": output = try gltf()
         default: throw StudioError("Choose .facetrack, .json, .csv or .gltf.")
         }
-        try output.write(to: url, options: .atomic)
+        try output.write(to: url, options: options)
     }
 }
 

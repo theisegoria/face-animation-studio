@@ -1,6 +1,7 @@
 import Foundation
 import simd
 import Testing
+import CompanionFixtures
 @testable import StudioKit
 
 private let examples = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -186,6 +187,31 @@ func sorrelExportedAnimationMatchesPlayback() throws {
     _ = try Engine.run(["bake",input.path,"--emotion","happy","--seed","42","--targets",targets.path,
                         "--reactions",events.path,"--rig",sorrel.path,"--out",result.path])
     let data = try Data(contentsOf:result)
+    var project = Project()
+    project.input = try Data(contentsOf:input)
+    project["seed"] = 42
+    project["emotion"] = 1
+    project.reactionCues = try ReactionCue.read(Data(contentsOf:events))
+    project.gazeTargets = try GazeSnapshot.read(Data(contentsOf:targets))
+    let rig = try FaceRig(contentsOf:sorrel), session = try Engine.Session(project)
+    try verifySorrelPlayback(data,name:"Hand-off",keys:[6,17,24,42,66,76]) { time in
+        try session.preview(rig:rig,time:time/session.duration).mesh
+    }
+}
+
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+func sorrelCapturedAnimationMatchesPlayback() throws {
+    let take = try ImportedCapture(SyntheticFaceCapture.make(seconds:5,audio:false))
+    let rig = try FaceRig(contentsOf:sorrel)
+    let data = try rig.animated(take.track)
+    // Neutral, fast mouth opening, head turns, blink and release.
+    try verifySorrelPlayback(data,name:"Capture",keys:[0,94,120,180,252,274]) { time in
+        try take.preview(rig:rig,time:time/take.duration).mesh
+    }
+}
+
+private func verifySorrelPlayback(_ data: Data,name: String,keys: [Int],
+                                  liveMesh: (Double) throws -> StudioKit.Mesh) throws {
     let sampler = try animatedChannels(data,node:0)
     let file = try RigFile(data)
     let primitive = file.file.meshes[0].primitives[0]
@@ -196,18 +222,11 @@ func sorrelExportedAnimationMatchesPlayback() throws {
     let low = points.reduce(points[0],simd_min),high = points.reduce(points[0],simd_max)
     let center = (high+low)*0.5
     let scale: Float = 1.8/(high-low).max()
-    var project = Project()
-    project.input = try Data(contentsOf:input)
-    project["seed"] = 42
-    project["emotion"] = 1
-    project.reactionCues = try ReactionCue.read(Data(contentsOf:events))
-    project.gazeTargets = try GazeSnapshot.read(Data(contentsOf:targets))
-    let rig = try FaceRig(contentsOf:sorrel), session = try Engine.Session(project)
     let draw = try makeRigRenderer()
     var frames = [[UInt32]]()
-    for frame in [6,17,24,42,66,76] {
+    for frame in keys {
         let time = Double(frame)/60
-        let live = try session.preview(rig:rig,time:time/session.duration).mesh
+        let live = try liveMesh(time)
         let q = simd_quatf(vector:SIMD4<Float>(Array(sampler[2][4*frame..<(4*frame+4)])))
         var positions = points
         for k in 0..<52 {
@@ -224,10 +243,10 @@ func sorrelExportedAnimationMatchesPlayback() throws {
         }
         let preview = try draw(live,0,1.53), exported = try draw(baked,0,1.53)
         let changed = zip(preview,exported).filter { $0 != $1 }.count
-        print("Sorrel glTF frame \(frame) · \(changed) pixel differences from playback")
+        print("Sorrel \(name) glTF frame \(frame) · \(changed) pixel differences from playback")
         #expect(changed < 32 && !frames.contains(exported))
         frames.append(exported)
     }
-    try saveSheet(frames,name:"Hand-off")
+    try saveSheet(frames,name:name)
 }
 #endif

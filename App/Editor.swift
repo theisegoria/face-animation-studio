@@ -10,6 +10,87 @@ private struct Request: Equatable {
     var rig: FaceRig?
 }
 
+private struct ReferenceRequest: Equatable {
+    let id: UUID
+    let project: Project
+}
+
+/// The bake editor and captured-take viewer both attach a rig to one window.
+struct MorphRigMenu: View {
+    let rig: FaceRig?
+    let rigName: String
+    let rendererFailure: String?
+    @Binding var playing: Bool
+    @Binding var readingRig: Bool
+    let select: (FaceRig?, String, Double) -> Void
+
+    var body: some View {
+        Menu("Morph Rig",systemImage:"cube") {
+            Button("Open Morph Rig…") { chooseRig() }
+                .keyboardShortcut("r",modifiers:[.command,.shift])
+            Button("Try Sorrel") {
+                if let example = Bundle.main.url(forResource:"Sorrel",withExtension:"gltf") {
+                    attachRig(example,zoom:1.36)
+                }
+            }.disabled(Bundle.main.url(forResource:"Sorrel",withExtension:"gltf") == nil)
+            Button("Try Channel Grid") {
+                if let example = Bundle.main.url(forResource:"RigGrid",withExtension:"gltf") {
+                    attachRig(example)
+                }
+            }.disabled(Bundle.main.url(forResource:"RigGrid",withExtension:"gltf") == nil)
+            if let rig {
+                Divider()
+                Text(verbatim:rigName)
+                Text("Session only")
+                Text("52 channels mapped")
+                Text(verbatim:String(format:String(localized:"%d vertices · %d triangles"),
+                                    rig.summary.vertices,rig.summary.triangles))
+                if rendererFailure != nil { Text("Metal unavailable. Showing the schematic.") }
+                Button("Remove Rig") {
+                    playing = false
+                    select(nil,"",1)
+                }
+            }
+        }
+        .help("Preview a local glTF or GLB without attaching it to the document.")
+        .disabled(readingRig)
+    }
+
+    private func chooseRig() {
+        playing = false
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = ["gltf","glb"].map { UTType(filenameExtension:$0) ?? .data }
+        panel.message = String(localized:"Choose a self-contained rig with all 52 named morph targets.")
+        guard panel.runModal() == .OK,let url = panel.url else { return }
+        attachRig(url)
+    }
+
+    private func attachRig(_ url: URL,zoom: Double = 1) {
+        playing = false
+        readingRig = true
+        Task {
+            defer { readingRig = false }
+            do {
+                let candidate = try await Task.detached(priority:.userInitiated) {
+                    try FaceRig(contentsOf:url)
+                }.value
+                select(candidate,url.lastPathComponent,zoom)
+            } catch {
+                showRigError(error)
+            }
+        }
+    }
+}
+
+@MainActor private func showRigError(_ error: any Error) {
+    if let issue = error as? StudioError {
+        let message = Bundle.main.localizedString(forKey:issue.message,value:issue.message,table:nil)
+        NSAlert(error:StudioError(message)).runModal()
+    } else {
+        NSAlert(error:error).runModal()
+    }
+}
+
 struct Editor: View {
     let document: StudioDocument
     @Environment(\.undoManager) private var undo
@@ -23,7 +104,6 @@ struct Editor: View {
     @State private var session: Engine.Session?
     @State private var playing = false
     @State private var camera = Camera()
-    @State private var dragStart: Camera?
     @SceneStorage("showInspector") private var inspector = true
     @State private var allChannels = false
     @State private var importing = false
@@ -72,7 +152,14 @@ struct Editor: View {
                 Button("Open Line…",systemImage:"doc") { playing = false; importing = true }
                     .keyboardShortcut("i",modifiers:[.command,.shift])
                 speechMenu
-                rigMenu
+                MorphRigMenu(rig:rig,rigName:rigName,rendererFailure:rendererFailure,
+                             playing:$playing,readingRig:$readingRig) { candidate,name,zoom in
+                    rig = candidate
+                    rigName = name
+                    rendererFailure = nil
+                    camera = Camera(zoom:zoom)
+                    mode = candidate == nil ? 0 : 1
+                }.disabled(exporting)
                 Menu("Export", systemImage: "square.and.arrow.up") {
                     Button("Face Track…") { save("facetrack") }.keyboardShortcut("e", modifiers:.command)
                     if let rig { Button("Animated Rig…") { save("gltf",on:rig) } }
@@ -115,10 +202,12 @@ struct Editor: View {
         }
         .task(id: request) { await refresh(request) }
         .task(id: playing) { if playing { await play() } }
+        .task(id: reference.map { ReferenceRequest(id:$0.id,project:document.project) }) {
+            await compareReference()
+        }
         .onChange(of: document.project) {
             playing = false
             output = nil
-            compareReference()
         }
         .onDisappear { playing = false }
         .tint(Color.studio)
@@ -159,81 +248,6 @@ struct Editor: View {
                 break
             }
             if !busy || mode == 0 { time = progress }
-        }
-    }
-
-    private var rigMenu: some View {
-        Menu("Morph Rig",systemImage:"cube") {
-            Button("Open Morph Rig…") { chooseRig() }
-                .keyboardShortcut("r",modifiers:[.command,.shift])
-            Button("Try Sorrel") {
-                if let example = Bundle.main.url(forResource:"Sorrel",withExtension:"gltf") {
-                    attachRig(example,zoom:1.36)
-                }
-            }.disabled(Bundle.main.url(forResource:"Sorrel",withExtension:"gltf") == nil)
-            Button("Try Channel Grid") {
-                if let example = Bundle.main.url(forResource:"RigGrid",withExtension:"gltf") {
-                    attachRig(example)
-                }
-            }.disabled(Bundle.main.url(forResource:"RigGrid",withExtension:"gltf") == nil)
-            if let rig {
-                Divider()
-                Text(verbatim:rigName)
-                Text("Session only")
-                Text("52 channels mapped")
-                Text(verbatim:String(format:String(localized:"%d vertices · %d triangles"),
-                                    rig.summary.vertices,rig.summary.triangles))
-                if rendererFailure != nil { Text("Metal unavailable. Showing the schematic.") }
-                Button("Remove Rig") {
-                    playing = false
-                    self.rig = nil
-                    rigName = ""
-                    rendererFailure = nil
-                    camera = Camera()
-                    mode = 0
-                }
-            }
-        }
-        .help("Preview a local glTF or GLB without attaching it to the document.")
-        .disabled(readingRig || exporting)
-    }
-
-    private func chooseRig() {
-        playing = false
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = ["gltf","glb"].map { UTType(filenameExtension:$0) ?? .data }
-        panel.message = String(localized:"Choose a self-contained rig with all 52 named morph targets.")
-        guard panel.runModal() == .OK,let url = panel.url else { return }
-        attachRig(url)
-    }
-
-    private func attachRig(_ url: URL,zoom: Double = 1) {
-        playing = false
-        readingRig = true
-        Task {
-            defer { readingRig = false }
-            do {
-                let candidate = try await Task.detached(priority:.userInitiated) {
-                    try FaceRig(contentsOf:url)
-                }.value
-                rig = candidate
-                rigName = url.lastPathComponent
-                rendererFailure = nil
-                camera = Camera()
-                camera.zoom = zoom
-                mode = 1
-            } catch {
-                showRigError(error)
-            }
-        }
-    }
-
-    private func showRigError(_ error: any Error) {
-        if let issue = error as? StudioError {
-            let message = Bundle.main.localizedString(forKey:issue.message,value:issue.message,table:nil)
-            NSAlert(error:StudioError(message)).runModal()
-        } else {
-            NSAlert(error:error).runModal()
         }
     }
 
@@ -282,17 +296,29 @@ struct Editor: View {
                 let capture = try await Task.detached { try CaptureImport.read(url) }.value
                 reference = ReferenceLane(capture: capture, name: url.deletingPathExtension().lastPathComponent)
                 referenceAudio = false
-                compareReference()
             } catch { NSAlert(error: error).runModal() }
         }
     }
 
-    private func compareReference() {
+    private func compareReference() async {
         guard let lane = reference else { return }
         let project = document.project
-        Task {
-            let result = await Task.detached(priority: .utility) { try? CaptureCompare.compare(lane.capture, with: project) }.value
-            if reference?.name == lane.name, document.project == project { reference?.comparison = result }
+        reference?.comparison = nil
+        reference?.failure = nil
+        do {
+            try await Task.sleep(for:.milliseconds(150))
+            let worker = Task.detached(priority:.utility) { [capture = lane.capture] in
+                try CaptureCompare.compare(capture,with:project)
+            }
+            let result = try await withTaskCancellationHandler {
+                try await worker.value
+            } onCancel: { worker.cancel() }
+            guard !Task.isCancelled,reference?.id == lane.id,document.project == project else { return }
+            reference?.comparison = result
+        } catch {
+            guard !Task.isCancelled,reference?.id == lane.id,document.project == project else { return }
+            let message = error.localizedDescription
+            reference?.failure = Bundle.main.localizedString(forKey:message,value:message,table:nil)
         }
     }
 
@@ -343,17 +369,10 @@ struct Editor: View {
                         Group {
                             if mode == 0 { FaceSchematic(values:pose) }
                             else {
-                                Viewport(mesh:preview.mesh,revision:revision,camera:camera) { message in
+                                OrbitViewport(mesh:preview.mesh,revision:revision,camera:$camera) { message in
                                     rendererFailure = message
                                     if rig != nil { mode = 0 }
                                 }
-                                    .gesture(DragGesture().onChanged { value in
-                                        let start = dragStart ?? camera
-                                        dragStart = start
-                                        camera.yaw = start.yaw + value.translation.width * 0.008
-                                        camera.pitch = max(-1.55,min(1.55,start.pitch+value.translation.height*0.008))
-                                    }.onEnded { _ in dragStart = nil })
-                                    .onTapGesture(count:2) { camera = Camera() }
                             }
                         }.frame(maxWidth:.infinity,maxHeight:.infinity)
                             .accessibilityElement(children:.ignore).accessibilityLabel(description)

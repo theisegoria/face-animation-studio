@@ -150,10 +150,13 @@ rewrites a bundle: it copies the files as they are.
 ## Import into the studio
 
 ```
-face-animation import-capture <bundle> --out <line.facetrack|line.json> [--project <file.faceproject>]
+face-animation import-capture <bundle> --out <line.facetrack|line.json|line.csv|mask.gltf> [--project <file.faceproject>]
+face-animation import-capture <bundle> --rig <rig.gltf|rig.glb> --out <animated.gltf> [--project <file.faceproject>]
 ```
 
-In the app: **File > Import Capture…**, or open a `.facecapture` from Finder.
+Choose **File > Import Capture…**, or open a `.facecapture` from Finder. **Tracking quality** lists held
+intervals. Select a time range to pause at its start and inspect the corresponding pose. For the CLI, choose a
+new destination outside the capture. An existing export or a file inside the input bundle is rejected.
 
 The conversion ([CaptureImport.swift](../Sources/Kit/CaptureImport.swift)):
 
@@ -179,6 +182,33 @@ With `--project`, the bundle is copied to `captures/` beside the project file an
 `suite.references` with kind `capture`, role `capture-<first 12 characters of the capture id>` and the SHA-256 of its
 `manifest.json`. The project must have history enabled (`face-animation history init <project>`).
 
+## Animate a rig from a take
+
+Open **Morph Rig → Try Sorrel** in the capture window, or use **Open Morph Rig…** for your own
+[self-contained glTF or GLB](Rigs.md#supported-rig-profile). Switch between the schematic and the rig to check
+the result, drag to orbit and double-click to reset. Large rigs can skip preview frames during playback.
+**Export → Animated Rig…** writes all the keys to a new glTF file. **Mask Animation…** uses the built-in mask.
+
+```sh
+mkdir -p build
+face-animation import-capture captures/Line.facecapture --rig Examples/Sorrel.gltf --out build/Take.gltf
+```
+
+The added clip contains 52 mapped facial weights and head rotation. It carries the measured performance and its
+emotion label. The export embeds the rig and any existing assets or animations inside it. Audio, transcript and
+device metadata from the capture stay out of the added clip. Review the result before sharing it. Keep the
+original track if you need the separate gaze vectors.
+
+Run `swift test --filter 'capturedRig|captureExports'` to check the workflow without an iPhone. A synthetic
+three-second take is exported onto Sorrel and the reversed-order channel grid. The tests compare the direct
+output byte for byte with both the viewer's writer and a separate track export followed by `convert --rig`.
+They check all 52 weights and head rotations over 181 keys on each rig. On a Mac with Metal,
+`swift test --filter sorrelCapturedAnimationMatchesPlayback` also compares six shader renders from the exported
+animation with the viewer mesh for a synthetic five-second take. Set `FACE_RIG_PREVIEW_DIR` to a fresh, writable
+folder to keep the six panels in `Capture.png`. The local 512 × 512 Metal comparison found zero differing pixels
+at frames 0, 94, 120, 180, 252 and 274. The embedded and standalone Xcode CLIs also produced identical files on
+both rigs over 301 keys. Device axis conventions remain unverified.
+
 ## Compare with a bake
 
 ```
@@ -199,7 +229,8 @@ With `--out`, the seven numbers are appended to a `studio.bench` history as reco
 a capture and a bake, not this Mac's speed.
 
 In the app, **Speech > Reference Capture…** shows the capture's jaw, funnel and blink curves in a Reference lane under
-the bake's, with the same numbers.
+the bake's, with the same numbers. A longer take is clipped to the line duration. A shorter take ends before the
+right edge. A comparison requires at least half a second in common.
 
 ## Training set
 

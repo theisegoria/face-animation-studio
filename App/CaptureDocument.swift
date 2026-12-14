@@ -20,7 +20,7 @@ struct CaptureDocument: FileDocument {
             files[name] = wrapper.regularFileContents
         }
         guard let manifest = files.removeValue(forKey: "manifest.json") else {
-            throw StudioError("The capture has no manifest.json.")
+            throw StudioError(String(localized:"The capture has no manifest.json."))
         }
         capture = try CaptureImport.read(manifest: manifest, files: files)
     }

@@ -215,7 +215,7 @@ struct PairingView: View {
         .onAppear { model.begin() }
         .sheet(item: Binding(get: { model.pending.first }, set: { _ in })) { item in
             VStack(alignment: .leading, spacing: 14) {
-                Text(item.offer.kind == .live ? "Allow a live preview from the iPhone?" : "Accept this capture from the iPhone?").font(.headline)
+                Text(LocalizedStringKey(item.offer.kind == .live ? "Allow a live preview from the iPhone?" : "Accept this capture from the iPhone?")).font(.headline)
                 if item.offer.kind == .bundle {
                     Text("Capture \(item.offer.captureId ?? "")").textSelection(.enabled)
                     Text("\(item.offer.files.count) files, \(ByteCountFormatter.string(fromByteCount: item.offer.totalBytes, countStyle: .file))")
@@ -226,7 +226,7 @@ struct PairingView: View {
                 HStack {
                     Spacer()
                     Button("Decline", role: .cancel) { model.answer(item.id, false) }.keyboardShortcut(.cancelAction)
-                    Button(item.offer.kind == .live ? "Allow" : "Accept") { model.answer(item.id, true) }.keyboardShortcut(.defaultAction)
+                    Button(LocalizedStringKey(item.offer.kind == .live ? "Allow" : "Accept")) { model.answer(item.id, true) }.keyboardShortcut(.defaultAction)
                 }
             }.padding(20).frame(width: 420)
         }

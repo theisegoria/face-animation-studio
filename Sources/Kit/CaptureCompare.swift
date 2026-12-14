@@ -74,6 +74,7 @@ public enum CaptureCompare {
     }
 
     static func compare(capture: Track, bake: Track) throws -> CaptureComparison {
+        try Task.checkCancellation()
         var result = CaptureComparison()
         result.captureDuration = Double(capture.durationMicroseconds) / 1_000_000
         result.bakeDuration = Double(bake.durationMicroseconds) / 1_000_000
@@ -83,6 +84,7 @@ public enum CaptureCompare {
         let count = Int((span * 60).rounded(.down)) + 1
         var sums = [0.0, 0.0, 0.0, 0.0, 0.0]
         for index in 0..<count {
+            if index.isMultiple(of:256) { try Task.checkCancellation() }
             let t = Double(index) / 60
             let a = row(capture, at: t), b = row(bake, at: t)
             for (group, slots) in [jawMouthSlots, browSlots, eyeSlots, [52, 53, 54]].enumerated() {
@@ -106,6 +108,7 @@ public enum CaptureCompare {
         let steps = Int((reach / step).rounded())
         var best = (error: jawError(capture, bake, offset: 0, span: span), offset: 0.0)
         for k in 1...steps {
+            try Task.checkCancellation()
             for sign in [1.0, -1.0] {
                 let offset = sign * Double(k) * step
                 let error = jawError(capture, bake, offset: offset, span: span)

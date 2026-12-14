@@ -194,7 +194,7 @@ struct PerformanceTimeline: View {
                         }
                 }
             }.frame(height:117)
-            if let reference { ReferenceRow(reference: reference, duration: session.duration, time: time) }
+            if let reference { ReferenceRow(reference: reference, duration: session.duration, time: time).id(reference.id) }
             HStack(spacing:12) {
                 Text(title).lineLimit(1).truncationMode(.middle).fontWeight(.medium)
                 Spacer()
@@ -255,9 +255,11 @@ struct PerformanceTimeline: View {
 
 /// A captured take of the same line, shown under the bake's curves on the same time axis.
 struct ReferenceLane {
+    let id = UUID()
     let capture: ImportedCapture
     let name: String
     var comparison: CaptureComparison?
+    var failure: String?
 }
 
 private struct ReferenceRow: View {
@@ -265,6 +267,7 @@ private struct ReferenceRow: View {
     let duration: Double
     let time: Double
     @Environment(\.colorSchemeContrast) private var contrast
+    @State private var curves = [[Float]]()
 
     var body: some View {
         HStack(spacing:8) {
@@ -274,8 +277,7 @@ private struct ReferenceRow: View {
                 let capture = reference.capture
                 // The capture keeps its own length: one second is as wide here as in the lanes above.
                 let end = min(1, capture.duration / duration) * size.width
-                for (name, color) in [("jawOpen", Theme.accent), ("mouthFunnel", Color.teal), ("eyeBlinkLeft", Color.orange)] {
-                    let curve = capture.curve(name, points: 240)
+                for (curve,color) in zip(curves,[Theme.accent,Color.teal,Color.orange]) {
                     guard curve.count > 1 else { continue }
                     var path = Path()
                     for (i, v) in curve.enumerated() {
@@ -289,15 +291,21 @@ private struct ReferenceRow: View {
             }
             .accessibilityLabel("Reference capture curves")
             .accessibilityValue(summary)
+            .task(id:duration) {
+                curves = ["jawOpen","mouthFunnel","eyeBlinkLeft"].map {
+                    reference.capture.curve($0,points:240,through:duration)
+                }
+            }
         }.frame(height:40)
         HStack(spacing:8) {
             Text(reference.name).lineLimit(1).truncationMode(.middle).frame(width:77,alignment:.leading)
-            Text(summary).lineLimit(1).monospacedDigit()
+            Text(summary).lineLimit(2).monospacedDigit().help(summary)
             Spacer()
         }.font(.caption).foregroundStyle(.secondary)
     }
 
     private var summary: String {
+        if let failure = reference.failure { return failure }
         guard let result = reference.comparison else { return String(localized: "Comparing…") }
         return String(format: String(localized: "Offset %+.0f ms · jaw and mouth %.3f · brows %.3f · eyes %.3f · head %.3f rad · gaze %.1f°"),
                       result.offset * 1000, result.jawMouth, result.brows, result.eyesLids, result.head, result.gazeDegrees)

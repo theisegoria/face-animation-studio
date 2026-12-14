@@ -218,6 +218,82 @@ private func rebuilt(_ capture: FaceCapture, frames: [FaceFrame]) throws -> Face
     #expect(try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("captures").path) == ["Line.facecapture"])
 }
 
+@Test func capturedRigPreviewAndDirectExportMatchTheTrack() throws {
+    let folder = try scratch()
+    defer { try? FileManager.default.removeItem(at:folder) }
+    let bundle = folder.appendingPathComponent("Take.facecapture")
+    let input = try SyntheticFaceCapture.make(seconds:3,audio:false)
+    try input.write(to:bundle)
+    let imported = try CaptureImport.read(bundle)
+    let binary = folder.appendingPathComponent("Take.facetrack")
+    try imported.write(to:binary)
+    let examples = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appendingPathComponent("Examples")
+    for name in ["RigGrid","Sorrel"] {
+        let source = examples.appendingPathComponent(name+".gltf")
+        let rig = try FaceRig(contentsOf:source)
+        let direct = folder.appendingPathComponent(name+"-direct.gltf")
+        let staged = folder.appendingPathComponent(name+"-staged.gltf")
+        let app = folder.appendingPathComponent(name+"-viewer.gltf")
+        let args = ["import-capture",bundle.path,"--rig",source.path,"--out",direct.path]
+        let response = try CaptureCommand.run(args)
+        #expect(response.contains("Mapped 52 channels and head rotation"))
+        _ = try Engine.run(["convert",binary.path,"--rig",source.path,"--out",staged.path])
+        try imported.write(rig:rig,to:app)
+        let data = try Data(contentsOf:direct)
+        #expect(try data == Data(contentsOf:staged))
+        #expect(try data == Data(contentsOf:app))
+        let channels = try animatedChannels(data,node:rig.summary.node)
+        let count = rig.summary.targetNames.count
+        #expect(channels.map(\.count) == [imported.frameCount,imported.frameCount*count,imported.frameCount*4])
+        var largestDifference: Float = 0
+        for i in 0..<imported.frameCount {
+            let row = imported.track.frames[i]
+            for (key,slot) in rig.summary.slots.enumerated() {
+                largestDifference = max(largestDifference,abs(channels[1][count*i+slot]-row[key]))
+            }
+            let expected = rig.clipRotation(Pose(values:row)).vector
+            let q = SIMD4<Float>(Array(channels[2][4*i..<(4*i+4)]))
+            #expect(abs(1-abs(simd_dot(q,expected))) < 1e-5)
+        }
+        #expect(largestDifference == 0)
+        for fraction in [0.0,0.61,1.0] {
+            let preview = try imported.preview(rig:rig,time:fraction)
+            let points = try rig.mesh(Pose(values:imported.pose(at:fraction*imported.duration)))
+            #expect(preview.duration == imported.duration)
+            #expect(preview.mesh.vertices.map(\.position) == points.vertices.map(\.position))
+        }
+        #expect(throws:StudioError.self) { try CaptureCommand.run(args) }
+        #expect(try Data(contentsOf:direct) == data)
+    }
+    #expect(try FaceCapture.read(bundle) == input)
+}
+
+@Test func captureExportsRejectUnsafeDestinationsAndInvalidRigOptions() throws {
+    let folder = try scratch()
+    defer { try? FileManager.default.removeItem(at:folder) }
+    let bundle = folder.appendingPathComponent("Take.facecapture")
+    let input = try SyntheticFaceCapture.make(seconds:2,audio:false)
+    try input.write(to:bundle)
+    let args = ["import-capture",bundle.path,"--out"]
+    let inside = bundle.appendingPathComponent("output.json")
+    let other = folder.appendingPathComponent("no.csv")
+    #expect(throws:StudioError.self) { try CaptureCommand.run(args+[inside.path]) }
+    #expect(throws:StudioError.self) { try CaptureCommand.run(args+[bundle.appendingPathComponent("manifest.json").path]) }
+    #expect(throws:StudioError.self) { try CaptureCommand.run(args+[other.path,"--rig","missing.glb"]) }
+    #expect(!FileManager.default.fileExists(atPath:inside.path))
+    #expect(!FileManager.default.fileExists(atPath:other.path))
+    let imported = try CaptureImport.read(bundle)
+    for suffix in ["csv","gltf"] {
+        let cli = folder.appendingPathComponent("direct."+suffix)
+        let app = folder.appendingPathComponent("viewer."+suffix)
+        _ = try CaptureCommand.run(args+[cli.path])
+        try imported.write(to:app)
+        #expect(try Data(contentsOf:cli) == Data(contentsOf:app))
+    }
+    #expect(try FaceCapture.read(bundle) == input)
+}
+
 @Test func importedCaptureFeedsThePreviewAndTheStudioAcceptsItsSpeech() throws {
     let folder = try scratch()
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -230,6 +306,10 @@ private func rebuilt(_ capture: FaceCapture, frames: [FaceFrame]) throws -> Face
     #expect(imported.pose(at: -1) == imported.pose(at: 0) && imported.pose(at: 99) == imported.pose(at: 10))
     let curve = imported.curve("jawOpen")
     #expect(curve.count == 360 && (curve.max() ?? 0) > 0.9 && curve[0] == 0)
+    let excerpt = imported.curve("jawOpen",points:97,through:time)
+    #expect(excerpt.count == 97 && excerpt.last == imported.pose(at:time)[slot("jawOpen")])
+    #expect(imported.curve("jawOpen",through:12) == curve)
+    #expect(imported.curve("jawOpen",through:0).isEmpty)
     let preview = imported.preview(time: 0.5)
     #expect(preview.mesh.vertices.count > 300 && preview.duration == 10)
     // The 24 kHz copy is the WAV form the studio takes with a line: mono PCM16 within 40 ms of the timing.

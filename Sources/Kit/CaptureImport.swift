@@ -233,6 +233,18 @@ public struct ImportedCapture: Sendable {
 
     public func write(to url: URL) throws { try track.write(url) }
 
+    /// Retarget the measured performance directly. No speech analysis, seeded
+    /// gestures or capture metadata is added to the rig.
+    public func write(rig: FaceRig, to url: URL) throws {
+        try rig.export(track,to:url)
+    }
+
+    public func preview(rig: FaceRig, time progress: Double) throws -> Preview {
+        let values = pose(at: min(1,max(0,progress)) * duration)
+        let mesh = try rig.mesh(Pose(values:values))
+        return Preview(mesh:mesh,metrics:[("Frames","\(frameCount)")],duration:duration)
+    }
+
     /// The 61 channel values at `seconds`, interpolated the way the runtime does.
     public func pose(at seconds: Double) -> [Float] {
         let x = min(max(seconds, 0), duration) * 60
@@ -244,11 +256,14 @@ public struct ImportedCapture: Sendable {
         return row
     }
 
-    /// One channel over the whole take, at most `points` values, for a timeline lane.
-    public func curve(_ channel: String, points: Int = 360) -> [Float] {
+    /// One channel on the shared time axis. A shorter bake clips the tail of
+    /// the take instead of compressing the entire take into the shorter line.
+    public func curve(_ channel: String, points: Int = 360, through seconds: Double? = nil) -> [Float] {
         guard let slot = Track.names.firstIndex(of: channel) else { return [] }
+        let span = min(duration,seconds ?? duration)
+        guard span.isFinite, span > 0 else { return [] }
         let count = max(2, min(points, track.frames.count))
-        return (0..<count).map { pose(at: Double($0) * duration / Double(count - 1))[slot] }
+        return (0..<count).map { pose(at: Double($0) * span / Double(count - 1))[slot] }
     }
 
     /// The existing 3D mask posed by the capture.
@@ -284,7 +299,8 @@ extension Track {
 /// `import-capture` and `capture-dump` for the command-line tool.
 public enum CaptureCommand {
     public static let usage = """
-    import-capture <bundle.facecapture> --out <line.facetrack|line.json> [--project <file.\(Studio.projectExtension)>]
+    import-capture <bundle.facecapture> --out <line.facetrack|line.json|line.csv|mask.gltf> [--project <file.\(Studio.projectExtension)>]
+    import-capture <bundle.facecapture> --rig <rig.gltf|rig.glb> --out <animated.gltf> [--project <file.\(Studio.projectExtension)>]
     capture-dump <bundle.facecapture> [--frames N]
     \(CaptureCompare.usage.trimmingCharacters(in: .whitespacesAndNewlines))
     \(CaptureSet.usage.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -311,19 +327,32 @@ public enum CaptureCommand {
         let bundle = URL(fileURLWithPath: arguments[1]).absoluteURL.standardizedFileURL
         switch arguments[0] {
         case "import-capture":
-            let values = try options(arguments.dropFirst(2), accepted: ["--out", "--project"])
+            let values = try options(arguments.dropFirst(2), accepted: ["--out", "--project", "--rig"])
             guard let out = values["--out"] else { throw StudioError(usage) }
-            let output = URL(fileURLWithPath: out)
-            guard ["facetrack", "json"].contains(output.pathExtension.lowercased()) else {
-                throw StudioError("Choose a .facetrack or .json output.")
+            let output = URL(fileURLWithPath: out).absoluteURL.standardizedFileURL
+            let ext = output.pathExtension.lowercased()
+            guard ["facetrack","json","csv","gltf"].contains(ext) else {
+                throw StudioError("Choose .facetrack, .json, .csv or .gltf.")
             }
+            // Never replace a bundle's manifest, a source asset or an earlier export.
+            guard !FileManager.default.fileExists(atPath:output.path),
+                  !output.resolvingSymlinksInPath().path.hasPrefix(bundle.resolvingSymlinksInPath().path + "/") else {
+                throw StudioError("Choose a new output file outside the capture bundle.")
+            }
+            guard values["--rig"] == nil || ext == "gltf" else { throw StudioError(usage) }
+            let rig = try values["--rig"].map { try FaceRig(contentsOf:URL(fileURLWithPath:$0)) }
             let imported = try CaptureImport.read(bundle)
             var lines = imported.report.lines
             if let project = values["--project"] {
                 let reference = try CaptureLink.attach(bundle: bundle, toProject: URL(fileURLWithPath: project).absoluteURL.standardizedFileURL)
                 lines.append("Linked in \(URL(fileURLWithPath: project).lastPathComponent) as \(reference.role): \(reference.path)")
             }
-            try imported.write(to: output)
+            if let rig, let path = values["--rig"] {
+                try imported.write(rig:rig,to:output)
+                lines.append("Mapped 52 channels and head rotation to \(URL(fileURLWithPath:path).lastPathComponent).")
+            } else {
+                try imported.track.write(output,options:.withoutOverwriting)
+            }
             lines.append("Wrote \(imported.frameCount) frames to \(output.lastPathComponent).")
             return lines.joined(separator: "\n")
         case "capture-dump":

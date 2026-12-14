@@ -8,6 +8,25 @@ struct Camera: Equatable {
     var zoom = 1.0
 }
 
+struct OrbitViewport: View {
+    let mesh: Mesh
+    let revision: Int
+    @Binding var camera: Camera
+    let onError: @MainActor (String) -> Void
+    @State private var dragStart: Camera?
+
+    var body: some View {
+        Viewport(mesh:mesh,revision:revision,camera:camera,onError:onError)
+            .gesture(DragGesture().onChanged { value in
+                let start = dragStart ?? camera
+                dragStart = start
+                camera.yaw = start.yaw + value.translation.width * 0.008
+                camera.pitch = max(-1.55,min(1.55,start.pitch+value.translation.height*0.008))
+            }.onEnded { _ in dragStart = nil })
+            .onTapGesture(count:2) { camera = Camera() }
+    }
+}
+
 struct Viewport: NSViewRepresentable {
     let mesh: Mesh
     let revision: Int

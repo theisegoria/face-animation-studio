@@ -8,6 +8,9 @@ Use **Morph Rig → Open Morph Rig…** (⇧⌘R) for a self-contained glTF or G
 
 **Export → Animated Rig…** appends a clip to a **new** `.gltf` file. The export includes the source rig, embedded assets, metadata and previous clips. Check them before sharing. The project, undo history, style, FTRK and Studio Link payloads stay independent of the rig. **Export → Mask Animation…** still writes the procedural mask.
 
+For a recorded take, open **File → Import Capture…**, attach the same rig and use **Export → Animated Rig…**.
+The [capture guide](FACECAPTURE_FORMAT.md#animate-a-rig-from-a-take) covers the direct CLI command, privacy and tracking gaps.
+
 ## Follow a moving target with Sorrel
 
 Run from the repository root. This silent performance combines a moving gaze target, a startle, a second target and a switch from a closed lip contact to an open vowel.

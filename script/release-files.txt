@@ -28,6 +28,7 @@ Tests/Runtime/reactions.c
 docs/Benchmarks.md
 docs/EmotionArcs.md
 docs/Engine.md
+docs/FACECAPTURE_FORMAT.md
 docs/Gaze.md
 docs/Kana.md
 docs/Reactions.md
