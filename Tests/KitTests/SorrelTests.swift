@@ -219,6 +219,19 @@ func sorrelExportedAnimationMatchesPlayback() throws {
 }
 
 @Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+func sorrelCaptureExcerptMatchesOriginalPlayback() throws {
+    let take = try CaptureImport.read(examples.appendingPathComponent("Held.facecapture"))
+    let run = try #require(take.coverage.longest)
+    let clip = try take.excerpt(run.frames,rejectHolds:true)
+    let rig = try FaceRig(contentsOf:sorrel)
+    let data = try rig.animated(clip.track)
+    try verifySorrelPlayback(data,name:"Excerpt",keys:[0,16,44,73,132,177]) { seconds in
+        let absolute = clip.report.sourceStartSeconds+seconds
+        return try take.preview(rig:rig,time:absolute/take.duration).mesh
+    }
+}
+
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
 func sorrelCapturedAnimationMatchesPlayback() throws {
     let take = try ImportedCapture(SyntheticFaceCapture.make(seconds:5,audio:false))
     let rig = try FaceRig(contentsOf:sorrel)

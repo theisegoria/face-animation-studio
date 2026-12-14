@@ -20,11 +20,28 @@ struct CaptureViewer: View {
     @State private var camera = Camera()
     @State private var rendererFailure: String?
     @State private var exporting = false
+    @State private var marks: ClosedRange<Int>?
+    @State private var rejectHolds = false
 
     private var capture: ImportedCapture { document.capture }
+    private var selection: ClosedRange<Int> {
+        guard let marks, capture.fullRange.contains(marks.upperBound) else { return capture.fullRange }
+        return marks
+    }
+    private var seek: Binding<Double> {
+        Binding(get: { time },set: { value in playing = false; time = min(1,max(0,value)) })
+    }
+    private var range: Binding<ClosedRange<Int>> {
+        Binding(get: { selection },set: { value in
+            playing = false
+            marks = value == capture.fullRange ? nil : value
+            output = nil
+        })
+    }
 
     var body: some View {
         let pose = capture.pose(at: time * capture.duration)
+        let report = try? capture.rangeReport(selection)
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 ZStack {
@@ -47,6 +64,10 @@ struct CaptureViewer: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ChannelMeters(values: pose, all: $allChannels)
                     ScrollView {
+                        if let report {
+                            CaptureRangeControls(capture:capture,range:range,rejectHolds:$rejectHolds,
+                                                 time:seek,report:report).disabled(exporting)
+                        }
                         CaptureDetails(report:capture.report) { seconds in
                             playing = false
                             time = min(1,max(0,seconds / capture.duration))
@@ -58,7 +79,7 @@ struct CaptureViewer: View {
             HStack(spacing: 12) {
                 Button(LocalizedStringKey(playing ? "Pause" : "Play"), systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
                     .labelStyle(.iconOnly).keyboardShortcut(.space, modifiers: [])
-                Slider(value: Binding(get: { time }, set: { playing = false; time = $0 }), in: 0...1) { Text("Playback") }
+                Slider(value:seek,in:0...1) { Text("Playback") }
                 Text(String(format: String(localized: "%.2f / %.2f s"), time * capture.duration, capture.duration)).monospacedDigit()
                 if capture.speech != nil { Toggle("Mute", isOn: $muted).toggleStyle(.checkbox) }
                 if showingRig {
@@ -95,7 +116,7 @@ struct CaptureViewer: View {
                     Button("Mask Animation…") { save("gltf") }
                     Button("Track JSON…") { save("json") }
                     Button("Channel Table…") { save("csv") }
-                }.disabled(exporting || readingRig)
+                }.disabled(exporting || readingRig || report == nil || (rejectHolds && (report?.heldSamples ?? 0) > 0))
                 Button("Link to Project…", systemImage: "link") { link() }.disabled(source == nil)
             }
         }
@@ -123,11 +144,14 @@ struct CaptureViewer: View {
 
     private func play() async {
         guard capture.duration > 0 else { playing = false; return }
-        if time >= 1 { time = 0 }
-        let start = time * capture.duration
+        let first = capture.seconds(at:selection.lowerBound)
+        let last = capture.seconds(at:selection.upperBound)
+        let inside = time >= first / capture.duration && time < last / capture.duration
+        let start = inside ? time * capture.duration : first
+        time = start / capture.duration
         var player: AVAudioPlayer?
-        if let speech = capture.speech, !muted, let voice = try? AVAudioPlayer(data: speech) {
-            voice.currentTime = min(start, voice.duration)
+        if let speech = capture.speech, !muted, let voice = try? AVAudioPlayer(data: speech), start < voice.duration {
+            voice.currentTime = start
             if voice.play() { player = voice }
         }
         defer { player?.stop() }
@@ -138,8 +162,8 @@ struct CaptureViewer: View {
             let elapsed = began.duration(to: clock.now).components
             let wall = start + Double(elapsed.seconds) + Double(elapsed.attoseconds) * 1e-18
             let seconds = player.flatMap { $0.isPlaying ? $0.currentTime : nil } ?? wall
-            if seconds >= capture.duration {
-                time = 1
+            if seconds >= last {
+                time = last / capture.duration
                 playing = false
                 break
             }
@@ -152,9 +176,14 @@ struct CaptureViewer: View {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: format) ?? .data]
         let base = source?.deletingPathExtension().lastPathComponent ?? "Capture"
-        panel.nameFieldStringValue = base + (target == nil ? "." : "-rig.") + format
+        let chosen = selection
+        let strict = rejectHolds
+        let suffix = chosen == capture.fullRange ? "" : "-\(chosen.lowerBound)-\(chosen.upperBound)"
+        panel.nameFieldStringValue = base + suffix + (target == nil ? "." : "-rig.") + format
         if target != nil {
             panel.message = String(localized:"Save to a new file. It includes the rig, its embedded assets and its existing animations.")
+        } else {
+            panel.message = String(localized:"Save the selected animation to a new file outside the capture.")
         }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if let source, url.resolvingSymlinksInPath().path.hasPrefix(source.resolvingSymlinksInPath().path + "/") {
@@ -168,8 +197,7 @@ struct CaptureViewer: View {
             defer { exporting = false }
             do {
                 try await Task.detached(priority:.userInitiated) {
-                    if let target { try take.write(rig:target,to:url) }
-                    else { try take.write(to:url) }
+                    try take.excerpt(chosen,rejectHolds:strict).write(to:url,rig:target)
                 }.value
                 output = url
             } catch { failure = error.localizedDescription }

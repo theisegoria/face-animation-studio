@@ -1,0 +1,111 @@
+{
+  "app" : {
+    "build" : "1",
+    "name" : "Face Capture",
+    "version" : "0.1.0"
+  },
+  "captureId" : "4FD13539-FD93-5DF7-89D7-7C1D28BBC208",
+  "clock" : {
+    "source" : "synthetic",
+    "unit" : "s"
+  },
+  "createdAt" : "2026-12-13T00:00:00Z",
+  "device" : {
+    "capabilities" : [
+
+    ],
+    "model" : "synthetic",
+    "systemVersion" : "27.0"
+  },
+  "files" : [
+    {
+      "bytes" : 127640,
+      "path" : "frames.bin",
+      "role" : "frames",
+      "sha256" : "a2788bfc4fb216b13d14650d4485c16bf51d299639d846c289f17f5bc87b1c11"
+    },
+    {
+      "bytes" : 359,
+      "path" : "words.json",
+      "role" : "words",
+      "sha256" : "4315fb032d29058997173ff66c2e23ea88898ed6013bdeecb39f0d8ac93e7108"
+    }
+  ],
+  "format" : "io.github.theisegoria.facecapture",
+  "formatVersion" : 1,
+  "notes" : "Synthetic tracking and word markers. No face or voice was recorded.",
+  "studio" : {
+    "blendShapeNames" : [
+      "browDownLeft",
+      "browDownRight",
+      "browInnerUp",
+      "browOuterUpLeft",
+      "browOuterUpRight",
+      "cheekPuff",
+      "cheekSquintLeft",
+      "cheekSquintRight",
+      "eyeBlinkLeft",
+      "eyeBlinkRight",
+      "eyeLookDownLeft",
+      "eyeLookDownRight",
+      "eyeLookInLeft",
+      "eyeLookInRight",
+      "eyeLookOutLeft",
+      "eyeLookOutRight",
+      "eyeLookUpLeft",
+      "eyeLookUpRight",
+      "eyeSquintLeft",
+      "eyeSquintRight",
+      "eyeWideLeft",
+      "eyeWideRight",
+      "jawForward",
+      "jawLeft",
+      "jawOpen",
+      "jawRight",
+      "mouthClose",
+      "mouthDimpleLeft",
+      "mouthDimpleRight",
+      "mouthFrownLeft",
+      "mouthFrownRight",
+      "mouthFunnel",
+      "mouthLeft",
+      "mouthLowerDownLeft",
+      "mouthLowerDownRight",
+      "mouthPressLeft",
+      "mouthPressRight",
+      "mouthPucker",
+      "mouthRight",
+      "mouthRollLower",
+      "mouthRollUpper",
+      "mouthShrugLower",
+      "mouthShrugUpper",
+      "mouthSmileLeft",
+      "mouthSmileRight",
+      "mouthStretchLeft",
+      "mouthStretchRight",
+      "mouthUpperUpLeft",
+      "mouthUpperUpRight",
+      "noseSneerLeft",
+      "noseSneerRight",
+      "tongueOut"
+    ],
+    "droppedFrames" : 0,
+    "durationSeconds" : 5,
+    "frameCount" : 301,
+    "neutral" : {
+      "end" : 1.5,
+      "start" : 0
+    },
+    "prompt" : {
+      "emotion" : "neutral",
+      "language" : "en",
+      "text" : "Synthetic timing markers"
+    },
+    "take" : 1,
+    "videoFormat" : {
+      "fps" : 60,
+      "height" : 720,
+      "width" : 1280
+    }
+  }
+}

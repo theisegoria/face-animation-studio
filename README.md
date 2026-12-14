@@ -80,6 +80,8 @@ To send an existing asset, substitute its path in `face-animation link send Arc.
 
 In the capture window, choose **Morph Rig → Try Sorrel** to review the take on a character. Select a held interval in **Tracking quality** to check for a gap, then use **Export → Animated Rig…** to save a new glTF. The same [direct export](docs/FACECAPTURE_FORMAT.md#animate-a-rig-from-a-take) works with any supported local rig.
 
+Try [Held.facecapture](Examples/Held.facecapture), a silent synthetic take with tracking losses and four word markers. Use **Longest span** to isolate frames 120–297, or **Select Words…** to frame a phrase. [Playback and export ranges](docs/FACECAPTURE_FORMAT.md#select-an-excerpt) affect the animation only. Project links copy the entire recording.
+
 ## Local benchmarks
 
 Run `face-animation bench` to record a local measurement. The [benchmark guide](docs/Benchmarks.md) explains how to compare measurements, combine histories and interpret alerts.

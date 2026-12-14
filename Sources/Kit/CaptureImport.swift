@@ -28,6 +28,7 @@ public struct CaptureImportReport: Sendable, Equatable {
     /// Output samples with a coefficient outside 0 to 1 that was clamped.
     public var coefficientClamps = 0
     public var neutralFrames = 0
+    var sampling: [CaptureSampling] = []
     public var hasAudio = false
     public var words = 0
 
@@ -162,6 +163,10 @@ public enum CaptureImport {
                 b = samples[cursor+1]
                 mix = Float((time - a.time) / (b.time - a.time))
             }
+            // Classify the path actually taken, never coincidentally equal
+            // face values. Allow half a microsecond for the rounded endpoint.
+            let direct = min(abs(time-a.time),abs(time-b.time)) <= 0.0000005
+            report.sampling.append(direct ? .source : (a.time == b.time ? .held : .interpolated))
             var row = [Float](repeating: 0, count: 61)
             var clamped = false
             for slot in 0..<52 {
@@ -215,6 +220,7 @@ public enum CaptureImport {
 /// A capture after conversion: the track, the report and what the preview needs.
 public struct ImportedCapture: Sendable {
     public let report: CaptureImportReport
+    public let coverage: CaptureCoverage
     public let duration: Double
     public let frameCount: Int
     public let speech: Data?
@@ -225,6 +231,7 @@ public struct ImportedCapture: Sendable {
         let result = try CaptureImport.convert(capture)
         track = result.track
         report = result.report
+        coverage = CaptureCoverage(result.report.sampling)
         duration = Double(result.track.durationMicroseconds) / 1_000_000
         frameCount = result.track.frames.count
         speech = capture.speech
@@ -301,12 +308,15 @@ public enum CaptureCommand {
     public static let usage = """
     import-capture <bundle.facecapture> --out <line.facetrack|line.json|line.csv|mask.gltf> [--project <file.\(Studio.projectExtension)>]
     import-capture <bundle.facecapture> --rig <rig.gltf|rig.glb> --out <animated.gltf> [--project <file.\(Studio.projectExtension)>]
+      Both exports accept [--range FIRST:LAST|words:FIRST:LAST|longest] [--holds allow|reject].
+      Frame and word indices are zero-based and inclusive. Project links always copy the complete recording.
+    capture-ranges <bundle.facecapture> [--range FIRST:LAST|words:FIRST:LAST|longest]
     capture-dump <bundle.facecapture> [--frames N]
     \(CaptureCompare.usage.trimmingCharacters(in: .whitespacesAndNewlines))
     \(CaptureSet.usage.trimmingCharacters(in: .whitespacesAndNewlines))
     """
 
-    public static let names: Set<String> = ["import-capture", "capture-dump", "compare-capture", "capture-set"]
+    public static let names: Set<String> = ["import-capture", "capture-ranges", "capture-dump", "compare-capture", "capture-set"]
 
     static func options(_ arguments: ArraySlice<String>, accepted: Set<String>) throws -> [String: String] {
         var values = [String: String]()
@@ -326,8 +336,12 @@ public enum CaptureCommand {
         guard arguments.count >= 2 else { throw StudioError(usage) }
         let bundle = URL(fileURLWithPath: arguments[1]).absoluteURL.standardizedFileURL
         switch arguments[0] {
+        case "capture-ranges":
+            let values = try options(arguments.dropFirst(2),accepted:["--range"])
+            return try ranges(CaptureImport.read(bundle),spec:values["--range"])
         case "import-capture":
-            let values = try options(arguments.dropFirst(2), accepted: ["--out", "--project", "--rig"])
+            let values = try options(arguments.dropFirst(2), accepted: ["--out", "--project", "--rig", "--range", "--holds"])
+            guard ["allow","reject"].contains(values["--holds"] ?? "allow") else { throw StudioError(usage) }
             guard let out = values["--out"] else { throw StudioError(usage) }
             let output = URL(fileURLWithPath: out).absoluteURL.standardizedFileURL
             let ext = output.pathExtension.lowercased()
@@ -342,18 +356,22 @@ public enum CaptureCommand {
             guard values["--rig"] == nil || ext == "gltf" else { throw StudioError(usage) }
             let rig = try values["--rig"].map { try FaceRig(contentsOf:URL(fileURLWithPath:$0)) }
             let imported = try CaptureImport.read(bundle)
+            let clip = try imported.excerpt(range(values["--range"],in:imported),rejectHolds:values["--holds"] == "reject")
             var lines = imported.report.lines
+            if values["--range"] != nil || values["--holds"] != nil {
+                let r = clip.report
+                lines.append("Selection \(r.first)…\(r.last) · \(r.directSamples) direct · \(r.interpolatedSamples) interpolated · \(r.heldSamples) held")
+                if values["--project"] != nil { lines.append("Project reference includes the complete source capture.") }
+            }
             if let project = values["--project"] {
                 let reference = try CaptureLink.attach(bundle: bundle, toProject: URL(fileURLWithPath: project).absoluteURL.standardizedFileURL)
                 lines.append("Linked in \(URL(fileURLWithPath: project).lastPathComponent) as \(reference.role): \(reference.path)")
             }
-            if let rig, let path = values["--rig"] {
-                try imported.write(rig:rig,to:output)
+            try clip.write(to:output,rig:rig)
+            if let path = values["--rig"] {
                 lines.append("Mapped 52 channels and head rotation to \(URL(fileURLWithPath:path).lastPathComponent).")
-            } else {
-                try imported.track.write(output,options:.withoutOverwriting)
             }
-            lines.append("Wrote \(imported.frameCount) frames to \(output.lastPathComponent).")
+            lines.append("Wrote \(clip.report.frameCount) frames to \(output.lastPathComponent).")
             return lines.joined(separator: "\n")
         case "capture-dump":
             let values = try options(arguments.dropFirst(2), accepted: ["--frames"])

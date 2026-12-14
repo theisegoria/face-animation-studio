@@ -152,6 +152,7 @@ rewrites a bundle: it copies the files as they are.
 ```
 face-animation import-capture <bundle> --out <line.facetrack|line.json|line.csv|mask.gltf> [--project <file.faceproject>]
 face-animation import-capture <bundle> --rig <rig.gltf|rig.glb> --out <animated.gltf> [--project <file.faceproject>]
+face-animation capture-ranges <bundle> [--range FIRST:LAST|words:FIRST:LAST|longest]
 ```
 
 Choose **File > Import Capture…**, or open a `.facecapture` from Finder. **Tracking quality** lists held
@@ -182,12 +183,54 @@ With `--project`, the bundle is copied to `captures/` beside the project file an
 `suite.references` with kind `capture`, role `capture-<first 12 characters of the capture id>` and the SHA-256 of its
 `manifest.json`. The project must have history enabled (`face-animation history init <project>`).
 
+## Select an excerpt
+
+The capture window opens on the complete take. Use **Playback and export** to choose a contiguous interval, keeping at least two samples. The indices are zero-based on the converted 60 Hz track. Both endpoints are included. The original recording, neutral head reference and saved project stay unchanged.
+
+1. Open [Held.facecapture](../Examples/Held.facecapture) using **File → Import Capture…**. This example contains a five-second synthetic face signal and four artificial word timings. It has no microphone or camera data.
+2. Scrub to a frame and use **Set In** or **Set Out**. Type a frame number or use the stepper to refine it. The arrows jump to the marks. You can still scrub outside the selection. Play starts inside the marks and stops at the out frame.
+3. **Longest span** chooses the most frames without a held pose, preferring the earliest span on a tie. **Other spans** lists the remaining runs of at least two samples. **Reset** restores the complete take.
+4. With timed words available, use **Select Words…**. Select one or more rows. The range covers all intervening words, includes overlapping ends and expands to enclosing samples. A word extending outside the recording cannot be selected. Select *Look* and *left* in the example to get frames 139–248.
+5. Amber bands show held poses. Turn on **Block exports with held frames** to require an uninterrupted selection. Export a new track, channel table, mask or animated rig. Range marks belong to the current window and are discarded when it closes.
+
+**Link to Project…** and `--project` always copy the complete original bundle, including any audio and transcript. Only animation exports are trimmed. A range report contains indices and counts without the prompt, word text, device model or capture ID. The ordinary import summary still describes the full take and can contain private details.
+
+### Inspect and export from Terminal
+
+Both `import-capture` commands accept `--range FIRST:LAST`, `--range words:FIRST:LAST` or `--range longest`. Word indices also start at zero. The default is the whole take. Use `--holds reject` to fail before writing or linking if any selected pose is held. The default, `--holds allow`, preserves those poses.
+
+```sh
+cli=.build/release/face-animation
+take=Examples/Held.facecapture
+mkdir -p build
+work=$(mktemp -d "$PWD/build/excerpt.XXXXXXXX")
+"$cli" capture-ranges "$take"
+"$cli" capture-ranges "$take" --range words:2:3
+"$cli" import-capture "$take" --range words:2:3 --holds reject --out "$work/Phrase.csv"
+"$cli" import-capture "$take" --range longest --holds reject --out "$work/Look.facetrack"
+"$cli" import-capture "$take" --range 120:297 --rig Examples/Sorrel.gltf --out "$work/Look.gltf"
+"$cli" convert "$work/Look.facetrack" --rig Examples/Sorrel.gltf --out "$work/FromTrack.gltf"
+cmp "$work/Look.gltf" "$work/FromTrack.gltf"
+```
+
+**How to read the result.** `selected` describes the requested interval. `held`, `uninterrupted` and `longest` describe the complete take. The example has 301 output frames, including 263 direct, three interpolated and 35 held samples. The longest uninterrupted run is frames 120–297, with 178 samples over 2.95 seconds. The tracking interruption between frames 90 and 120 accounts for 29 held samples. Three more at either edge fall below the 100 ms reporting threshold in **Tracking quality**.
+
+- A direct sample lands on a tracked source timestamp within half a microsecond, accounting for timestamp rounding.
+- An interpolated sample blends two tracked neighbours at most 100 ms apart. This includes normal resampling and short tracking losses. It is accepted in strict mode.
+- A held sample repeats a pose across a longer tracking loss, before the first tracked sample or after the last. Classification follows the conversion path. A stationary face alone does not indicate a tracking loss.
+
+Every excerpt starts at time zero and preserves the selected channel rows. FTRK stores integer microseconds. Duration rounds to the nearest representable value that preserves the frame count, including a partial final interval. The binary track and JSON retain both gaze vectors. glTF transfers eye motion through the rig’s morph channels.
+
+### Reproducibility check
+
+With the synthetic example above, all 10,858 Float32 values in the 178-frame excerpt matched the corresponding rows of the original track. The SwiftPM debug and release commands, standalone Xcode command and embedded command produced identical FTRK files. The two Sorrel glTF files compared byte for byte. The offscreen Metal test `sorrelCaptureExcerptMatchesOriginalPlayback` reconstructed the glTF and compared it to the original take at excerpt frames 0, 16, 44, 73, 132 and 177. All six 512 × 512 frames had zero differing pixels in this run. These checks cover the synthetic fixture only.
+
 ## Animate a rig from a take
 
 Open **Morph Rig → Try Sorrel** in the capture window, or use **Open Morph Rig…** for your own
 [self-contained glTF or GLB](Rigs.md#supported-rig-profile). Switch between the schematic and the rig to check
 the result, drag to orbit and double-click to reset. Large rigs can skip preview frames during playback.
-**Export → Animated Rig…** writes all the keys to a new glTF file. **Mask Animation…** uses the built-in mask.
+**Export → Animated Rig…** writes the selected keys to a new glTF file. **Mask Animation…** uses the built-in mask.
 
 ```sh
 mkdir -p build
