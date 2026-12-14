@@ -42,7 +42,7 @@ Transport, benchmark and history code comes from the local `studio-suite` projec
 
 ### 0.2-S1 · Local live link
 
-**Available in the source preview.** [Studio Link 1.0](STUDIOLINK.md) supports `.facetrack` tracks and `.facestyle` presets. Use the toolbar, the 500 ms send-on-save option or `face-animation link send`. [Pinned files](../script/studio-link-1.0.sha256) cover the Swift sender, editor integration, C99 receiver and checks. The [Live Face example](Examples/LiveFace/README.md) shows an actual 60 Hz host swapping tracks and keeping the previous pose through rejected updates. Run `./script/test_live_face.sh` to exercise it.
+**Available in the source preview.** [Studio Link 1.0](STUDIOLINK.md) supports `.facetrack` tracks and `.facestyle` presets. Use the toolbar, the 500 ms send-on-save option or `face-animation link send`. [Pinned files](../script/studio-link-1.0.sha256) cover the Swift sender, editor integration, C99 receiver and checks. The [Live Face example](../Examples/LiveFace/README.md) shows an actual 60 Hz host swapping tracks and keeping the previous pose through rejected updates. Run `./script/test_live_face.sh` to exercise it.
 
 The shared test host saw 1,000 ordered tickets from two senders. A separate test exercised 1,000 process exits at 28 points in publication, including incomplete temporary writes. No committed payload was missing or had an incorrect CRC. The 60 Hz polling test measured about 9 ms median and 20 ms maximum from the start of the marker rename to a returned ticket on this Mac. This excludes export and any subsequent host work. No allocator callbacks or direct header allocations were detected after opening. System library internals were outside the measurement.
 
