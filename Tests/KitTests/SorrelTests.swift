@@ -176,6 +176,25 @@ func sorrelVisibleAnimation() throws {
 /// Reconstruct the exported animation independently from its float accessor
 /// data, including the node's quaternion, then rasterize with the app shader.
 @Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
+func sorrelAuthoredGazeMatchesPlayback() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:false)
+    defer { try? FileManager.default.removeItem(at:dir) }
+    let input = examples.appendingPathComponent("Silent.json")
+    let targets = examples.appendingPathComponent("Attention.targets.json")
+    let result = dir.appendingPathComponent("Attention.gltf")
+    _ = try Engine.run(["bake",input.path,"--emotion","happy","--seed","42","--targets",targets.path,
+                        "--rig",sorrel.path,"--out",result.path])
+    var project = Project()
+    project.input = try Data(contentsOf:input)
+    project.gazeTargets = try GazeSnapshot.read(Data(contentsOf:targets))
+    let rig = try FaceRig(contentsOf:sorrel), session = try Engine.Session(project)
+    try verifySorrelPlayback(Data(contentsOf:result),name:"Attention",keys:[12,24,37,45,63,88]) { time in
+        try session.preview(rig:rig,time:time/session.duration).mesh
+    }
+}
+
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil))
 func sorrelExportedAnimationMatchesPlayback() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:false)

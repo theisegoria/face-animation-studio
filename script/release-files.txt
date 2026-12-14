@@ -1,5 +1,6 @@
 CONTRIBUTING.md
 Examples/Arc.txt
+Examples/Attention.targets.json
 Examples/Closures.chunks.jsonl
 Examples/Closures.speech-info.json
 Examples/History.faceproject

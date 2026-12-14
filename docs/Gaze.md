@@ -4,7 +4,7 @@
 
 Open [Silent.json](../Examples/Silent.json) with **Open Line**. In the inspector, expand **Gaze and posture** and choose **Try Demo**, or use **Load Targets** to select [Moving.targets.json](../Examples/Moving.targets.json). The first point moves right across the stage. At one second the character shifts attention to a second, higher point. At 1.8 seconds the targets disappear and the authored idle motion returns.
 
-Drag the **Targets** lane to scrub. Labels show the available IDs, and gaps indicate no targets. Use **Pursuit speed** to change the tracking limit. **Save Style** stores the settings. A project also preserves the timeline. Save a separate project copy for 0.2 because older readers reject version 2. **Clear Targets** removes the timeline and its controller settings. Removing gaze and reaction data restores v1 project and track output when there are no [sentence intensity](EmotionArcs.md) settings.
+Drag the target lane to scrub. The label on the left shows the selected ID at the closest playback frame, or **Idle**. The bars show the available IDs. A gap marks an empty target list. Use **Pursuit speed** to change the tracking limit. **Save Style** stores the settings. A project also preserves the timeline. Save a separate project copy for 0.2 because older readers reject version 2. **Clear Targets** removes the timeline and its controller settings. Removing gaze and reaction data restores v1 project and track output when there are no [sentence intensity](EmotionArcs.md) settings.
 
 From the repository root, replay the same silent fixture without opening the editor.
 
@@ -20,6 +20,46 @@ cmp build/gaze/demo.facetrack build/gaze/replay.facetrack
 ```
 
 To reapply saved settings, place `--style Performance.facestyle` before `--out`. Later seed or emotion options override the style.
+
+## Author a look
+
+1. Open [Silent.json](../Examples/Silent.json), choose **Morph Rig → Try Sorrel**, and expand **Gaze and posture**. Scrub or enter the time in seconds. The arrow buttons seek to the previous or next snapshot.
+2. Choose **Add Snapshot…**, then **Add Target**. Set a positive, unique ID, position in metres, velocity in metres per second and salience. The character’s left is positive X. A salience of zero suppresses attention. Use the picker to switch between targets.
+3. Choose **Save Snapshot**. Move later in the line and add another snapshot. Existing positions advance according to their velocities. You can redirect one target without resetting the others. Each snapshot replaces the entire active list until the next key.
+4. To turn the head, enable **Specify the head transform**. Enter the midpoint between the eyes in metres and the rotation about X, Y and Z in degrees. The saved JSON uses radians. Specifying a zero transform also lets a single central point hold fixation instead of the default idle movement.
+5. The ellipsis menu offers **Release All Targets**, **Delete Snapshot** and **Export Targets…**. Release writes an empty list at the playhead. Delete removes the current key and extends the previous motion. Export saves only the target timeline with head transforms. Each saved change is one undoable edit.
+
+[Attention.targets.json](../Examples/Attention.targets.json) adds a more salient point at 0.45 s, turns the head 10° at 0.7 s, removes the first target at 1 s and releases both eyes at 1.4 s. At 0.5 s the scheduler still holds the first target. The dwell interval prevents an instant switch to the new point.
+
+## Edit and stream from Terminal
+
+Use fresh output paths. This recreates the two-target example. After the `set` ID, supply two comma-separated XYZ vectors for position and velocity, followed by one salience value.
+
+```sh
+cli=.build/debug/face-animation
+mkdir -p build
+work=$(mktemp -d "$PWD/build/attention.XXXXXXXX")
+"$cli" gaze-edit new 0 set 1 -0.65,0.05,2 0.5,0,0 0.35 --out "$work/One.json"
+"$cli" gaze-edit "$work/One.json" 0.45 set 2 0.8,0.3,2 -0.3,-0.1,0 1 --out "$work/Two.json"
+"$cli" gaze-edit "$work/Two.json" 0.7 head 0,0,0 0,10,0 --out "$work/Turn.json"
+"$cli" gaze-edit "$work/Turn.json" 1 remove 1 --out "$work/Single.json"
+"$cli" gaze-edit "$work/Single.json" 1.4 release --out "$work/Attention.targets.json"
+cmp "$work/Attention.targets.json" Examples/Attention.targets.json
+"$cli" stream-profile Examples/Closures.speech-info.json --targets "$work/Attention.targets.json" \
+  --reactions Examples/Reactions.json --emotion happy --seed 42
+"$cli" stream Examples/Closures.chunks.jsonl --targets "$work/Attention.targets.json" \
+  --reactions Examples/Reactions.json --emotion happy --seed 42 > "$work/Frames.jsonl"
+```
+
+`set` updates an existing ID or appends one. `remove ID` drops a single target and `release` drops them all. `head none` removes the explicit transform at that time. `delete` requires an existing snapshot. Times are in seconds and must be within 0…600. New snapshots carry forward the preceding head transform, including an explicit identity. No controls or line text are included in the target file.
+
+The same editing command accepts a `.faceproject` and writes a new project, retaining its style and enrolled history. `gaze-review` reports the projected coordinates at the requested time and the controller’s `attendedID` at the nearest frame. The ID is absent during idle motion. `gaze-export` extracts a reusable timeline.
+
+```sh
+"$cli" gaze-edit Examples/Sample.faceproject 0 set 7 0.5,0.2,2 -0.3,0,0 1 --out "$work/Follow.faceproject"
+"$cli" gaze-review "$work/Follow.faceproject" 0.625
+"$cli" gaze-export "$work/Follow.faceproject" --out "$work/Look.targets.json"
+```
 
 ## Controller
 
@@ -44,6 +84,10 @@ Version 2 project files add optional gaze targets and settings alongside the [re
 FTRK v2 preserves the 32-byte v1 header and 61 little-endian Float32 values per sample. The low 16 bits at offset 4 contain version 2. The UInt32 at byte 20 gives a metadata length of exactly 12 bytes. Three UInt32 words follow the header for gazeTargets (0 or 1), the [reaction mask](Reactions.md) and the reserved emotion arc (0). The first sample starts at byte 44. Unknown lengths or flags are rejected. Track JSON adds `"gazeTargets": true` when targets are present. Tracks without gaze, reactions or sentence intensity retain v1 with a zero metadata length. All three versions play through `face_open` and `face_eval`.
 
 ## Synthetic checks
+
+The [editing checks](../Tests/KitTests/GazeEditingTests.swift) reconstruct the two-target fixture, verify the controller’s selected ID at all 121 samples while seeking backwards and check undo, redo and target-only export. With the closures fixture, reactions and seed 42, the streamed line matched all 5,856 Float32 values in the offline bake. The longest observed holdback after an append was 133.333 ms across eight profiled chunks. This measures line time, excluding transport and rendering.
+
+The [Sorrel playback check](../Tests/KitTests/SorrelTests.swift) compares the exported glTF with the live rig at frames 12, 24, 37, 45, 63 and 88 of the silent example. All six 512 × 512 Metal comparisons had zero differing pixels on the development Mac. These checks cover the fixture and local renderer. Other rigs and host renderers still need review.
 
 Run `swift test -j 3`. The [gaze tests](../Tests/KitTests/GazeTests.swift) use silent inputs. On the development Mac, worst horizontal gaze error after 300 ms was 0.00019° for a 20°/s target and 0.00019° with a stationary target and sinusoidal ±20° head yaw at 1 Hz. These measurements use the binocular mean at 10 m and a 60 Hz update. Across 2…30° shifts the maximum peak-speed discrepancy was 0.050% when sampling the live controller at 1 kHz. A 60 Hz baked track can miss the instantaneous peak.
 

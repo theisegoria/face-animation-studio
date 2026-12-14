@@ -10,7 +10,7 @@ Specify `.facestyle` v2 in `FaceStyle.swift`’s format documentation and FTRK v
 
 ### 0.2-P0-1 · Track moving targets
 
-**Source preview available.** See [moving gaze](Gaze.md) for the replay fixture, C99 and Swift APIs, documented v2 formats, numerical checks and limits. Live and baked outputs share one C controller through a Swift wrapper. Independent visual review remains open.
+**Source preview available.** The [snapshot editor](Gaze.md#author-a-look) and CLI author moving points and head poses, display the selected target and export reusable timelines. Live and baked outputs share one C controller through a Swift wrapper. Offline, streamed and exported rig checks are in the [gaze guide](Gaze.md#synthetic-checks). Independent visual review remains open.
 
 First establish a single stationary target fixture and an explicit head-to-world convention. Add `face_set_targets` for up to eight world positions, velocities and salience values and `face_set_head_transform` for the host pose. Offer a target timeline in the editor and replay the same input from `face-animation`.
 

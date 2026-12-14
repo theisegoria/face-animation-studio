@@ -91,7 +91,7 @@ Each append costs time in proportion to its new segments and samples. It no long
 "$cli" stream-profile Examples/Closures.speech-info.json --chunk 0.05 --emotion happy --seed 77
 ```
 
-`--chunk` is the target span in seconds, 0.1 by default. A cut moves to the next segment end when a segment would straddle it. The command accepts the same `--emotion`, `--seed`, `--reactions` and `--style` options as `stream`. `FaceStream.profile(line:project:chunk:)` returns the same figures in Swift.
+`--chunk` is the target span in seconds, 0.1 by default. A cut moves to the next segment end when a segment would straddle it. The command accepts the same `--emotion`, `--seed`, `--targets`, `--reactions` and `--style` options as `stream`. Supply the [gaze timeline](Gaze.md#author-a-look) before the stream begins. `FaceStream.profile(line:project:chunk:)` returns the same figures in Swift.
 
 ### Local checks
 

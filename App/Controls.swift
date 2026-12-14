@@ -110,6 +110,7 @@ struct Controls: View {
     private var gazeControls: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Moving targets").font(.headline)
+            GazeKeyControls(document: document, time: $time, duration: duration)
             HStack {
                 Button("Load Targets…") {
                     let panel = NSOpenPanel()

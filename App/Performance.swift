@@ -132,7 +132,18 @@ struct PerformanceTimeline: View {
         VStack(alignment:.leading,spacing:8) {
             if let events = session.project.gazeTargets, !events.isEmpty {
                 HStack(spacing:8) {
-                    Text("Targets").font(.caption.weight(.medium)).frame(width:77,alignment:.leading)
+                    Group {
+                        if let id = session.attendedTarget(at: time) {
+                            ViewThatFits(in: .horizontal) {
+                                Text("Target #\(id)")
+                                Text(verbatim: "#\(id)")
+                            }.accessibilityLabel("Attending target \(id)")
+                        } else {
+                            Text("Idle")
+                        }
+                    }
+                    .font(.caption.weight(.medium)).monospacedDigit().frame(width:77,alignment:.leading)
+                    .help("Target selected by the gaze controller at this frame")
                     Canvas { context, size in
                         for i in events.indices where events[i].time < session.duration {
                             let first = events[i]

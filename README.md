@@ -16,6 +16,8 @@ Open `FaceAnimationStudio.xcodeproj` with Xcode 27 and run the app, or use `./sc
 
 Scrub the performance and inspect the animated curves. Change emotion and compare mouth closures against timing data.
 
+In **Gaze and posture**, choose **Add Snapshot…** to [direct a look at the playhead](docs/Gaze.md#author-a-look). Set up to eight moving points, turn the head, then release attention. The timeline shows which target the runtime selected. Load [Attention.targets.json](Examples/Attention.targets.json) with the [silent line](Examples/Silent.json) to try it. The same targets work with `bake`, `stream` and `stream-profile`.
+
 Choose **Morph Rig → Try Sorrel** to see an original stylized head follow the line. Scrub across a blink, compare expressions, then choose **Export → Animated Rig…**. **Try Channel Grid** isolates each of the 52 weights. The [rig guide](docs/Rigs.md) includes a silent example, source asset checks and instructions for opening a local glTF or GLB.
 
 Drag to orbit, use the zoom slider to inspect details, and double-click to reset the camera. Save the project to preserve the inputs. Export creates a separate runtime artifact.

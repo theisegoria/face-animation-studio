@@ -159,6 +159,10 @@ extension Engine {
         public let waveform: [SIMD2<Float>]
         public var duration: Double { driver.speech.duration }
         public var emotionArc: [EmotionSegment] { driver.emotionArc ?? [] }
+        public func attendedTarget(at progress: Double) -> UInt32? {
+            guard (0...1).contains(progress) else { return nil }
+            return driver.gazeReplay.attendedID(at: progress*duration)
+        }
         public func pose(at progress: Double) -> [Float] { driver.pose(at: progress*duration).values }
         public func description(at progress: Double) -> String {
             let seconds = floor(progress*duration*4)/4

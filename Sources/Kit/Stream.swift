@@ -209,6 +209,8 @@ extension Engine {
                 chunk = seconds
             case "--style":
                 p = try FaceStyle.applying(Data(contentsOf: URL(fileURLWithPath: args[i+1])), to: p)
+            case "--targets":
+                p.gazeTargets = try GazeSnapshot.read(Data(contentsOf: URL(fileURLWithPath: args[i+1])))
             case "--reactions":
                 p.reactionCues = try ReactionCue.read(Data(contentsOf: URL(fileURLWithPath: args[i+1])))
             case "--emotion":

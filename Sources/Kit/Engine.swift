@@ -124,8 +124,9 @@ public enum Engine {
     public static let outputExtension = "facetrack"
     public static let help = """
       bake <speech-info.json> [--arc-text <sentences.txt>] [--arc-language en|ja] [--emotion <name>] [--seed <number>] [--audio <mono-24k.wav>] [--targets <timeline.json>] [--reactions <events.json>] [--style <settings.facestyle>] --out <line.facetrack>
-      stream <chunks.jsonl|-> [--emotion <name>] [--seed <number>] [--reactions <events.json>] [--style <settings.facestyle>]
-      stream-profile <speech-info.json> [--chunk <seconds>] [--emotion <name>] [--seed <number>] [--reactions <events.json>] [--style <settings.facestyle>]
+      stream <chunks.jsonl|-> [--emotion <name>] [--seed <number>] [--targets <timeline.json>] [--reactions <events.json>] [--style <settings.facestyle>]
+      stream-profile <speech-info.json> [--chunk <seconds>] [--emotion <name>] [--seed <number>] [--targets <timeline.json>] [--reactions <events.json>] [--style <settings.facestyle>]
+      \(GazeCommand.usage)
       \(KanaTiming.usage)
       inspect <line.facetrack>
       convert <line.facetrack> --out <line.json|line.csv|line.gltf>

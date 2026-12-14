@@ -144,6 +144,7 @@ extension Engine {
     }
 
     public static func run(_ args: [String]) throws -> String {
+        if let verb = args.first, ["gaze-edit","gaze-export","gaze-review"].contains(verb) { return try GazeCommand.run(args) }
         if args.first == "style-edit" { return try FaceStyleHistory.run(Array(args.dropFirst())) }
         guard args.count >= 2 else { throw StudioError(help) }
         if args[0] == "stream" || args[0] == "stream-profile" { return try streamCommand(args) }

@@ -119,6 +119,8 @@ extension GazeController: Sendable {}
 /// A stream extends the overlays as timing arrives. See `ReactionReplay`.
 struct GazeReplay: Sendable {
     private(set) var frames: [[Float]?] = []
+    /// Cache the scheduler's ID alongside each pose. Zero means authored idle.
+    private var attended: [UInt32] = []
     private(set) var duration = 0.0
     private let snapshots: [GazeSnapshot]
     private var controller: GazeController?
@@ -161,13 +163,21 @@ struct GazeReplay: Sendable {
             var values = [Float](repeating: 0, count: 61)
             try controller.step(seconds: t-last, pose: &values)
             frames.append(controller.attendedID == nil ? nil : values)
+            attended.append(controller.attendedID ?? 0)
             last = t
         }
     }
-    func apply(at seconds: Double, to pose: inout Pose) {
-        guard !frames.isEmpty else { return }
+    private func sampleIndex(at seconds: Double) -> Int? {
+        guard !frames.isEmpty, seconds.isFinite, seconds >= 0 else { return nil }
         let tick = seconds >= duration - 0.0000005 ? frames.count-1 : Int((seconds*60).rounded())
-        guard let row = frames[min(frames.count-1,tick)] else { return }
+        return min(frames.count-1,tick)
+    }
+    func attendedID(at seconds: Double) -> UInt32? {
+        guard let i = sampleIndex(at:seconds), attended[i] != 0 else { return nil }
+        return attended[i]
+    }
+    func apply(at seconds: Double, to pose: inout Pose) {
+        guard let i = sampleIndex(at:seconds), let row = frames[i] else { return }
         for i in [8,9,20,21] { pose.values[i] = max(pose.values[i],row[i]) }
         for i in 10...17 { pose.values[i] = row[i] }
         for i in 52...60 { pose.values[i] = row[i] }
