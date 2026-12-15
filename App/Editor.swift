@@ -116,6 +116,7 @@ struct Editor: View {
     @State private var busy = false
     @State private var reference: ReferenceLane?
     @State private var referenceAudio = false
+    @State private var reviewingAlignment = false
     @AppStorage("metrics") private var showMetrics = true
     @AppStorage("hints") private var hints = true
 
@@ -194,6 +195,13 @@ struct Editor: View {
                 }
             }.padding(20).frame(width:550,height:500)
         }
+        .sheet(isPresented:$reviewingAlignment) {
+            if let reference {
+                AlignmentSheet(capture:reference.capture,project:document.project) { progress in
+                    seek.wrappedValue = progress
+                }
+            }
+        }
         .fileImporter(isPresented: $importing, allowedContentTypes: Engine.inputExtensions.map { UTType(filenameExtension: $0) ?? .data }) { result in
             do {
                 let url = try result.get()
@@ -269,6 +277,7 @@ struct Editor: View {
             Button("Reference Capture…", action: chooseReference)
             if let reference {
                 Text(reference.name)
+                Button("Review Alignment…") { playing = false; reviewingAlignment = true }
                 if reference.capture.speech != nil {
                     Toggle("Play the Capture's Audio", isOn: $referenceAudio)
                         .onChange(of: referenceAudio) { playing = false }

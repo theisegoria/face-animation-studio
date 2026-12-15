@@ -313,10 +313,11 @@ public enum CaptureCommand {
     capture-ranges <bundle.facecapture> [--range FIRST:LAST|words:FIRST:LAST|longest]
     capture-dump <bundle.facecapture> [--frames N]
     \(CaptureCompare.usage.trimmingCharacters(in: .whitespacesAndNewlines))
+    \(CaptureAlignment.usage.trimmingCharacters(in: .whitespacesAndNewlines))
     \(CaptureSet.usage.trimmingCharacters(in: .whitespacesAndNewlines))
     """
 
-    public static let names: Set<String> = ["import-capture", "capture-ranges", "capture-dump", "compare-capture", "capture-set"]
+    public static let names: Set<String> = ["import-capture", "capture-ranges", "capture-dump", "compare-capture", "align-capture", "capture-set"]
 
     static func options(_ arguments: ArraySlice<String>, accepted: Set<String>) throws -> [String: String] {
         var values = [String: String]()
@@ -332,6 +333,7 @@ public enum CaptureCommand {
 
     public static func run(_ arguments: [String]) throws -> String {
         if arguments.first == "compare-capture" { return try CaptureCompare.run(arguments) }
+        if arguments.first == "align-capture" { return try CaptureAlignment.run(arguments) }
         if arguments.first == "capture-set" { return try CaptureSet.run(arguments) }
         guard arguments.count >= 2 else { throw StudioError(usage) }
         let bundle = URL(fileURLWithPath: arguments[1]).absoluteURL.standardizedFileURL

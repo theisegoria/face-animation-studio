@@ -3,6 +3,7 @@ Examples/Arc.txt
 Examples/Attention.targets.json
 Examples/Closures.chunks.jsonl
 Examples/Closures.speech-info.json
+Examples/Delayed.facetrack
 Examples/Held.facecapture/frames.bin
 Examples/Held.facecapture/manifest.json
 Examples/Held.facecapture/words.json

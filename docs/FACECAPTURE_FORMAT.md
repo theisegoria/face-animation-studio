@@ -275,6 +275,52 @@ In the app, **Speech > Reference Capture…** shows the capture's jaw, funnel an
 the bake's, with the same numbers. A longer take is clipped to the line duration. A shorter take ends before the
 right edge. A comparison requires at least half a second in common.
 
+## Review alignment on reliable frames
+
+Use this review when a performance starts late, ends early or loses tracking. The ordinary **Reference** lane and `compare-capture` continue to report the original whole-line comparison. **Review Alignment…** opens a separate, read-only analysis. It changes neither track and adds no benchmark records.
+
+1. Open a project, then choose **Speech → Reference Capture…** and select [Held.facecapture](../Examples/Held.facecapture).
+2. Choose **Speech → Review Alignment…**. The default comparison uses the open project. Select **Choose Track…** and open [Delayed.facetrack](../Examples/Delayed.facetrack) for a reproducible timing check. **Use Project** returns to the project's bake.
+3. Read the signed offset and root-mean-square difference (RMS). Positive means the bake is late. In this synthetic case the bake is 83.33 ms late. Its jaw and mouth RMS falls from 0.10616 to zero when sampled five frames later.
+4. **Channels** lists the 27 jaw and mouth coefficients, with the largest original RMS first. **Words** shows the residuals in each timed word, using the same offset throughout. In project mode, **Go to Word** moves the playhead to the word's original start. For an external track, the column shows its source time in seconds.
+5. Select **Longest span**, **Frames** or **Words** to limit the investigation. Frame and word numbers are inclusive and start at zero. The selected range keeps its original clock. Use the full, untrimmed target when comparing part of a take.
+
+### Command line
+
+```sh
+cli=.build/release/face-animation
+take=Examples/Held.facecapture
+target=Examples/Delayed.facetrack
+"$cli" align-capture "$take" --track "$target" --require-offset
+"$cli" align-capture "$take" --track "$target" --range words:2:3 --json
+"$cli" align-capture "$take" --project Examples/Sample.faceproject --range longest --json
+```
+
+Supply exactly one of `--track` (FTRK or track JSON) or `--project` (including a project with saved history). The project path uses its current history revision. `--range` accepts the same `FIRST:LAST`, `words:FIRST:LAST` or `longest` notation as capture export. `--require-offset` fails when the review cannot identify one reliable offset. Without it, the report describes the limitation.
+
+**Copy Review JSON** and `--json` expose the same `face.capture-alignment.v1` report. Word indices and start/end times are included. Prompt text, recognized words, device details, file paths and capture identifiers are omitted. Timing and channel measurements can still reveal characteristics of a performance. Review them before sharing.
+
+### Which poses contribute
+
+Held poses are excluded first. Every other selected pose must be inside the target at every possible offset from −200 to +200 ms. For a given target duration, that requires a source time from 200 ms through the target duration minus 200 ms. The search evaluates 97 shifts, including both endpoints, in quarter-frame increments (1/240 s). The target channels are interpolated at each shifted time. Every score uses exactly the same source rows. A shift cannot improve its score by dropping a difficult edge.
+
+The five-second example has 301 frames. Tracking losses remove 35 held poses and the timing limits remove another 18, leaving 248 usable frames. Three of those bridge a short loss. The four word spans contribute 45, 25, 30 and 10 samples respectively. Each word uses the selected source times at or after its start and strictly before its end. Overlapping words can share samples. A word without a usable frame has no RMS value.
+
+The review withholds the signed offset and aligned measurements in four cases.
+
+| Outcome | Reason |
+| --- | --- |
+| `insufficientSupport` | Fewer than 31 usable samples or a span under half a second |
+| `limitedMotion` | In either track, no jaw or mouth channel spans 0.01 of its normalized range on the usable rows at zero offset |
+| `ambiguous` | Another candidate at least 50 ms away scores within the larger of 0.0001 RMS or 2% of the best RMS |
+| `atLimit` | The best match is on the search boundary, so the true offset could lie outside it |
+
+These are review heuristics. An apparent timing difference can also arise from different articulation. Where the search ran, the curve remains visible even if an offset was withheld. A dash means no estimate.
+
+### Synthetic check
+
+The included delayed track repeats the first pose for five extra frames and omits the final five, preserving the original duration. On this fixture the largest difference across 97 scores compared with an independent scalar calculation was below 4 × 10⁻¹⁶. In a separate test, perturbing only edge and held frames produced an ordinary jaw/mouth RMS of 0.07829 and a fixed-sample RMS of zero. Tests also cover early and late tracks, a repeated movement with multiple equal minima, a quiet phrase, very short support and exact boundary hits. These comparisons use synthetic samples. Timing accuracy on recorded performers remains unverified.
+
 ## Training set
 
 ```
