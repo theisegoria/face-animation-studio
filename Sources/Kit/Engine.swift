@@ -68,12 +68,16 @@ struct Speech: Codable {
     }()
 
     func validate() throws {
-        guard (prosody?.count ?? 0) <= 30_001 else { throw StudioError(Self.limits) }
+        try Self.validateProsody(prosody)
         try Self.validate(visemes: visemes, phones: phonemeTrack, after: (0, 0), held: (0, 0), duration: duration)
+        if let emotion, !Engine.emotions.contains(emotion) { throw StudioError("Unknown emotion \(emotion).") }
+    }
+
+    static func validateProsody(_ prosody: [Prosody]?) throws {
+        guard (prosody?.count ?? 0) <= 30_001 else { throw StudioError(Self.limits) }
         for frame in prosody ?? [] where !(0...1).contains(frame.energy) || !(0...1000).contains(frame.pitchHz) {
             throw StudioError("Prosody requires normalized energy and pitch in Hz.")
         }
-        if let emotion, !Engine.emotions.contains(emotion) { throw StudioError("Unknown emotion \(emotion).") }
     }
 
     private static let limits = "Use a line of 1 ms to 10 minutes and at most 50,000 segments per lane."
@@ -172,9 +176,11 @@ struct Performer {
 
     /// A line that grows as timing arrives. Every sample earlier than the received end time
     /// minus `FaceStream.lookAhead` already equals the sample of the finished line.
-    init(streaming project: Project) throws {
+    init(streaming project: Project, prosody: [Prosody]? = nil) throws {
         try Self.check(project)
+        try Speech.validateProsody(prosody)
         try self.init(checked: project)
+        speech.prosody = prosody
     }
 
     private static func check(_ project: Project) throws {

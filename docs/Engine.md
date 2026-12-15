@@ -69,7 +69,7 @@ var stream = FaceStream(project: project)
 let frames = try stream.append(info: chunkData, through: audioEndSeconds, final: isLast)
 ```
 
-Each append returns stable 60 Hz frames with `seconds` and 61 `values` in `FaceStream.channels` order. Each CLI reply is one JSON array, possibly empty. The stream retains the current line's timing history and uses lexical stress for prosody. The offline baker can additionally analyse a speech WAV. The compact C reader samples precomputed tracks.
+Each append returns stable 60 Hz frames with `seconds` and 61 `values` in `FaceStream.channels` order. Each CLI reply is one JSON array, possibly empty. By default the stream uses lexical stress. For precomputed audio features, include the **full line** of `prosody` in the first chunk's `info` object and omit it from later chunks. Each 20 ms entry uses `energy` in 0–1 and `pitchHz` in 0–1000. Supply at most 30,001 entries. Interpolation starts at line time zero and holds the last value at the end of a short track. Later replacements are rejected without consuming timing. `stream-profile` exercises this path whenever the speech-info file contains prosody.
 
 ### Latency bound
 
@@ -77,7 +77,7 @@ A sample is released once timing has arrived for 120 ms beyond it (`FaceStream.l
 
 - After an append with end time `through`, every sample earlier than `through − 120 ms` has been returned. The newest returned sample therefore trails `through` by at most 136.7 ms, the look-ahead plus one 60 Hz interval (`FaceStream.latencyBound`). The bound is reached when a sample falls exactly on the look-ahead edge.
 - A sample is returned by the first append whose `through` passes it by 120 ms. With chunks that cover at most C seconds, timing has arrived for at most 120 ms + C beyond a sample when it is released. The caller delays speech playback by 120 ms plus its own processing and delivery margin.
-- Every returned sample equals the offline bake of the finished line made with the same style, seed, reactions and gaze targets and no speech WAV. Later chunks never change a returned sample. Sentence intensity and audio prosody need the whole line and are not streamed.
+- Every returned sample equals the offline bake with the same style, seed, reactions, gaze targets and optional precomputed prosody. Later chunks never change a returned sample. Whole-sentence emotion analysis and extracting pitch from a WAV remain offline operations.
 
 A chunk holds whole segments. Each segment starts at or after the previous `through` and ends by the new one, so a long pause arrives as one chunk and its samples are released together. A rejected chunk leaves the stream unchanged and a corrected chunk can follow. `stream.through` and `stream.newest` report the received end time and the newest returned sample.
 

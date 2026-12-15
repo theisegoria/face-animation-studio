@@ -6,7 +6,8 @@ import Foundation
 /// Latency contract: after `append(info:through:)` returns, every 60 Hz sample earlier than
 /// `through - lookAhead` has been returned, so the newest returned sample trails `through`
 /// by at most `latencyBound`. Returned samples equal the offline bake of the finished line
-/// made with the same controls and lexical stress. The work per append depends on the new
+/// made with the same controls, lexical stress and optional line-wide prosody. After the
+/// first chunk supplies that immutable track, work per append depends on the new
 /// segments and samples only, not on how much of the line has already arrived.
 public struct FaceStream: Sendable {
     /// Timing that must have arrived beyond a sample before it is released, in seconds.
@@ -23,6 +24,7 @@ public struct FaceStream: Sendable {
     private struct Chunk: Decodable {
         let visemes: [Segment]
         let phonemeTrack: [Phoneme]
+        let prosody: [Prosody]?
     }
 
     private let project: Project
@@ -53,6 +55,7 @@ public struct FaceStream: Sendable {
     }
 
     /// Append a speech-chunk-info JSON payload, releasing stable samples in timestamp order.
+    /// Only the first payload may supply a precomputed 50 Hz `prosody` track for the full line.
     /// Pass the end time of received audio, including any trailing silence.
     /// A rejected chunk leaves the stream unchanged, so a corrected chunk can follow.
     public mutating func append(info: Data, through seconds: Double, final: Bool = false) throws -> [Frame] {
@@ -65,7 +68,10 @@ public struct FaceStream: Sendable {
               chunk.phonemeTrack.allSatisfy({ $0.start >= through - 0.00001 }) else {
             throw StudioError("Late timing data overlaps an earlier chunk.")
         }
-        var line = try driver ?? Performer(streaming: project)
+        guard driver == nil || chunk.prosody == nil else {
+            throw StudioError("Supply the complete prosody track on the first chunk only.")
+        }
+        var line = try driver ?? Performer(streaming: project, prosody: chunk.prosody)
         try line.checkExtension(visemes: chunk.visemes, phones: chunk.phonemeTrack, through: seconds)
         // Release the stored copy so the growing buffers stay uniquely referenced.
         driver = nil
@@ -115,7 +121,6 @@ extension FaceStream {
     public static func profile(line data: Data, project: Project = Project(), chunk: Double = 0.1) throws -> Profile {
         guard chunk.isFinite, (0.005...60).contains(chunk) else { throw StudioError("Use chunks of 0.005–60 seconds.") }
         var line = try JSONDecoder().decode(Speech.self, from: data)
-        line.prosody = nil
         line.emotion = nil
         try line.validate()
         var reference = parameters(project)
@@ -154,6 +159,7 @@ extension FaceStream {
         struct Payload: Encodable {
             let visemes: [Segment]
             let phonemeTrack: [Phoneme]
+            let prosody: [Prosody]?
         }
         var stream = FaceStream(project: project)
         var v = 0, p = 0, previous = 0.0, frame = 0
@@ -166,7 +172,8 @@ extension FaceStream {
             while vEnd < line.visemes.count, final || line.visemes[vEnd].end <= cut { vEnd += 1 }
             while pEnd < line.phonemeTrack.count, final || line.phonemeTrack[pEnd].end <= cut { pEnd += 1 }
             let payload = try encoder.encode(Payload(visemes: Array(line.visemes[v..<vEnd]),
-                                                      phonemeTrack: Array(line.phonemeTrack[p..<pEnd])))
+                                                      phonemeTrack: Array(line.phonemeTrack[p..<pEnd]),
+                                                      prosody: i == 0 ? line.prosody : nil))
             let start = DispatchTime.now().uptimeNanoseconds
             let batch = try stream.append(info: payload, through: cut, final: final)
             times.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9)

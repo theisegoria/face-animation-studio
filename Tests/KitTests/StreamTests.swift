@@ -41,7 +41,7 @@ throws -> [FaceStream.Frame] {
     while i < line.visemes.count {
         let j = min(line.visemes.count, i + max(1, chunk(index)))
         let part = Speech(duration: line.duration, visemes: Array(line.visemes[i..<j]),
-                          phonemeTrack: Array(line.phonemeTrack[i..<j]))
+                          phonemeTrack: Array(line.phonemeTrack[i..<j]), prosody: i == 0 ? line.prosody : nil)
         let final = j == line.visemes.count
         let through = final ? line.duration : line.visemes[j-1].end
         let batch = try stream.append(info: JSONEncoder().encode(part), through: through, final: final)
@@ -134,6 +134,38 @@ private func variants() -> [(String, Project)] {
           + String(format: "%.3f ms, longest chunk %.0f ms", holdBack * 1000, longest * 1000))
     #expect(FaceStream.latencyBound == 0.120 + 1.0/60)
     #expect(holdBack <= FaceStream.latencyBound + 1e-9 && holdBack > FaceStream.lookAhead)
+}
+
+@Test func precomputedProsodyUsesTheLineClockAcrossChunkBoundaries() throws {
+    var line = syntheticLine(seed: 18, segments: 32)
+    let project = variants()[3].1
+    let lexical = try streamed(line, project: project, chunk: { _ in 1 })
+    line.prosody = (0..<Int(ceil(line.duration * 50))).map {
+        Prosody(energy: Float($0 % 7) / 6, pitchHz: $0.isMultiple(of: 3) ? 210 : 0)
+    }
+    let frames = try streamed(line, project: project, chunk: { $0 % 4 + 1 })
+    #expect(frames != lexical)
+    try expectEqual(frames, project, line, "50 Hz features")
+    for span in [0.005, 0.13, 0.51, 60] {
+        let profile = try FaceStream.profile(line: JSONEncoder().encode(line), project: project, chunk: span)
+        #expect(profile.matchesOffline)
+        #expect(profile.largestHoldBack <= FaceStream.latencyBound + 1e-9)
+    }
+}
+
+@Test func streamingRejectsLateAndInvalidProsodyWithoutConsumingTiming() throws {
+    var stream = FaceStream()
+    func payload(_ energy: Float) throws -> Data {
+        try JSONEncoder().encode(Speech(duration: 1, visemes: [], phonemeTrack: [],
+                                        prosody: [Prosody(energy: energy, pitchHz: 200)]))
+    }
+    #expect(throws: StudioError.self) { try stream.append(info: payload(2), through: 0.3) }
+    #expect(stream.through == 0)
+    let first = try stream.append(info: payload(0.7), through: 0.3)
+    #expect(throws: StudioError.self) { try stream.append(info: payload(0), through: 1, final: true) }
+    #expect(stream.through == 0.3 && !stream.finished)
+    let last = try stream.append(info: Data(#"{"visemes":[],"phonemeTrack":[]}"#.utf8), through: 1, final: true)
+    try expectEqual(first + last, Project(), JSONDecoder().decode(Speech.self, from: payload(0.7)), "retry")
 }
 
 @Test func rejectedChunkLeavesTheStreamUsable() throws {
