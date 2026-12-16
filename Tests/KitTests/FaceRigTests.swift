@@ -336,3 +336,175 @@ func importedRigOffscreenFrames() throws {
 }
 
 #endif
+
+/// Small bent surface with a UV split, a collapsed triangle and a second material.
+/// Distinct marker bytes let these CPU tests check binding without decoding images.
+private func surfaceFixture(_ modify: (inout JSONObject) -> Void = { _ in }) throws -> Data {
+    var blob = Data()
+    var views = [JSONObject]()
+    func view<T>(_ values: [T], stride: Int? = nil) -> Int {
+        while !blob.count.isMultiple(of:4) { blob.append(0) }
+        let bytes = values.withUnsafeBytes { Data($0) }
+        var v: JSONObject = ["buffer":0, "byteOffset":blob.count, "byteLength":bytes.count]
+        if let stride { v["byteStride"] = stride }
+        views.append(v)
+        blob.append(bytes)
+        return views.count-1
+    }
+    let positions: [Float] = [0,0,0, 1,0,0, 0,1,0, 1,1,1, 1,0,0, 0,1,0]
+    let normals: [Float] = Array(repeating:[Float(0),0,1],count:6).flatMap { $0 }
+    let uvs: [UInt16] = [0,0,99,99, 65535,0,99,99, 0,65535,99,99,
+                         65535,65535,99,99, 32768,0,99,99, 0,32768,99,99]
+    let elements: [UInt8] = [0,1,2, 1,1,1, 4,3,5]
+    let deltas: [Float] = [0,0,0, 0,0,0, 0,0,0, 0,0,-1, 0,0,0, 0,0,0]
+    let accessors: [JSONObject] = [
+        ["bufferView":view(positions),"componentType":5126,"type":"VEC3","count":6],
+        ["bufferView":view(normals),"componentType":5126,"type":"VEC3","count":6],
+        ["bufferView":view(uvs,stride:8),"componentType":5123,"normalized":true,"type":"VEC2","count":6],
+        ["bufferView":view(elements),"componentType":5121,"type":"SCALAR","count":9],
+        ["bufferView":view(deltas),"componentType":5126,"type":"VEC3","count":6],
+        ["componentType":5126,"type":"VEC3","count":6]
+    ]
+    let image = view([11,22,33,44] as [UInt8])
+    let material: JSONObject = [
+        "name":"Skin", "normalTexture":["index":1],
+        "pbrMetallicRoughness":["baseColorFactor":[0.25,0.5,0.75,1.0],
+                               "baseColorTexture":["index":0],"metallicRoughnessTexture":["index":2]] as JSONObject
+    ]
+    let clear: JSONObject = ["name":"Cornea","alphaMode":"BLEND",
+                             "pbrMetallicRoughness":["baseColorFactor":[0.0,0.0,0.0,0.05]]]
+    let targets = FaceStyle.channels.map { ["POSITION":$0 == "jawOpen" ? 4 : 5] }
+    let face: JSONObject = ["attributes":["POSITION":0,"NORMAL":1,"TEXCOORD_0":2],
+                            "indices":3,"material":0,"targets":targets]
+    let eye: JSONObject = ["attributes":["POSITION":0],"indices":3,"material":1,"targets":targets]
+    let mesh: JSONObject = ["primitives":[face,eye],"extras":["targetNames":FaceStyle.channels]]
+    let images: [JSONObject] = [["uri":"data:image/png;base64,AQIDBA=="],
+                                ["uri":"data:image/jpeg;base64,BQYHCA=="],
+                                ["bufferView":image,"mimeType":"image/png"]]
+    var root: JSONObject = [
+        "asset":["version":"2.0"],"scenes":[["nodes":[0]]],"nodes":[["mesh":0]],"meshes":[mesh],
+        "buffers":[["byteLength":blob.count,"uri":"data:application/octet-stream;base64,"+blob.base64EncodedString()] as JSONObject],
+        "bufferViews":views,"accessors":accessors,"materials":[material,clear],
+        "textures":[["source":2],["source":1],["source":0]],"images":images
+    ]
+    modify(&root)
+    return try JSONSerialization.data(withJSONObject:root,options:[.sortedKeys])
+}
+
+@Test func rigSurfaceBindingsFollowExpandedTrianglesAndRetainDegenerates() throws {
+    #expect(MemoryLayout<Vertex>.stride == 48)
+    let rig = try FaceRig(data:surfaceFixture())
+    let mesh = try rig.mesh(Pose())
+    let surface = try #require(mesh.surface)
+    #expect(mesh.vertices.count == 18 && surface.uv.count == 18)
+    #expect(surface.parts.map(\.range) == [0..<9,9..<18])
+    let skin = surface.parts[0], eye = surface.parts[1]
+    #expect(skin.name == "Skin" && !skin.blended && skin.factor == [0.25,0.5,0.75,1])
+    #expect(skin.baseColor == Data([11,22,33,44]) && skin.normal == Data([5,6,7,8]))
+    #expect(skin.roughness == Data([1,2,3,4]))
+    #expect(eye.name == "Cornea" && eye.blended && eye.factor.w == 0.05 && eye.baseColor == nil)
+    #expect(surface.uv[0] == [0,0] && surface.uv[1] == [1,0] && surface.uv[2] == [0,1])
+    #expect(surface.uv[3...5].allSatisfy { $0 == [1,0] })
+    #expect(surface.uv[6] == [Float(32768)/65535,0] && surface.uv[7] == [1,1])
+    #expect(surface.uv[9...].allSatisfy { $0 == .zero })
+    #expect(mesh.vertices[0].color == [1,1,1])
+    let seam = mesh.vertices[1].normal
+    #expect(simd_distance(seam,simd_normalize(Point(-1,-1,2))) < 1e-6)
+    #expect(mesh.vertices[6].normal == seam && mesh.vertices[10].normal == [0,0,1])
+    var pose = Pose()
+    let jaw = try #require(FaceStyle.channels.firstIndex(of:"jawOpen"))
+    pose.values[jaw] = 1
+    let moved = try rig.mesh(pose)
+    #expect(moved.surface === surface && moved.vertices.count == mesh.vertices.count)
+    #expect(moved.vertices[1].normal == [0,0,1])
+    #expect(moved.vertices[7].position != mesh.vertices[7].position)
+    #expect(try FaceRig(data:grid()).mesh(Pose()).surface == nil)
+}
+
+@Test func rigSurfaceRejectsInvalidUVAndTextureReferences() throws {
+    let invalid: [(inout JSONObject)->Void] = [
+        { $0["textures"] = [["source":Int.max]] },
+        { $0["textures"] = [["source":9],["source":1],["source":0]] },
+        { $0["images"] = [["uri":"file:///private/unavailable.png"]] },
+        { $0["images"] = [["uri":"data:image/png;base64,!!"],["uri":"data:image/jpeg;base64,AQID"],["uri":"data:image/png;base64,AA=="]] },
+        { root in
+            var material = root["materials"] as! [JSONObject]
+            material[0]["normalTexture"] = ["index":-1]
+            root["materials"] = material
+        }
+    ]
+    for edit in invalid {
+        let data = try surfaceFixture(edit)
+        #expect(throws:StudioError.self) { try FaceRig(data:data) }
+    }
+    let failures: [JSONObject] = [["count":Int.max],["type":"VEC4"],["byteOffset":Int.max],
+                                   ["normalized":false],["bufferView":Int.max],["componentType":5125]]
+    for failure in failures {
+        let data = try surfaceFixture { root in
+            var accessors = root["accessors"] as! [JSONObject]
+            for (key,value) in failure { accessors[2][key] = value }
+            root["accessors"] = accessors
+        }
+        #expect(throws:StudioError.self) { try FaceRig(data:data) }
+    }
+}
+
+@Test func rigSurfaceFloatUVsAndAnimatedRoundTrip() throws {
+    func fixture(_ value: Float) throws -> Data {
+        try surfaceFixture { root in
+            let packed: [Float] = [value,0.5, 1,0, 0,1, 1,1, 0,1, 1,1]
+            var buffers = root["buffers"] as! [JSONObject]
+            let prefix = "data:application/octet-stream;base64,"
+            let bytes = packed.withUnsafeBytes { Data($0) }
+            buffers.append(["byteLength":bytes.count,"uri":prefix+bytes.base64EncodedString()])
+            var views = root["bufferViews"] as! [JSONObject]
+            views[2] = ["buffer":1,"byteLength":bytes.count]
+            var accessors = root["accessors"] as! [JSONObject]
+            accessors[2] = ["bufferView":2,"componentType":5126,"type":"VEC2","count":6]
+            root["buffers"] = buffers
+            root["bufferViews"] = views
+            root["accessors"] = accessors
+        }
+    }
+    let rig = try FaceRig(data:fixture(-0.25))
+    let first = try #require(try rig.mesh(Pose()).surface)
+    #expect(first.uv[0] == [-0.25,0.5])
+    let animated = try rig.animated(Track(Performer(Project())))
+    let second = try #require(try FaceRig(data:animated).mesh(Pose()).surface)
+    #expect(first.uv == second.uv)
+    #expect(first.parts[0].baseColor == second.parts[0].baseColor)
+    for value: Float in [.nan,.infinity,-.infinity] {
+        let data = try fixture(value)
+        #expect(throws:StudioError.self) { try FaceRig(data:data) }
+    }
+}
+
+@Test func rigSurfaceUnsupportedMappingFallsBackToLegacyGeometry() throws {
+    let data = try surfaceFixture { root in
+        var materials = root["materials"] as! [JSONObject]
+        var pbr = materials[0]["pbrMetallicRoughness"] as! JSONObject
+        pbr["baseColorTexture"] = ["index":0,"texCoord":1]
+        pbr["metallicRoughnessTexture"] = ["index":2,
+            "extensions":["KHR_texture_transform":["offset":[1,0]]]] as JSONObject
+        materials[0]["pbrMetallicRoughness"] = pbr
+        materials[0]["normalTexture"] = nil
+        root["materials"] = materials
+    }
+    let mesh = try FaceRig(data:data).mesh(Pose())
+    #expect(mesh.surface == nil)
+    #expect(mesh.vertices.count == 12)
+    #expect(mesh.vertices[0].color == [0.25,0.5,0.75])
+}
+
+@Test func rigSurfaceS11() throws {
+    let rig = try FaceRig(contentsOf:examples.appendingPathComponent("S11.glb"))
+    let mesh = try rig.mesh(Pose())
+    let surface = try #require(mesh.surface)
+    #expect(mesh.vertices.count == 187494)
+    #expect(surface.uv.count == mesh.vertices.count)
+    #expect(surface.parts.map(\.name) == ["Head_Skin","Eye_L","Eye_R","Teeth","Cornea_L","Cornea_R"])
+    #expect(surface.parts.filter(\.blended).count == 2)
+    #expect(surface.parts[0].roughness != nil)
+    #expect(surface.parts.prefix(4).allSatisfy { $0.baseColor != nil && $0.normal != nil })
+    #expect(mesh.vertices.allSatisfy { abs(simd_length($0.normal)-1) < 0.0001 })
+}

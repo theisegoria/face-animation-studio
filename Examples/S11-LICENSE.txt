@@ -1,0 +1,63 @@
+FaceNinja S-11 sample head
+
+Sample head S-11 by FaceNinja (https://faceninja.net/), licensed under
+Creative Commons Attribution 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+S-11 depicts a fictional adult. Do not present the sample as a real,
+identifiable person. No endorsement by FaceNinja is implied.
+
+Source
+FaceNinja, Synthetic MetaHuman Sample Heads, S-11, ARKit GLB
+https://huggingface.co/datasets/faceninjahq/sample-heads
+Revision 4b3804cf57f69fdeacd3a73899f26d7bddda4155
+https://huggingface.co/datasets/faceninjahq/sample-heads/blob/4b3804cf57f69fdeacd3a73899f26d7bddda4155/heads/S-11/downloads/FaceNinja-sample-S-11-glb-arkit.glb
+
+The open dataset licence applies to this sample.
+https://huggingface.co/datasets/faceninjahq/sample-heads/blob/4b3804cf57f69fdeacd3a73899f26d7bddda4155/LICENSE
+
+Changes for Face Animation Studio
+The compact GLB uses sparse storage where it saves space. It retains
+the original vertex order, topology, UVs, base normals and all 52
+position targets exactly. Morph normal deltas were omitted. The skin
+normal map was reduced from 4096 x 4096 to 2048 x 2048 by averaging
+each 2 x 2 block of signed tangent-space vectors and renormalising.
+The other nine image files are unchanged. Grayscale vertex tints add
+interior shading to the teeth and tongue. Source, attribution, licence
+and modification notes are also embedded in the GLB.
+
+Keep this credit, source link and licence link when redistributing
+the sample or an adaptation. Identify any further changes. The sample
+retains its CC BY 4.0 licence separately from the application code.
+
+Checksums (SHA-256)
+Original FaceNinja-sample-S-11-glb-arkit.glb, 100691920 bytes
+a58438cfd40ebba5c0900f27a08ba071811086d66947a6d076833035180faf0f
+Compact S11.glb, 43735440 bytes
+8a840334c0165b58b837ec1a7517e6a93ebca4f316959347ec5084812c9cb441
+
+Publisher's licence text
+Creative Commons Attribution 4.0 International
+
+This dataset is licensed under CC BY 4.0.
+
+  https://creativecommons.org/licenses/by/4.0/
+  https://creativecommons.org/licenses/by/4.0/legalcode
+
+Credit: FaceNinja (https://faceninja.net/)
+
+You are free to share and adapt the material, including commercially, if you
+give appropriate credit, provide a link to the licence, and indicate if
+changes were made.
+
+Suggested credit:
+"Sample head by FaceNinja (https://faceninja.net/), CC BY 4.0."
+
+The people shown are fictional. The source photographs do not depict a real
+person, and the heads are not a likeness of anyone. Do not present a sample
+as a real, identifiable person.
+
+Using MetaHuman assets in Unreal Engine remains subject to Epic Games' own
+licence terms for MetaHuman. ARKit is a trademark of Apple Inc. MetaHuman
+and Unreal Engine are trademarks of Epic Games, Inc.

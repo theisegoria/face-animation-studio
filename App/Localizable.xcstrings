@@ -146,6 +146,7 @@
     "Allow": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Allow"}},"ja":{"stringUnit":{"state":"needs_review","value":"許可"}}}},
     "Accept": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Accept"}},"ja":{"stringUnit":{"state":"needs_review","value":"受信"}}}},
     "Handoff from Face Capture: scan this code on the iPhone to send \"%@\".": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Handoff from Face Capture: scan this code on the iPhone to send \"%@\"."}},"ja":{"stringUnit":{"state":"needs_review","value":"Face Captureからの引き継ぎです。iPhoneでこのコードをスキャンして「%@」を送信してください。"}}}},
+    "Try Textured Bust · S-11": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Try Textured Bust · S-11"}},"ja":{"stringUnit":{"state":"translated","value":"テクスチャ付きの胸像を試す · S-11"}}}},
     "Try Sorrel": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Try Sorrel"}},"ja":{"stringUnit":{"state":"needs_review","value":"ソレルを試す"}}}},
     "Animated Rig…": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"needs_review","value":"Animated Rig…"}},"ja":{"stringUnit":{"state":"needs_review","value":"リグのアニメーション…"}}}},
     "Mask Animation…": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"needs_review","value":"Mask Animation…"}},"ja":{"stringUnit":{"state":"needs_review","value":"マスクのアニメーション…"}}}},

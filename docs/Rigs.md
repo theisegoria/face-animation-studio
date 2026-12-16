@@ -1,5 +1,29 @@
 # Animate a local morph rig
 
+## Inspect the textured bust
+
+Open the [sample line](../Examples/Sample.faceproject) and choose **Morph Rig → Try Textured Bust · S-11** in the editor. The same menu is available when reviewing a captured take. Use **Schematic** to isolate motion as black lines on white and **3D Rig** to check eyelid closures, cheek movement, gaze and lip contact. Drag to orbit and use the zoom slider for close inspection. Removing the rig restores the procedural 3D mask.
+
+[FaceNinja](https://faceninja.net/) created S-11, a fictional adult. This [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) adaptation contains 32,211 vertices and 62,498 triangles in six parts. It includes a head, neck, shoulders, two eyes, two transparent corneas and a mouth interior. There is no hair mesh. The neck and shoulders follow the head as one rigid node. Examine contacts during fast changes in speech, especially combinations of jaw and tongue shapes. There is no collision solver.
+
+The [compact example](../Examples/S11.glb) retains the 4K skin colour map. The [asset notice](../Examples/S11-LICENSE.txt) describes the original data, the 2K normal map, the mouth shading and the sparse storage of the 52 position targets. Animated exports retain the asset credit. Credit FaceNinja and include the licence link and changes when redistributing a derivative.
+
+From the repository root, run this example to create a 96-frame clip and reopen it with the same reader.
+
+```sh
+cli=.build/release/face-animation
+work=$(mktemp -d)
+"$cli" rig-info Examples/S11.glb
+"$cli" bake Examples/Prosody.speech-info.json --rig Examples/S11.glb --out "$work/Prosody.gltf"
+"$cli" rig-info "$work/Prosody.gltf"
+```
+
+The clip occupies about 56 MiB. The reader accepts files up to 64 MiB. A long embedded glTF can exceed that limit. For longer clips, use a separate track and bind the model once in your engine.
+
+Maintainers can reproduce the asset from the specific GLB linked in the notice using `python3 script/prepare_s11.py ORIGINAL.glb NEW.glb`. To compare the source, the included model and the exported Prosody clip, run `python3 script/check_s11.py ORIGINAL.glb Examples/S11.glb "$work/Prosody.gltf"`. The checks compare all 312 position arrays, indices, UVs, normals and nine unchanged texture files. The optional scripts use the Python 3.10+ standard library. Running the app and CLI requires no Python or network access.
+
+## Other rigs
+
 Open a line and choose **Morph Rig → Try Sorrel**. Drag on the face to check the eyelids and the mouth in profile. The [Sorrel mesh](../Examples/Sorrel.gltf) includes swept hair, a brass pin pair, a high collar, separate lids and irises, articulated lips, teeth and a tongue. The left and right names refer to the character's own sides. Select **Export → Animated Rig…** to save the active performance as glTF.
 
 Open a line, choose **Morph Rig → Try Channel Grid** and scrub the playhead. Each of the 52 tiles rises with one facial weight. The [grid](../Examples/RigGrid.gltf) is an original diagnostic mesh with sparse deltas, interleaved colour and position data, and deliberately reversed target order. Its last target, `gridOffset`, stays at 0.25. This makes a mapping error visible without a character, camera or recording.
@@ -72,7 +96,8 @@ The reader implements a bounded subset of [glTF 2.0](https://registry.khronos.or
 - The default scene must contain exactly one reachable, unskinned mesh node with all 52 case-sensitive names in `mesh.extras.targetNames`. This naming convention is optional in general glTF files. Use 52–128 unique names, each at most 128 UTF-8 bytes. Each primitive needs the same complete target list.
 - Use triangle primitives with Float32 VEC3 base and delta `POSITION` attributes. Dense, strided and sparse accessors work. Indices are optional unsigned 8-, 16- or 32-bit scalars. Limits are 64 primitives, 200,000 triangles and 4 million vertex–target pairs summed across the mesh. With 52 targets that allows 76,923 vertices.
 - Give the mesh node separate translation, rotation and scale components. Ancestors may also use static matrices. Put the local origin at the intended rotation pivot. Head angles compose as the rest rotation times Z × Y × X. Extra weights use node defaults, then mesh defaults, then zero. The 52 animated weights are absolute.
-- The viewport fits the selected mesh to frame. It rebuilds face normals and uses a flat material tint plus averaged `COLOR_0` values. Textures, other nodes and existing clips pass through export without being previewed. Dense morphing runs on the CPU and Metal draws the resulting triangles. Heavy rigs can drop preview frames.
+- With supported maps the viewport recomputes smooth normals after deformation. It uses embedded PNG or JPEG textures with `TEXCOORD_0`, sRGB base colour, tangent-space normals, green-channel roughness, vertex colours and an alpha-blended pass for transparent surfaces. Maps are limited to 4096 pixels per side and 48 megapixels total. The decoder never resolves external files. Untextured rigs keep the flat vertex-colour path.
+- The preview uses studio lighting. It does not reproduce all glTF material extensions, alternative UV sets, texture transforms, other nodes or existing animation clips. Original assets pass through export. Morphing runs on the CPU and Metal draws the resulting triangles. Large rigs can drop preview frames.
 - Export appends LINEAR weights and quaternion rotation for that node only. Existing buffers and clip indices retain their order. The last key lands at the line end. If two times coincide at Float32 precision, the later pose wins. Select the last clip in the receiving tool. Embedding GLB data as base64 and adding a clip can push the output over the input size limit.
 
 ## Portable runtime

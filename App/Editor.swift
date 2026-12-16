@@ -28,6 +28,11 @@ struct MorphRigMenu: View {
         Menu("Morph Rig",systemImage:"cube") {
             Button("Open Morph Rig…") { chooseRig() }
                 .keyboardShortcut("r",modifiers:[.command,.shift])
+            Button("Try Textured Bust · S-11") {
+                if let example = Bundle.main.url(forResource: "S11", withExtension: "glb") {
+                    attachRig(example, zoom: 1.22)
+                }
+            }.disabled(Bundle.main.url(forResource: "S11", withExtension: "glb") == nil)
             Button("Try Sorrel") {
                 if let example = Bundle.main.url(forResource:"Sorrel",withExtension:"gltf") {
                     attachRig(example,zoom:1.36)

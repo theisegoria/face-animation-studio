@@ -25,6 +25,9 @@ public final class FaceRig: Sendable, Equatable {
     private let samples: [[(Int,Point)]]
     private let indices: [Int]
     private let colors: [Point]
+    private let surface: RigSurface?
+    private let vertexColors: [Point]
+    private let normalGroups: [Int]
 
     public convenience init(contentsOf url: URL) throws {
         guard url.isFileURL else { throw RigFile.malformed }
@@ -109,6 +112,7 @@ public final class FaceRig: Sendable, Equatable {
         let trs = try transform(node)
         var base = [Point](), indices = [Int](), colors = [Point]()
         var samples = [[(Int,Point)]](repeating:[],count:names.count)
+        var parts = [RigSurface.Part](), images = RigFile.ImageCache()
         for primitive in model.primitives {
             try Task.checkCancellation()
             guard (primitive.mode ?? 4) == 4,let position = primitive.attributes["POSITION"],
@@ -121,13 +125,25 @@ public final class FaceRig: Sendable, Equatable {
             let triangles = try input.triangles(primitive.indices,vertices:xyz.count)
             guard indices.count+triangles.count <= 600_000 else { throw RigFile.malformed }
             var tint = Point(repeating:0.75)
-            if let material = primitive.material {
-                guard let materials = file.materials,materials.indices.contains(material) else { throw RigFile.malformed }
-                if let rgba = materials[material].pbrMetallicRoughness?.baseColorFactor {
+            var material: RigFile.Material?
+            var factor = SIMD4<Float>(repeating:1)
+            if let id = primitive.material {
+                guard let materials = file.materials,materials.indices.contains(id) else { throw RigFile.malformed }
+                material = materials[id]
+                if let rgba = material?.pbrMetallicRoughness?.baseColorFactor {
                     guard rgba.count == 4,rgba.allSatisfy({ (0...1).contains($0) }) else { throw RigFile.malformed }
                     tint = Point(rgba[0],rgba[1],rgba[2])
+                    factor = SIMD4(tint,rgba[3])
                 }
             }
+            let pbr = material?.pbrMetallicRoughness
+            let hasUV = primitive.attributes["TEXCOORD_0"] != nil
+            let range = indices.count..<(indices.count+triangles.count)
+            parts.append(try RigSurface.Part(range:range,
+                baseColor:images.resolve(pbr?.baseColorTexture,in:input,hasUV:hasUV),
+                normal:images.resolve(material?.normalTexture,in:input,hasUV:hasUV),
+                roughness:images.resolve(pbr?.metallicRoughnessTexture,in:input,hasUV:hasUV),
+                factor:factor,name:material?.name ?? "",blended:material?.alphaMode == "BLEND"))
             let painted = try primitive.attributes["COLOR_0"].map { try input.points($0,count:xyz.count,color:true) }
             for i in stride(from:0,to:triangles.count,by:3) {
                 let a = triangles[i], b = triangles[i+1], c = triangles[i+2]
@@ -144,6 +160,46 @@ public final class FaceRig: Sendable, Equatable {
                 let deltas = try input.points(accessor,count:xyz.count)
                 for i in deltas.indices where deltas[i] != .zero { samples[slot].append((offset+i,deltas[i])) }
             }
+        }
+        if parts.contains(where:{ $0.baseColor != nil || $0.normal != nil || $0.roughness != nil }) {
+            // Build attributes once. Matching authored normals across a UV seam
+            // share a smooth normal, while hard edges and parts stay separate.
+            struct Seam: Hashable { let point, normal: Point }
+            var uv = [SIMD2<Float>]()
+            var painted = [Point]()
+            var groups = [Int]()
+            uv.reserveCapacity(indices.count)
+            painted.reserveCapacity(base.count)
+            groups.reserveCapacity(base.count)
+            for (primitive,part) in zip(model.primitives,parts) {
+                try Task.checkCancellation()
+                guard let position = primitive.attributes["POSITION"] else { throw RigFile.malformed }
+                let count = file.accessors[position].count
+                let offset = groups.count
+                if let id = primitive.attributes["TEXCOORD_0"] {
+                    let coords = try input.texcoords(id,count:count)
+                    for index in indices[part.range] { uv.append(coords[index-offset]) }
+                } else { uv += repeatElement(.zero,count:part.range.count) }
+                if let id = primitive.attributes["COLOR_0"] {
+                    painted += try input.points(id,count:count,color:true)
+                } else { painted += repeatElement(Point(repeating:1),count:count) }
+                if let id = primitive.attributes["NORMAL"] {
+                    let normals = try input.points(id,count:count)
+                    var unique = [Seam:Int]()
+                    for i in 0..<count {
+                        let key = Seam(point:base[offset+i],normal:normals[i])
+                        if let match = unique[key] { groups.append(match) }
+                        else { unique[key] = offset+i; groups.append(offset+i) }
+                    }
+                } else { groups += offset..<(offset+count) }
+            }
+            surface = RigSurface(uv:uv,parts:parts)
+            vertexColors = painted
+            normalGroups = groups
+        } else {
+            surface = nil
+            vertexColors = []
+            normalGroups = []
         }
         let world = ancestor*trs.matrix
         var lo = Point(repeating:.infinity),hi = Point(repeating:-.infinity)
@@ -206,6 +262,7 @@ public final class FaceRig: Sendable, Equatable {
 
     func mesh(_ pose: Pose) throws -> Mesh {
         let points = try posed(pose).map { ($0-center)*zoom }
+        if let surface { return try shaded(points,surface:surface) }
         var output = Mesh()
         for (i,c) in colors.enumerated() {
             if i.isMultiple(of:2048) { try Task.checkCancellation() }
@@ -214,6 +271,38 @@ public final class FaceRig: Sendable, Equatable {
         }
         guard !output.vertices.isEmpty else { throw StudioError("The rig has no visible surface.") }
         return output
+    }
+
+    /// Reconstruct area-weighted normals after all morphs and transforms.
+    /// A collapsed triangle still occupies three slots so the renderer can
+    /// keep its immutable UV and draw buffers across every expression.
+    private func shaded(_ points: [Point], surface: RigSurface) throws -> Mesh {
+        var groups = normalGroups
+        for i in points.indices {
+            let p = points[i]
+            guard p.x.isFinite, p.y.isFinite, p.z.isFinite else { throw RigFile.malformed }
+            if groups[i] != i && points[groups[i]] != p { groups[i] = i }
+        }
+        var normals = [Point](repeating:.zero,count:points.count)
+        for j in stride(from:0,to:indices.count,by:3) {
+            if j.isMultiple(of:6144) { try Task.checkCancellation() }
+            let a = indices[j], b = indices[j+1], c = indices[j+2]
+            let normal = simd_cross(points[b]-points[a],points[c]-points[a])
+            normals[groups[a]] += normal
+            normals[groups[b]] += normal
+            normals[groups[c]] += normal
+        }
+        for i in normals.indices where groups[i] == i {
+            let length = simd_length(normals[i])
+            guard length.isFinite else { throw RigFile.malformed }
+            normals[i] = length > 0 ? normals[i]/length : Point(0,0,1)
+        }
+        var vertices = [Vertex]()
+        vertices.reserveCapacity(indices.count)
+        for i in indices {
+            vertices.append(Vertex(position:points[i],normal:normals[groups[i]],color:vertexColors[i]))
+        }
+        return Mesh(vertices:vertices,surface:surface)
     }
 }
 

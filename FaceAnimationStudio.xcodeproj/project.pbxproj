@@ -18,6 +18,7 @@
 		0EF484E116A342BE0127EFF9 /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 705048B432A58B1A03D58A34 /* Engine.swift */; };
 		0FBB92D4AE28EAF5B95446DD /* libCompanionLink.a in Frameworks */ = {isa = PBXBuildFile; fileRef = FE927F13707EEB7AC564640A /* libCompanionLink.a */; };
 		0FDBA92DD62E62FABB6EF1B4 /* libCompanionLink.a in Frameworks */ = {isa = PBXBuildFile; fileRef = FE927F13707EEB7AC564640A /* libCompanionLink.a */; };
+		1205D0D9D1C0CBEBE5D639C4 /* S11.glb in Resources */ = {isa = PBXBuildFile; fileRef = 4B14A828B40D81878012B8E6 /* S11.glb */; };
 		179132F8FC0983CAAA0AFF2F /* libCompanionFormat.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 45DD36FC889DC91292DEC6C6 /* libCompanionFormat.a */; };
 		1A17C8C90285583C6BB4E8BA /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E446589ABEB9DAB48ACC7F5 /* Studio.swift */; };
 		1C7DFE25FD71EDA3B4E2B116 /* GazeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1BF82A6841AD6972200A983 /* GazeTests.swift */; };
@@ -50,6 +51,8 @@
 		6026E038B76E2D66A6C7C10A /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2C76F7623C866D8E898E66 /* Workspace.swift */; };
 		60F3DD7C1E993E4E6ABEEDD2 /* RigGrid.gltf in Resources */ = {isa = PBXBuildFile; fileRef = BEC13C3B1DF23666D3EB6221 /* RigGrid.gltf */; };
 		62BC179D352BDC1EB8B7B6A8 /* AlignmentSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FC6D156B7AA997A8A84C9A5 /* AlignmentSheet.swift */; };
+		630E364D08B358168C02AC02 /* S11-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 8442DDA3F90E12215AB18694 /* S11-LICENSE.txt */; };
+		638CED499939A3CA8BAD47EC /* RigMaterials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC4C07609ED7FDEE93E2B0F /* RigMaterials.swift */; };
 		662979B9FD91809834CAA32B /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD51484019C0FBB2CE093391 /* main.swift */; };
 		67F14C787C6744E65AB26AF0 /* ReferenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52814FED08143EEF230715C2 /* ReferenceTests.swift */; };
 		694F94244D48FE79D047D97D /* KanaTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70151CEA8925AA54B53E8ACE /* KanaTiming.swift */; };
@@ -244,6 +247,7 @@
 		2070BE2F8281EB813223394A /* Prosody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Prosody.swift; sourceTree = "<group>"; };
 		2233A4645766AE1C8F783D4E /* Types.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Types.swift; sourceTree = "<group>"; };
 		226A441DD8B570563814F61C /* GazeEditingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GazeEditingTests.swift; sourceTree = "<group>"; };
+		23E0D3E8DF8693B06768B418 /* release-links.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "release-links.txt"; sourceTree = "<group>"; };
 		254450555E70B9B0B4F1E4D4 /* CaptureAlignmentCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureAlignmentCommand.swift; sourceTree = "<group>"; };
 		254F932CD9B8859A7AD12C1B /* Gaze.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Gaze.md; sourceTree = "<group>"; };
 		261EFDEEDD7EF9E79EDC9024 /* CaptureCompareTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureCompareTests.swift; sourceTree = "<group>"; };
@@ -265,7 +269,9 @@
 		45DD36FC889DC91292DEC6C6 /* libCompanionFormat.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libCompanionFormat.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		4A8C1646C01D8F6CAE5FAFEC /* CaptureRangeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureRangeTests.swift; sourceTree = "<group>"; };
 		4AECABEC8693C65F70A674DD /* KanaControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KanaControls.swift; sourceTree = "<group>"; };
+		4B14A828B40D81878012B8E6 /* S11.glb */ = {isa = PBXFileReference; path = S11.glb; sourceTree = "<group>"; };
 		4BACBD6B006E14CC2D7F554C /* ReactionControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionControls.swift; sourceTree = "<group>"; };
+		4BC4C07609ED7FDEE93E2B0F /* RigMaterials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RigMaterials.swift; sourceTree = "<group>"; };
 		4C14E39850A5D5E2A901DEFB /* build_and_run.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = build_and_run.sh; sourceTree = "<group>"; };
 		4E7F9A29056D7470C3EB63A2 /* CaptureManifest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureManifest.swift; sourceTree = "<group>"; };
 		51C50823E2A96AF5BE0527EC /* check_link.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = check_link.sh; sourceTree = "<group>"; };
@@ -300,6 +306,7 @@
 		80E88E92FD26469C77F18BDB /* GazeTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GazeTimeline.swift; sourceTree = "<group>"; };
 		82B960DF37ECBD79BEE0F66F /* test.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = test.sh; sourceTree = "<group>"; };
 		82C5D42719C7BBD43652AE2F /* LinkSecrets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkSecrets.swift; sourceTree = "<group>"; };
+		8442DDA3F90E12215AB18694 /* S11-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "S11-LICENSE.txt"; sourceTree = "<group>"; };
 		856914E8507F9EB3AEF41E73 /* Version-0.2.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "Version-0.2.md"; sourceTree = "<group>"; };
 		85CB7165513E6BA19E5DAD8F /* HistoryCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryCommand.swift; sourceTree = "<group>"; };
 		860F8C84D494F7FC1E3D15DE /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
@@ -512,6 +519,7 @@
 				51C50823E2A96AF5BE0527EC /* check_link.sh */,
 				F9CDF603B8281BD053D78BC4 /* companion-link-1.0.sha256 */,
 				12B5D13D761FDD6BFB36D9A3 /* release-files.txt */,
+				23E0D3E8DF8693B06768B418 /* release-links.txt */,
 				E2F6E1080CF35E6E37434498 /* release-payload.sh */,
 				B93FE7EDDC362DDF3E2824BD /* release-xcode.sh */,
 				2FCC4CFE0A5ECBF45E5DC31F /* release.sh */,
@@ -545,6 +553,7 @@
 				9451CAB0D079F619BAFB7330 /* Localizable.xcstrings */,
 				9578FE6E611E6F5218B18B44 /* Performance.swift */,
 				4BACBD6B006E14CC2D7F554C /* ReactionControls.swift */,
+				4BC4C07609ED7FDEE93E2B0F /* RigMaterials.swift */,
 				8812AC8A36686E8408967495 /* Scene.metal */,
 				1F92E4E4BF001B4377B94FF0 /* StudioApp.swift */,
 				3DC33E3375DCCF396EE0A36D /* StudioDocument.swift */,
@@ -633,6 +642,8 @@
 				9A9C94F58B2FD74EBA7F808E /* Reactions.json */,
 				01C881792750C798C5086FAC /* receiver.c */,
 				BEC13C3B1DF23666D3EB6221 /* RigGrid.gltf */,
+				8442DDA3F90E12215AB18694 /* S11-LICENSE.txt */,
+				4B14A828B40D81878012B8E6 /* S11.glb */,
 				028AF87E2DE4E9CECDE2DDCB /* Sample.faceproject */,
 				DC597B0745179C5301DA045E /* Silent.json */,
 				0B48B1D98E50EC2BA7972155 /* Sorrel.gltf */,
@@ -955,6 +966,8 @@
 				E423B756B2DE817888F6FA42 /* Localizable.xcstrings in Resources */,
 				60F3DD7C1E993E4E6ABEEDD2 /* RigGrid.gltf in Resources */,
 				D37EE00491CAFFF4D3C58F61 /* Runtime in Resources */,
+				630E364D08B358168C02AC02 /* S11-LICENSE.txt in Resources */,
+				1205D0D9D1C0CBEBE5D639C4 /* S11.glb in Resources */,
 				0427BA91D059B03FEBEE67AA /* Sorrel.gltf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1035,6 +1048,7 @@
 				70240C43FB4DA4F6E5CA7F22 /* KanaControls.swift in Sources */,
 				08C97DF7981F1C815C050F86 /* Performance.swift in Sources */,
 				FF9354D1AD5A688AE3DC24D8 /* ReactionControls.swift in Sources */,
+				638CED499939A3CA8BAD47EC /* RigMaterials.swift in Sources */,
 				77BC401284262782838320E2 /* Scene.metal in Sources */,
 				027A836F036F344FC515C6AC /* StudioApp.swift in Sources */,
 				FA41D8EE98E3209086C2C086 /* StudioDocument.swift in Sources */,

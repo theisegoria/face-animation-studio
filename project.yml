@@ -43,6 +43,10 @@ targets:
         excludes: ["Info.plist"]
       - path: Examples/RigGrid.gltf
         buildPhase: resources
+      - path: Examples/S11.glb
+        buildPhase: resources
+      - path: Examples/S11-LICENSE.txt
+        buildPhase: resources
       - path: Examples/Sorrel.gltf
         buildPhase: resources
       - path: Resources/FaceAnimationStudio.icon

@@ -49,10 +49,15 @@ struct Viewport: NSViewRepresentable {
         }
         return view
     }
+    static func dismantleNSView(_ view: MTKView, coordinator: Renderer) {
+        coordinator.cancelLoading()
+        view.delegate = nil
+    }
+
     func updateNSView(_ view: MTKView, context: Context) {
         let renderer = context.coordinator
         if renderer.revision != revision {
-            renderer.upload(mesh, to: view)
+            renderer.upload(mesh, to: view, onError: onError)
             renderer.revision = revision
         }
         renderer.camera = camera
@@ -68,6 +73,16 @@ struct Viewport: NSViewRepresentable {
     private var vertices: MTLBuffer?
     private var depthState: MTLDepthStencilState?
     private var count = 0
+    private var portrait, translucentPortrait: MTLRenderPipelineState?
+    private var readOnlyDepth: MTLDepthStencilState?
+    private var surface: RigSurface?
+    private var materials: RigMaterials?
+    private var loading: Task<Void,Never>?
+
+    func cancelLoading() {
+        loading?.cancel()
+        loading = nil
+    }
 
     func prepare(_ view: MTKView, multisample: Bool = true) throws {
         guard let gpu = MTLCreateSystemDefaultDevice(), let queue = gpu.makeCommandQueue(),
@@ -86,10 +101,49 @@ struct Viewport: NSViewRepresentable {
         z.depthCompareFunction = .less
         z.isDepthWriteEnabled = true
         depthState = gpu.makeDepthStencilState(descriptor: z)
+        z.isDepthWriteEnabled = false
+        readOnlyDepth = gpu.makeDepthStencilState(descriptor: z)
+
+        desc.vertexFunction = library.makeFunction(name: "portraitVertex")
+        desc.fragmentFunction = library.makeFunction(name: "portraitFragment")
+        portrait = try gpu.makeRenderPipelineState(descriptor: desc)
+        let blend = desc.colorAttachments[0]!
+        blend.isBlendingEnabled = true
+        blend.sourceRGBBlendFactor = .sourceAlpha
+        blend.destinationRGBBlendFactor = .oneMinusSourceAlpha
+        blend.sourceAlphaBlendFactor = .one
+        blend.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+        translucentPortrait = try gpu.makeRenderPipelineState(descriptor: desc)
         if multisample { view.delegate = self }
     }
 
-    func upload(_ mesh: Mesh, to view: MTKView) {
+    func upload(_ mesh: Mesh, to view: MTKView, onError: @escaping @MainActor (String) -> Void) {
+        uploadVertices(mesh, to: view)
+        guard mesh.surface !== surface else { return }
+        cancelLoading()
+        surface = mesh.surface
+        materials = nil
+        guard let current = surface, let device = view.device else { return }
+        // Decode once per rig. Scrubbing a new pose must not reload any maps.
+        let job = Task.detached(priority: .userInitiated) {
+            try RigMaterials(surface: current, device: device)
+        }
+        loading = Task { [weak self, weak view] in
+            do {
+                let loaded = try await withTaskCancellationHandler {
+                    try await job.value
+                } onCancel: { job.cancel() }
+                guard !Task.isCancelled, let self, self.surface === current else { return }
+                self.materials = loaded
+                view?.needsDisplay = true
+            } catch {
+                guard !Task.isCancelled, self?.surface === current else { return }
+                onError(error.localizedDescription)
+            }
+        }
+    }
+
+    private func uploadVertices(_ mesh: Mesh, to view: MTKView) {
         count = mesh.vertices.count
         vertices = mesh.vertices.withUnsafeBytes { bytes in
             guard let base = bytes.baseAddress, bytes.count > 0 else { return nil }
@@ -110,11 +164,29 @@ struct Viewport: NSViewRepresentable {
     private func encode(_ encoder: MTLRenderCommandEncoder, aspect: Float) {
         if let vertices, let pipeline, count > 0 {
             var uniforms = SIMD4<Float>(Float(camera.yaw), Float(camera.pitch), Float(camera.zoom), aspect)
-            encoder.setRenderPipelineState(pipeline)
-            encoder.setDepthStencilState(depthState)
             encoder.setVertexBuffer(vertices, offset: 0, index: 0)
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<SIMD4<Float>>.stride, index: 1)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: count)
+            if let surface {
+                guard surface.uv.count == count, let materials, let portrait, let translucentPortrait else {
+                    encoder.endEncoding()
+                    return
+                }
+                encoder.setVertexBuffer(materials.coordinates, offset: 0, index: 2)
+                for part in materials.parts {
+                    encoder.setRenderPipelineState(part.blended ? translucentPortrait : portrait)
+                    encoder.setDepthStencilState(part.blended ? readOnlyDepth : depthState)
+                    encoder.setFragmentTexture(part.albedo, index: 0)
+                    encoder.setFragmentTexture(part.normal, index: 1)
+                    encoder.setFragmentTexture(part.roughness, index: 2)
+                    var properties = (part.factor, part.options)
+                    encoder.setFragmentBytes(&properties, length: MemoryLayout.size(ofValue: properties), index: 0)
+                    encoder.drawPrimitives(type: .triangle, vertexStart: part.range.lowerBound, vertexCount: part.range.count)
+                }
+            } else {
+                encoder.setRenderPipelineState(pipeline)
+                encoder.setDepthStencilState(depthState)
+                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: count)
+            }
         }
         encoder.endEncoding()
     }
@@ -131,8 +203,24 @@ struct Viewport: NSViewRepresentable {
             guard expected == snapshot else { return }
             let preview = try Engine.preview(snapshot, mode: 0, time: 0.25)
             let renderer = Renderer()
-            let triangles = try renderer.verify(preview.mesh)
-            result = "Sample: Metal frame completed (\(triangles) triangles, offscreen pixel check)\n"
+            _ = try renderer.offscreen(preview.mesh)
+            let triangles = preview.mesh.vertices.count / 3
+            guard let url = Bundle.main.url(forResource: "S11", withExtension: "glb") else {
+                throw StudioError("Missing the bundled S-11 sample.")
+            }
+            let rig = try FaceRig(contentsOf: url)
+            let session = try Engine.Session(snapshot)
+            let start = try session.preview(rig: rig, time: 0).mesh
+            let blink = try session.preview(rig: rig, time: 0.51).mesh
+            guard start.surface != nil, start.surface === blink.surface else {
+                throw StudioError("Expected the two poses to reuse their textured surface.")
+            }
+            let a = try renderer.offscreen(start)
+            let b = try renderer.offscreen(blink)
+            guard Set(a).count > 1_000, zip(a,b).filter({ $0 != $1 }).count > 1_000 else {
+                throw StudioError("The textured sample did not animate.")
+            }
+            result = "Sample: Metal frame completed (\(triangles) triangles, S-11 texture and motion checks passed)\n"
         } catch {
             result = "Sample failed: \(error.localizedDescription)\n"
         }
@@ -143,13 +231,21 @@ struct Viewport: NSViewRepresentable {
         exit(result.hasPrefix("Sample: Metal frame completed") ? EXIT_SUCCESS : EXIT_FAILURE)
     }
 
-    private func verify(_ mesh: Mesh) throws -> Int {
-        let view = MTKView()
-        view.colorPixelFormat = .bgra8Unorm_srgb
-        view.depthStencilPixelFormat = .depth32Float
-        try prepare(view, multisample: false)
-        upload(mesh, to: view)
-        let size = 512
+    private var testView: MTKView?
+    func offscreen(_ mesh: Mesh, size: Int = 512) throws -> [UInt32] {
+        let view = testView ?? MTKView()
+        if testView == nil {
+            view.colorPixelFormat = .bgra8Unorm_srgb
+            view.depthStencilPixelFormat = .depth32Float
+            try prepare(view, multisample: false)
+            testView = view
+        }
+        uploadVertices(mesh, to: view)
+        if surface !== mesh.surface {
+            guard let gpu = view.device else { throw StudioError("Metal is unavailable on this Mac.") }
+            materials = try mesh.surface.map { try RigMaterials(surface: $0, device: gpu) }
+            surface = mesh.surface
+        }
         func target(_ format: MTLPixelFormat, _ storage: MTLStorageMode) throws -> MTLTexture {
             let spec = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: size, height: size, mipmapped: false)
             spec.storageMode = storage
@@ -163,7 +259,7 @@ struct Viewport: NSViewRepresentable {
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = color
         pass.colorAttachments[0].loadAction = .clear
-        pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1)
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(0.009, 0.013, 0.022, 1)
         pass.colorAttachments[0].storeAction = .store
         pass.depthAttachment.texture = try target(.depth32Float, .private)
         pass.depthAttachment.loadAction = .clear
@@ -181,10 +277,10 @@ struct Viewport: NSViewRepresentable {
         pixels.withUnsafeMutableBytes { dst in
             color.getBytes(dst.baseAddress!, bytesPerRow: 4*size, from: MTLRegionMake2D(0, 0, size, size), mipmapLevel: 0)
         }
-        guard pixels.filter({ $0 & 0xffffff != 0 }).count > 1000 else {
+        guard let background = pixels.first, pixels.filter({ $0 != background }).count > 1000 else {
             throw StudioError("The scene did not cover enough pixels.")
         }
-        return count / 3
+        return pixels
     }
     #endif
 }

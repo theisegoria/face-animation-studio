@@ -98,13 +98,42 @@ public struct Vertex: Sendable {
     public var color: SIMD3<Float>
 }
 
+/// The immutable material bindings are reused for every pose of the same rig.
+/// Each UV and each draw range addresses the expanded triangle vertex buffer.
+public final class RigSurface: Sendable {
+    public struct Part: Sendable {
+        public let range: Range<Int>
+        /// Embedded image bytes. The green channel of the roughness image carries roughness.
+        public let baseColor, normal, roughness: Data?
+        public let factor: SIMD4<Float>
+        public let name: String
+        public let blended: Bool
+    }
+
+    public let uv: [SIMD2<Float>]
+    public let parts: [Part]
+
+    init(uv: [SIMD2<Float>], parts: [Part]) {
+        self.uv = uv
+        self.parts = parts
+    }
+}
+
 public struct Mesh: Sendable {
     public private(set) var vertices: [Vertex] = []
+    public private(set) var surface: RigSurface?
     public init() {}
+    init(vertices: [Vertex], surface: RigSurface) {
+        self.vertices = vertices
+        self.surface = surface
+    }
+
     public mutating func triangle(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, _ color: SIMD3<Float>) {
         let n = simd_cross(b-a, c-a)
         let len = simd_length(n)
         guard len.isFinite, len > 0 else { return }
+        // Appended procedural geometry has no UVs or material assignments.
+        if surface != nil { surface = nil }
         let normal = n / len
         vertices.append(Vertex(position: a, normal: normal, color: color))
         vertices.append(Vertex(position: b, normal: normal, color: color))

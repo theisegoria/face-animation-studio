@@ -20,6 +20,8 @@ Scrub the performance and inspect the animated curves. Change emotion and compar
 
 In **Gaze and posture**, choose **Add Snapshot…** to [direct a look at the playhead](docs/Gaze.md#author-a-look). Set up to eight moving points, turn the head, then release attention. The timeline shows which target the runtime selected. Load [Attention.targets.json](Examples/Attention.targets.json) with the [silent line](Examples/Silent.json) to try it. The same targets work with `bake`, `stream` and `stream-profile`.
 
+Choose **Morph Rig → Try Textured Bust · S-11** to inspect a performance on a realistic head and shoulders. Look at the lids, gaze and lip contacts in profile, then compare them with the black-on-white schematic. This fictional adult [sample by FaceNinja](https://faceninja.net/) uses [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [asset notice](Examples/S11-LICENSE.txt) records the source and changes. The model is included and works offline.
+
 Choose **Morph Rig → Try Sorrel** to see an original stylized head follow the line. Scrub across a blink, compare expressions, then choose **Export → Animated Rig…**. **Try Channel Grid** isolates each of the 52 weights. The [rig guide](docs/Rigs.md) includes a silent example, source asset checks and instructions for opening a local glTF or GLB.
 
 Drag to orbit, use the zoom slider to inspect details, and double-click to reset the camera. Save the project to preserve the inputs. Export creates a separate runtime artifact.
@@ -107,4 +109,4 @@ This is a source preview. Published binaries, when available, are distributed th
 
 ## License
 
-[Apache License 2.0](LICENSE) · [NOTICE](NOTICE)
+[Apache License 2.0](LICENSE) · [NOTICE](NOTICE) · [Third-party assets](THIRD_PARTY_NOTICES.md)

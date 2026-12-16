@@ -6,3 +6,8 @@ Licensed under the Apache License, Version 2.0 (see LICENSE).
 Sorrel, the original stylized head in Examples/Sorrel.gltf, its geometry,
 painted colours and 52 morph targets are distributed under this same license.
 The optional source generator is script/build_sorrel.py in the repository.
+
+The adapted S-11 bust in Examples/S11.glb and the application bundle
+is by FaceNinja (https://faceninja.net/), CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+See Examples/S11-LICENSE.txt for attribution, source and changes.

@@ -7,7 +7,17 @@ struct RigFile {
     static let limit = 64 << 20
     struct Asset: Decodable { let version: String }
     struct Buffer: Decodable { let byteLength: Int; let uri: String? }
-    struct Image: Decodable { let uri: String?; let bufferView: Int? }
+    struct Image: Decodable { let uri, mimeType: String?; let bufferView: Int? }
+    struct Texture: Decodable { let source: Int? }
+    struct TextureInfo: Decodable {
+        let index: Int
+        let texCoord: Int?
+        struct Extensions: Decodable {
+            struct Transform: Decodable {}
+            let KHR_texture_transform: Transform?
+        }
+        let extensions: Extensions?
+    }
     struct View: Decodable {
         let buffer, byteLength: Int
         let byteOffset, byteStride: Int?
@@ -38,8 +48,13 @@ struct RigFile {
         let weights: [Float]?
     }
     struct Material: Decodable {
-        struct PBR: Decodable { let baseColorFactor: [Float]? }
+        struct PBR: Decodable {
+            let baseColorFactor: [Float]?
+            let baseColorTexture, metallicRoughnessTexture: TextureInfo?
+        }
         let pbrMetallicRoughness: PBR?
+        let normalTexture: TextureInfo?
+        let name, alphaMode: String?
     }
     struct Node: Decodable {
         let mesh, skin: Int?
@@ -51,6 +66,7 @@ struct RigFile {
         let asset: Asset
         let buffers: [Buffer]
         let images: [Image]?
+        let textures: [Texture]?
         let bufferViews: [View]
         let accessors: [Accessor]
         let nodes: [Node]
@@ -120,6 +136,43 @@ struct RigFile {
         file = root
         buffers = blocks
         self.json = json
+    }
+
+    /// Bound the aggregate too. A small file may alias one large buffer range
+    /// through many distinct image records. Shared image indices cost once.
+    struct ImageCache {
+        private var bytes = [Int:Data]()
+        private var remaining = RigFile.limit
+
+        mutating func resolve(_ binding: TextureInfo?, in rig: RigFile, hasUV: Bool) throws -> Data? {
+            guard let binding else { return nil }
+            guard let textures = rig.file.textures, textures.indices.contains(binding.index),
+                  (binding.texCoord ?? 0) >= 0 else { throw RigFile.malformed }
+            // Some optional extensions supply an alternative texture source.
+            guard let id = textures[binding.index].source else { return nil }
+            guard let images = rig.file.images, images.indices.contains(id) else { throw RigFile.malformed }
+            guard hasUV, (binding.texCoord ?? 0) == 0,
+                  binding.extensions?.KHR_texture_transform == nil else { return nil }
+            if let cached = bytes[id] { return cached }
+            let image = images[id]
+            let data: Data
+            if let index = image.bufferView {
+                if let type = image.mimeType, type != "image/jpeg" && type != "image/png" { return nil }
+                let view = rig.file.bufferViews[index] // Bounds checked at file load.
+                guard view.byteStride == nil, view.byteLength <= remaining else { throw RigFile.malformed }
+                let start = view.byteOffset ?? 0
+                data = rig.buffers[view.buffer].subdata(in:start..<(start+view.byteLength))
+            } else if let uri = image.uri, let comma = uri.firstIndex(of:",") {
+                let prefix = uri[..<comma]
+                guard prefix == "data:image/png;base64" || prefix == "data:image/jpeg;base64" else { return nil }
+                guard let decoded = Data(base64Encoded:String(uri[uri.index(after:comma)...])),
+                      !decoded.isEmpty, decoded.count <= remaining else { throw RigFile.malformed }
+                data = decoded
+            } else { throw RigFile.malformed }
+            remaining -= data.count
+            bytes[id] = data
+            return data
+        }
     }
 
     /// Read little-endian raw components with explicit bounds checks before
@@ -207,6 +260,24 @@ struct RigFile {
             values.append(v)
         }
         return values
+    }
+
+    func texcoords(_ id: Int, count: Int) throws -> [SIMD2<Float>] {
+        guard file.accessors.indices.contains(id) else { throw Self.malformed }
+        let a = file.accessors[id]
+        let floats = a.componentType == 5126
+        guard a.type == "VEC2", (1...120_000).contains(a.count), a.count == count,
+              floats ? a.normalized != true : (a.normalized == true && [5121,5123].contains(a.componentType))
+        else { throw Self.malformed }
+        let raw = try components(a,width:2)
+        func value(_ i: Int) -> Float {
+            floats ? Float(bitPattern:raw[i]) : Float(raw[i])/(a.componentType == 5121 ? 255:65535)
+        }
+        return try stride(from:0,to:raw.count,by:2).map { i in
+            let uv = SIMD2(value(i),value(i+1))
+            guard uv.x.isFinite, uv.y.isFinite, abs(uv).max() <= 1e5 else { throw Self.malformed }
+            return uv
+        }
     }
 
     func triangles(_ index: Int?,vertices: Int) throws -> [Int] {

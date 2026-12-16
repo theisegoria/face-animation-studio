@@ -17,6 +17,8 @@ Examples/Prosody.chunks.jsonl
 Examples/Prosody.speech-info.json
 Examples/Reactions.json
 Examples/RigGrid.gltf
+Examples/S11-LICENSE.txt
+Examples/S11.glb
 Examples/Sample.faceproject
 Examples/Silent.json
 Examples/Sorrel.gltf
