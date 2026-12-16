@@ -1,76 +1,91 @@
 import SwiftUI
 import StudioKit
 
+/// Keep the line drawing independent of the dark viewport and the app accent.
+/// Both the editor and the capture viewer use this same opaque drawing surface.
 struct FaceSchematic: View {
     let values: [Float]
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Canvas { context, size in
-            let scale = max(0.01,min(size.width/315,size.height/340))
-            context.translateBy(x:size.width/2+CGFloat(values[53])*50*scale, y:size.height/2+CGFloat(values[52])*40*scale)
-            context.rotate(by:.radians(Double(values[54])))
-            context.scaleBy(x:scale,y:scale)
-            let stroke: CGFloat = contrast == .increased ? 3.8 : 2.7
-            let ink = Theme.hudText
+            let scale = max(0.01, min(size.width / 315, size.height / 340))
+            let yaw = CGFloat(values[53])
+            let pitch = CGFloat(values[52])
+            context.translateBy(x: size.width / 2 + yaw * 50 * scale, y: size.height / 2 + pitch * 40 * scale)
+            context.rotate(by: .radians(Double(values[54])))
+            context.scaleBy(x: scale, y: scale)
+            let stroke: CGFloat = contrast == .increased ? 3.6 : 2.7
+            let ink = Color.black
             func v(_ key: String) -> CGFloat {
-                guard let i = FaceStyle.channels.firstIndex(of:key) else { return 0 }
+                guard let i = FaceStyle.channels.firstIndex(of: key) else { return 0 }
                 return CGFloat(values[i])
             }
-            func trace(_ path: Path, _ color: Color, _ width: CGFloat) {
-                context.stroke(path, with:.color(color), style:StrokeStyle(lineWidth:width,lineCap:.round,lineJoin:.round))
+            func trace(_ path: Path, _ width: CGFloat) {
+                context.stroke(path, with: .color(ink),
+                               style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
             }
-            func oval(_ x: CGFloat,_ y: CGFloat,_ w: CGFloat,_ h: CGFloat) -> Path {
-                Path(ellipseIn:CGRect(x:x-w/2,y:y-h/2,width:w,height:h))
-            }
-            let jaw = v("jawOpen")*(1-v("mouthClose"))
+            let jaw = v("jawOpen") * (1 - v("mouthClose"))
+            let chin = 130 + jaw * 14
             var outline = Path()
             outline.move(to: CGPoint([0,-136]))
-            outline.addCurve(to: CGPoint([113,-36]),control1: CGPoint([84,-136]),control2: CGPoint([113,-101]))
-            outline.addCurve(to: CGPoint([0,130+jaw*14]),control1: CGPoint([113,53]),control2: CGPoint([64,130+jaw*14]))
-            outline.addCurve(to: CGPoint([-113,-36]),control1: CGPoint([-64,130+jaw*14]),control2: CGPoint([-113,53]))
-            outline.addCurve(to: CGPoint([0,-136]),control1: CGPoint([-113,-101]),control2: CGPoint([-84,-136]))
-            context.fill(outline,with:.color(Theme.hudFill))
-            trace(outline,ink,stroke)
-            for sign: CGFloat in [-1,1] {
+            outline.addCurve(to: CGPoint([113,-36]), control1: CGPoint([84,-136]), control2: CGPoint([113,-101]))
+            outline.addCurve(to: CGPoint([0,chin]), control1: CGPoint([113,53]), control2: CGPoint([64,chin]))
+            outline.addCurve(to: CGPoint([-113,-36]), control1: CGPoint([-64,chin]), control2: CGPoint([-113,53]))
+            outline.addCurve(to: CGPoint([0,-136]), control1: CGPoint([-113,-101]), control2: CGPoint([-84,-136]))
+            outline.closeSubpath()
+            trace(outline, stroke)
+
+            for sign: CGFloat in [-1, 1] {
                 let side = sign < 0 ? "Right" : "Left"
-                let x = 44 * sign + CGFloat(values[53])*50
-                let brow = -52 - v("browInnerUp")*11 + v("browDown"+side)*9
-                let outer = -53-v("browOuterUp"+side)*13
+                let x = 44 * sign + yaw * 50
+                let brow = -52 - v("browInnerUp") * 11 + v("browDown" + side) * 9
+                let outer = -53 - v("browOuterUp" + side) * 13
                 var line = Path()
-                line.move(to: CGPoint([x-sign*25,brow]))
-                line.addQuadCurve(to: CGPoint([x+sign*27,outer]), control: CGPoint([x,-70-v("browInnerUp")*5]))
-                trace(line,ink,stroke*1.7)
-                let lid = (1-v("eyeBlink"+side))*(1-v("eyeSquint"+side)*0.55)
-                let height = 1 + lid*(25+v("eyeWide"+side)*11)
-                let eyeY = -23 - v("cheekSquint"+side)*4
-                trace(oval(x,eyeY,47,height),ink,stroke)
+                line.move(to: CGPoint([x - sign * 23,brow]))
+                line.addQuadCurve(to: CGPoint([x + sign * 25,outer]), control: CGPoint([x,-67 - v("browInnerUp") * 5]))
+                trace(line, stroke * 1.35)
+
+                let open = (1 - v("eyeBlink" + side)) * (1 - v("eyeSquint" + side) * 0.55)
+                let height = open * (19 + v("eyeWide" + side) * 9)
+                let y = -20 - v("cheekSquint" + side) * 4
+                var lid = Path()
+                lid.move(to: CGPoint([x - 22,y]))
+                lid.addQuadCurve(to: CGPoint([x + 22,y]), control: CGPoint([x,y - height * 1.15]))
+                lid.addQuadCurve(to: CGPoint([x - 22,y]), control: CGPoint([x,y + height * 0.85]))
+                lid.closeSubpath()
+                var eye = context
+                eye.clip(to: lid)
                 let i = sign < 0 ? 58 : 55
-                let iris = oval(x+CGFloat(values[i])*34,eyeY-CGFloat(values[i+1])*22*lid,13,14*lid)
-                context.fill(iris,with:.color(ink))
+                let dx = min(15, max(-15, CGFloat(values[i]) * 34))
+                let dy = min(7, max(-7, CGFloat(values[i + 1]) * 22))
+                let pupil = CGRect(x: x + dx - 6.5, y: y - 8 - dy, width: 13, height: 13)
+                eye.fill(Path(ellipseIn: pupil), with: .color(ink))
+                trace(lid, stroke * 0.84)
             }
             var nose = Path()
-            let n = CGFloat(values[53])*86
-            nose.move(to: CGPoint([n,-14])); nose.addLine(to: CGPoint([n-7,17])); nose.addLine(to: CGPoint([n+5,20]))
-            trace(nose,ink.opacity(0.7),stroke*0.7)
-            let width = 43 - 17*v("mouthPucker") - 11*v("mouthFunnel") + 12*v("mouthStretchLeft")
-            let center = n*0.6+(v("mouthLeft")-v("mouthRight"))*15
-            let y: CGFloat = 59
-            let left = CGPoint(x:center-width,y:y-14*v("mouthSmileRight")+13*v("mouthFrownRight"))
-            let right = CGPoint(x:center+width,y:y-14*v("mouthSmileLeft")+13*v("mouthFrownLeft"))
-            var lips = Path()
-            lips.move(to:left)
-            lips.addQuadCurve(to:right,control: CGPoint([center,y-2-jaw*22]))
-            lips.addQuadCurve(to:left,control: CGPoint([center,y+3+jaw*56]))
-            context.fill(lips,with:.color(Theme.viewportBackground))
-            trace(lips,Theme.accent,stroke*2.4)
-            if jaw > 0.17 {
-                var teeth = Path()
-                teeth.move(to: CGPoint([center-width*0.68,y-jaw*3]))
-                teeth.addQuadCurve(to: CGPoint([center+width*0.68,y-jaw*3]),control: CGPoint([center,y+jaw*7]))
-                trace(teeth,ink,stroke*1.35)
+            let n = yaw * 86
+            nose.move(to: CGPoint([n,-12]))
+            nose.addLine(to: CGPoint([n-6,16]))
+            nose.addLine(to: CGPoint([n+4,19]))
+            trace(nose, stroke * 0.8)
+
+            let width = 38 - 15 * v("mouthPucker") - 10 * v("mouthFunnel")
+            let center = n * 0.6 + (v("mouthLeft") - v("mouthRight")) * 15
+            let y: CGFloat = 57
+            func corner(_ side: String, _ sign: CGFloat) -> CGPoint {
+                CGPoint(x: center + sign * (width + 12 * v("mouthStretch" + side)),
+                        y: y - 14 * v("mouthSmile" + side) + 13 * v("mouthFrown" + side))
             }
+            let left = corner("Right", -1), right = corner("Left", 1)
+            var mouth = Path()
+            mouth.move(to: left)
+            mouth.addQuadCurve(to: right, control: CGPoint([center,y - jaw * 22]))
+            mouth.addQuadCurve(to: left, control: CGPoint([center,y + jaw * 56]))
+            trace(mouth, stroke)
         }
+        .background(Color.white)
+        .clipped()
     }
 }
 
