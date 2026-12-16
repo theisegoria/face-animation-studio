@@ -30,7 +30,7 @@ Choose **Morph Rig → Try Textured Bust · S-11** in the editor or the capture 
 
 **Open Morph Rig…** starts with the source weights. The toggle appears only for a byte-identical copy of the supplied S11.glb, checked against the [published SHA-256](../Examples/S11-LICENSE.txt). Renaming the file is fine. A modified rig or an exported animation requires the original S11.glb for another fitted export. The setting belongs to the window. It affects **Animated Rig** GLB and glTF exports, and leaves the original project, recorded take, channel meters, FTRK and mask exports unchanged.
 
-The CLI defaults to the source weights. Use `--lip-contact fitted` with `bake`, `convert` or `import-capture` to reproduce the fitted preview. Each export needs a new destination.
+The CLI defaults to the source weights. Use `--lip-contact fitted` with `bake`, `convert` or `import-capture` to fit only the lips. Add [`--blink-contact fitted`](#compare-s-11-blinks) for both adjustments. Each export needs a new destination.
 
 ```sh
 "$cli" bake Examples/Prosody.speech-info.json --out "$work/Prosody.facetrack"
@@ -44,6 +44,26 @@ The CLI defaults to the source weights. Use `--lip-contact fitted` with `bake`, 
 On S-11, a full `mouthClose` offsets an open jaw. When speech already shuts the jaw, the lower lip can fold through the upper lip. The fit measures the signed vertical distance at five pairs of vertices in the head's local coordinates, weighting the central pair most heavily. It reduces excess `mouthClose` travel first and then, if necessary, part of `mouthShrugLower`. A rolled lip on F or V gets a little more clearance. The other 50 facial channels and the head keys are unchanged. Preview fits the 60 Hz keys before interpolating their weights. A fitted export marks the new animation with `extras.s11LipContact` set to `fitted`.
 
 This is an approximation of the central lip seam. A small negative value allows compression. It cannot guarantee clearance at the corners, teeth or tongue. Check strong expressions from more than one angle. The portable C runtime still applies the source track directly. Use the fitted clip when a receiving tool needs these adjustments.
+
+## Compare S-11 blinks
+
+Open the [Prosody line](../Examples/Prosody.speech-info.json), set **Fear** or **Surprise** and choose seed 42. Choose **Morph Rig → Try Textured Bust · S-11**. Pause around 0.98 s, zoom in on both eyes and switch **Fit S-11 Blinks** off and on. The wide expression holds a narrow strip of white between the lids even at the peak of this blink. Fitting closes that strip while keeping the gaze and blink timing. Test a wink in the [capture viewer](FACECAPTURE_FORMAT.md#animate-a-rig-from-a-take) to check the two sides separately.
+
+The built-in S-11 example starts with both adjustments enabled. **Open Morph Rig…** starts with both off. The same asset check, window scope and export rules apply to both. The CLI accepts `--blink-contact source` or `--blink-contact fitted` on the same three commands as the lip option. These commands compare just the eyelids while keeping lip contact fitted in both exports.
+
+```sh
+"$cli" bake Examples/Prosody.speech-info.json --seed 42 --emotion fear --out "$work/Fear.facetrack"
+"$cli" convert "$work/Fear.facetrack" --rig Examples/S11.glb \
+  --lip-contact fitted --blink-contact source --out "$work/Fear-Lips.glb"
+"$cli" convert "$work/Fear.facetrack" --rig Examples/S11.glb \
+  --lip-contact fitted --blink-contact fitted --out "$work/Fear-Both.glb"
+```
+
+For each eye, the fit measures the vertical gap between a pair of lid vertices in head coordinates. It uses the authored blink at the incoming weight as its target, with extra clearance for upward and sideways looks. The adjustment fades in from 45% to 95% blink. It first releases excess `eyeWide`, then uses `eyeSquint` and, at extreme angles, up to 0.34 additional `cheekSquint`. Those three shapes leave the eyes and corneas fixed. The original blink, gaze, head motion and all recorded channels are preserved. The fitted animation gets `extras.s11BlinkContact` set to `fitted`.
+
+This is a fit for the supplied mesh. A small negative gap represents compression at the measured seam. Inspect extreme poses from several angles, since one pair of vertices cannot certify the entire eyelid or detect every collision. The fit applies to 60 Hz keys before interpolation. Use the exported animation if your runtime needs the adjusted shape weights.
+
+Run `swift test -c release --filter s11BlinkContact` to check expressions, captures and both rig formats. On an Apple silicon Mac with Xcode and Metal, run `FACE_BLINK_RESULTS="$work/eyes" ./script/check_s11_blinks.sh` to save close-ups. The check compares a normal render with one omitting the two eyes and corneas. At frame 59 of the Fear line, the central gaps fell from 0.93 and 1.03 mm to −0.51 and −0.42 mm. At 1440 × 1440, 711 pixels showed the eye surfaces before fitting and none after. The same test covers neutral, pain, surprise and eight one-sided winks.
 
 ## Other rigs
 
@@ -141,7 +161,11 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
   --python script/check_s11_blender.py -- "$work/Prosody.gltf" "$work/Prosody.facetrack"
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
   --python script/check_s11_blender.py -- "$work/Prosody-Fitted.glb" "$work/Prosody.facetrack" --fitted
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+  --python script/check_s11_blender.py -- "$work/Fear-Both.glb" "$work/Fear.facetrack" --fitted --blinks
 ```
+
+Blender 5.2.1 evaluated all four settings on the Fear example. The source retained every weight. Lip fitting changed 50 weights, blink fitting changed 10 and combining the two changed 60. The independently reconstructed weights matched all 19,968 checks. Across 12,369,024 vertex positions, the largest discrepancy was below 0.0001 mm.
 
 ## Portable runtime
 

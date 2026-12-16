@@ -1,6 +1,11 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Fit S-11 Blinks": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Fit S-11 Blinks"}},"ja":{"stringUnit":{"state":"needs_review","value":"S-11のまばたきを補正"}}}},
+    "Close gaps between the eyelids during blinks in the preview and rig export. Turn off to inspect the source weights.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Close gaps between the eyelids during blinks in the preview and rig export. Turn off to inspect the source weights."}},"ja":{"stringUnit":{"state":"needs_review","value":"プレビューとリグの書き出しで、まばたきの際に残るまぶたの隙間を閉じます。元のウェイトを確認するにはオフにしてください。"}}}},
+    "S-11 lip contact and blinks will be fitted. The source track stays unchanged.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"S-11 lip contact and blinks will be fitted. The source track stays unchanged."}},"ja":{"stringUnit":{"state":"needs_review","value":"S-11の唇の接触とまばたきを補正します。元のトラックは変更されません。"}}}},
+    "S-11 blinks will be fitted. The source track stays unchanged.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"S-11 blinks will be fitted. The source track stays unchanged."}},"ja":{"stringUnit":{"state":"needs_review","value":"S-11のまばたきを補正します。元のトラックは変更されません。"}}}},
+    "Use the bundled S11.glb to fit lips or blinks.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Use the bundled S11.glb to fit lips or blinks."}},"ja":{"stringUnit":{"state":"needs_review","value":"唇やまばたきの補正には、付属のS11.glbを使ってください。"}}}},
     "Compare capture with": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Compare capture with"}},"ja":{"stringUnit":{"state":"needs_review","value":"比較対象"}}}},
     "Current project": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Current project"}},"ja":{"stringUnit":{"state":"needs_review","value":"現在のプロジェクト"}}}},
     "Use Project": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Use Project"}},"ja":{"stringUnit":{"state":"needs_review","value":"プロジェクトを使用"}}}},

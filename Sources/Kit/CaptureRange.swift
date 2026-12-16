@@ -61,9 +61,13 @@ public struct CaptureExcerpt: Sendable {
     public let report: CaptureRangeReport
     let track: Track
 
-    public func write(to url: URL, rig: FaceRig? = nil, fitLips: Bool = false) throws {
-        if let rig { try rig.export(track,to:url,fitLips:fitLips) }
-        else if fitLips { throw StudioError("Use the bundled S11.glb for fitted lip contact.") }
+    public func write(to url: URL, rig: FaceRig? = nil, fitLips: Bool) throws {
+        try write(to:url,rig:rig,fit:S11Fit(lips:fitLips))
+    }
+
+    public func write(to url: URL, rig: FaceRig? = nil, fit: S11Fit = .source) throws {
+        if let rig { try rig.export(track,to:url,fit:fit) }
+        else if fit != .source { throw StudioError("Use the bundled S11.glb to fit lips or blinks.") }
         else { try track.write(url,options:.withoutOverwriting) }
     }
 }

@@ -242,14 +242,22 @@ public struct ImportedCapture: Sendable {
 
     /// Retarget the measured performance directly. No speech analysis, seeded
     /// gestures or capture metadata is added to the rig.
-    public func write(rig: FaceRig, to url: URL, fitLips: Bool = false) throws {
-        try rig.export(track,to:url,fitLips:fitLips)
+    public func write(rig: FaceRig, to url: URL, fitLips: Bool) throws {
+        try write(rig:rig,to:url,fit:S11Fit(lips:fitLips))
     }
 
-    public func preview(rig: FaceRig, time progress: Double, fitLips: Bool = false) throws -> Preview {
+    public func write(rig: FaceRig, to url: URL, fit: S11Fit = .source) throws {
+        try rig.export(track,to:url,fit:fit)
+    }
+
+    public func preview(rig: FaceRig, time progress: Double, fitLips: Bool) throws -> Preview {
+        try preview(rig:rig,time:progress,fit:S11Fit(lips:fitLips))
+    }
+
+    public func preview(rig: FaceRig, time progress: Double, fit: S11Fit = .source) throws -> Preview {
         let seconds = min(1,max(0,progress)) * duration
-        let values = fitLips || rig.supportsLipContact
-            ? try rig.lipCalibration().sample(seconds:seconds,duration:duration,fitLips:fitLips) { track.frames[$0] }
+        let values = fit != .source || rig.supportsS11Contact
+            ? try rig.contactCalibration().sample(seconds:seconds,duration:duration,fit:fit) { track.frames[$0] }
             : pose(at:seconds)
         let mesh = try rig.mesh(Pose(values:values))
         return Preview(mesh:mesh,metrics:[("Frames","\(frameCount)")],duration:duration)
@@ -310,7 +318,7 @@ extension Track {
 public enum CaptureCommand {
     public static let usage = """
     import-capture <bundle.facecapture> --out <line.facetrack|line.json|line.csv|mask.gltf|mask.glb> [--project <file.\(Studio.projectExtension)>]
-    import-capture <bundle.facecapture> --rig <rig.gltf|rig.glb> [--lip-contact source|fitted] --out <animated.gltf|animated.glb> [--project <file.\(Studio.projectExtension)>]
+    import-capture <bundle.facecapture> --rig <rig.gltf|rig.glb> [--lip-contact source|fitted] [--blink-contact source|fitted] --out <animated.gltf|animated.glb> [--project <file.\(Studio.projectExtension)>]
       Both exports accept [--range FIRST:LAST|words:FIRST:LAST|longest] [--holds allow|reject].
       Frame and word indices are zero-based and inclusive. Project links always copy the complete recording.
     capture-ranges <bundle.facecapture> [--range FIRST:LAST|words:FIRST:LAST|longest]
@@ -345,7 +353,7 @@ public enum CaptureCommand {
             let values = try options(arguments.dropFirst(2),accepted:["--range"])
             return try ranges(CaptureImport.read(bundle),spec:values["--range"])
         case "import-capture":
-            let values = try options(arguments.dropFirst(2), accepted: ["--out", "--project", "--rig", "--range", "--holds", "--lip-contact"])
+            let values = try options(arguments.dropFirst(2), accepted: ["--out", "--project", "--rig", "--range", "--holds", "--lip-contact", "--blink-contact"])
             guard ["allow","reject"].contains(values["--holds"] ?? "allow") else { throw StudioError(usage) }
             guard let out = values["--out"] else { throw StudioError(usage) }
             let output = URL(fileURLWithPath: out).absoluteURL.standardizedFileURL
@@ -360,7 +368,7 @@ public enum CaptureCommand {
             }
             guard values["--rig"] == nil || ext == "gltf" || ext == "glb" else { throw StudioError(usage) }
             let rig = try values["--rig"].map { try FaceRig(contentsOf:URL(fileURLWithPath:$0)) }
-            let fitLips = try S11LipContact.requested(values["--lip-contact"],rig:rig)
+            let fit = try S11Fit.requested(lips:values["--lip-contact"],blinks:values["--blink-contact"],rig:rig)
             let imported = try CaptureImport.read(bundle)
             let clip = try imported.excerpt(range(values["--range"],in:imported),rejectHolds:values["--holds"] == "reject")
             var lines = imported.report.lines
@@ -373,10 +381,11 @@ public enum CaptureCommand {
                 let reference = try CaptureLink.attach(bundle: bundle, toProject: URL(fileURLWithPath: project).absoluteURL.standardizedFileURL)
                 lines.append("Linked in \(URL(fileURLWithPath: project).lastPathComponent) as \(reference.role): \(reference.path)")
             }
-            try clip.write(to:output,rig:rig,fitLips:fitLips)
+            try clip.write(to:output,rig:rig,fit:fit)
             if let path = values["--rig"] {
                 lines.append("Mapped 52 channels and head rotation to \(URL(fileURLWithPath:path).lastPathComponent).")
-                if fitLips { lines.append("Fitted S-11 lip contact.") }
+                if fit.lips { lines.append("Fitted S-11 lip contact.") }
+                if fit.blinks { lines.append("Fitted S-11 blinks.") }
             }
             lines.append("Wrote \(clip.report.frameCount) frames to \(output.lastPathComponent).")
             return lines.joined(separator: "\n")

@@ -3,6 +3,7 @@
 Run in background Blender with "-- Prosody.gltf Prosody.facetrack" after
 the script path. Both files must come from the same bundled Prosody line.
 Append "--fitted" to check an export made with "--lip-contact fitted".
+Add "--blinks" independently for "--blink-contact fitted".
 """
 from pathlib import Path
 import bpy
@@ -14,16 +15,20 @@ from mathutils import Euler
 
 sys.dont_write_bytecode = True
 args=sys.argv[sys.argv.index('--')+1:]
-if len(args) not in (2,3) or args[2:] not in ([],['--fitted']):
-    raise SystemExit('Expected -- Prosody.glb Prosody.facetrack [--fitted]')
+flags=set(args[2:])
+if len(args)<2 or len(flags)!=len(args)-2 or flags-{'--fitted','--blinks'}:
+    raise SystemExit('Expected -- Prosody.glb Prosody.facetrack [--fitted] [--blinks]')
 p, track = (Path(arg).resolve() for arg in args[:2])
-fitted=len(args)==3
+fitted='--fitted' in flags
+blinks='--blinks' in flags
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_s11 import Model
 if not __debug__: raise RuntimeError('Enable assertions to verify the sample')
 source=Model(p)
 marker=source.data['animations'][-1].get('extras',{}).get('s11LipContact')
 assert marker==('fitted' if fitted else None)
+blink_marker=source.data['animations'][-1].get('extras',{}).get('s11BlinkContact')
+assert blink_marker==('fitted' if blinks else None)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.render.fps=60
@@ -69,6 +74,37 @@ if fitted:
         expected_weights[:,slot]-=np.clip(deficit/-travel[slot],0,limit)
     assert np.count_nonzero(expected_weights!=raw_weights)>0
     assert (neutral+expected_weights@travel).min()>-1
+eyes={}
+for side,u,l in [('Left',15682,15654),('Right',3429,3403)]:
+    # Independently derive each lid's signed clearance and travel per shape
+    # from the source mesh. The eye and cornea must stay fixed under the
+    # three adjusted controls, including in a downward or sideways blink.
+    blink,wide,squint,cheek,up,inward,outward=(source.names.index(k+side) for k in
+        ['eyeBlink','eyeWide','eyeSquint','cheekSquint','eyeLookUp','eyeLookIn','eyeLookOut'])
+    for part in [1,2,4,5]:
+        assert np.count_nonzero(deltas[part][[wide,squint,cheek]])==0
+    def mm(points):
+        return (points[...,u,1].astype(np.float64)-points[...,l,1].astype(np.float64))*1000.
+    y0,dy=mm(basis[0]),mm(deltas[0])
+    before=y0+raw_weights@dy
+    closure=raw_weights[:,blink]
+    if blinks:
+        t=np.clip((closure-.45)*2,0,1)
+        rise=raw_weights[:,up]
+        sideward=raw_weights[:,inward]-raw_weights[:,outward]
+        target=y0+closure*dy[blink]-2.25*rise**2-1.25*sideward**2
+        remaining=(y0+expected_weights@dy-target)*t*t*(3-2*t)
+        for k,cap in [(wide,1.),(squint,1.),(cheek,.34)]:
+            correction=np.where(remaining>1e-6,-remaining/dy[k],0)
+            current=expected_weights[:,k]
+            adjustment=np.clip(correction,-current,np.minimum(cap,1-current))
+            expected_weights[:,k]+=adjustment
+            remaining+=adjustment*dy[k]
+    after=y0+expected_weights@dy
+    peak_frame=int(np.argmax(closure))
+    eyes[side]=dict(peakBlinkFrame=peak_frame,blink=float(closure[peak_frame]),
+                    sourceGapMM=float(before[peak_frame]),exportGapMM=float(after[peak_frame]),
+                    changedKeys=int(np.sum(np.any(expected_weights[:,[wide,squint,cheek]]!=raw_weights[:,[wide,squint,cheek]],axis=1))))
 orig=np.empty(rest.size,dtype=np.float32)
 obj.data.vertices.foreach_get('co',orig)
 def coords(v):
@@ -105,7 +141,8 @@ for i,pose in enumerate(poses):
     peak=max(peak,float(error.max()))
     if i in (0,19,42,73,95): print("frame",i,"max position (m)",error.max(),"max weight",weight_peak,flush=True)
 report=dict(blender=bpy.app.version_string,frames=len(poses),weightChecks=52*len(poses),maxWeightError=weight_peak,
-            lipContact=marker or 'source',changedWeights=int(np.count_nonzero(expected_weights!=raw_weights)),
+            lipContact=marker or 'source',blinkContact=blink_marker or 'source',eyes=eyes,
+            changedWeights=int(np.count_nonzero(expected_weights!=raw_weights)),
             minimumSourceSeparationMM=float((neutral+raw_weights@travel).min()),
             minimumExportSeparationMM=float((neutral+expected_weights@travel).min()),
             verticesPerFrame=int(valid.sum()),positionChecks=int(valid.sum())*len(poses),maxPositionErrorMeters=peak)

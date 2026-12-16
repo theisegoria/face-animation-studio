@@ -8,7 +8,7 @@ private struct Request: Equatable {
     var mode: Int
     var time: Double
     var rig: FaceRig?
-    var fitLips: Bool
+    var fit: S11Fit
 }
 
 private struct ReferenceRequest: Equatable {
@@ -23,7 +23,7 @@ struct MorphRigMenu: View {
     let rendererFailure: String?
     @Binding var playing: Bool
     @Binding var readingRig: Bool
-    @Binding var fitLips: Bool
+    @Binding var fit: S11Fit
     let select: (FaceRig?, String, Double) -> Void
 
     var body: some View {
@@ -50,12 +50,11 @@ struct MorphRigMenu: View {
                 Text(verbatim:rigName)
                 Text("Session only")
                 Text("52 channels mapped")
-                if rig.supportsLipContact {
-                    Toggle("Fit S-11 Lip Contact", isOn: Binding(get: { fitLips }, set: { value in
-                        playing = false
-                        fitLips = value
-                    }))
-                    .help("Fit the lips in the preview and rig export. Turn off to inspect the source weights.")
+                if rig.supportsS11Contact {
+                    Toggle("Fit S-11 Lip Contact", isOn: setting(\.lips))
+                        .help("Fit the lips in the preview and rig export. Turn off to inspect the source weights.")
+                    Toggle("Fit S-11 Blinks", isOn: setting(\.blinks))
+                        .help("Close gaps between the eyelids during blinks in the preview and rig export. Turn off to inspect the source weights.")
                 }
                 if rig.summary.headJoint != nil { Text("Head joint mapped") }
                 Text(verbatim:String(format:String(localized:"%d vertices · %d triangles"),
@@ -63,13 +62,20 @@ struct MorphRigMenu: View {
                 if rendererFailure != nil { Text("Metal unavailable. Showing the schematic.") }
                 Button("Remove Rig") {
                     playing = false
-                    fitLips = false
+                    fit = .source
                     select(nil,"",1)
                 }
             }
         }
         .help("Preview a local glTF or GLB without attaching it to the document.")
         .disabled(readingRig)
+    }
+
+    private func setting(_ path: WritableKeyPath<S11Fit,Bool>) -> Binding<Bool> {
+        Binding(get:{ fit[keyPath:path] },set:{ value in
+            playing = false
+            fit[keyPath:path] = value
+        })
     }
 
     private func chooseRig() {
@@ -81,9 +87,14 @@ struct MorphRigMenu: View {
         attachRig(url)
     }
 
-    static func exportMessage(fitted: Bool) -> String {
+    static func exportMessage(fit: S11Fit) -> String {
         let message = String(localized:"Save to a new file. It includes the rig, its embedded assets and its existing animations.")
-        return fitted ? message + "\n" + String(localized:"S-11 lip contact will be fitted. The source track stays unchanged.") : message
+        switch (fit.lips,fit.blinks) {
+        case (true,true): return message + "\n" + String(localized:"S-11 lip contact and blinks will be fitted. The source track stays unchanged.")
+        case (true,false): return message + "\n" + String(localized:"S-11 lip contact will be fitted. The source track stays unchanged.")
+        case (false,true): return message + "\n" + String(localized:"S-11 blinks will be fitted. The source track stays unchanged.")
+        case (false,false): return message
+        }
     }
 
     private func attachRig(_ url: URL,zoom: Double = 1,fitContact: Bool = false) {
@@ -95,7 +106,7 @@ struct MorphRigMenu: View {
                 let candidate = try await Task.detached(priority:.userInitiated) {
                     try FaceRig(contentsOf:url)
                 }.value
-                fitLips = fitContact && candidate.supportsLipContact
+                fit = fitContact && candidate.supportsS11Contact ? .fitted : .source
                 select(candidate,url.lastPathComponent,zoom)
             } catch {
                 showRigError(error)
@@ -120,7 +131,7 @@ struct Editor: View {
     @State private var rig: FaceRig?
     @State private var rigName = ""
     @State private var readingRig = false
-    @State private var fitLips = false
+    @State private var fit = S11Fit.source
     @State private var preview: StudioKit.Preview?
     @State private var revision = 0
     @State private var time = 0.0
@@ -152,7 +163,7 @@ struct Editor: View {
 
     private var request: Request {
         Request(project:document.project,mode:mode,time:mode == 0 ? 0 : time,rig:mode == 0 ? nil:rig,
-                fitLips:mode != 0 && fitLips)
+                fit:mode != 0 ? fit : .source)
     }
 
     var body: some View {
@@ -178,7 +189,7 @@ struct Editor: View {
                     .keyboardShortcut("i",modifiers:[.command,.shift])
                 speechMenu
                 MorphRigMenu(rig:rig,rigName:rigName,rendererFailure:rendererFailure,
-                             playing:$playing,readingRig:$readingRig,fitLips:$fitLips) { candidate,name,zoom in
+                             playing:$playing,readingRig:$readingRig,fit:$fit) { candidate,name,zoom in
                     rig = candidate
                     rigName = name
                     rendererFailure = nil
@@ -462,7 +473,7 @@ struct Editor: View {
                 let current = try cached ?? Engine.Session(input.project)
                 try Task.checkCancellation()
                 if let rig = input.rig {
-                    return (current,try current.preview(rig:rig,time:input.time,fitLips:input.fitLips))
+                    return (current,try current.preview(rig:rig,time:input.time,fit:input.fit))
                 }
                 return (current, current.preview(mode: 0, time: input.time))
             }
@@ -507,8 +518,8 @@ struct Editor: View {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension:format) ?? .data]
         panel.nameFieldStringValue = document.project.name + (target == nil ? "." : "-rig.") + format
-        let fitted = target != nil && fitLips
-        if target != nil { panel.message = MorphRigMenu.exportMessage(fitted:fitted) }
+        let projection = target == nil ? S11Fit.source : fit
+        if target != nil { panel.message = MorphRigMenu.exportMessage(fit:projection) }
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let source = document.project
@@ -517,7 +528,7 @@ struct Editor: View {
             defer { exporting = false }
             do {
                 try await Task.detached(priority: .userInitiated) {
-                    if let target { try target.export(source,to:url,fitLips:fitted) }
+                    if let target { try target.export(source,to:url,fit:projection) }
                     else { try Engine.export(source,as:format,to:url) }
                 }.value
                 output = url

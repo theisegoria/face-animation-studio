@@ -16,7 +16,7 @@ struct CaptureViewer: View {
     @State private var rig: FaceRig?
     @State private var rigName = ""
     @State private var readingRig = false
-    @State private var fitLips = false
+    @State private var fit = S11Fit.source
     @State private var showingRig = false
     @State private var camera = Camera()
     @State private var rendererFailure: String?
@@ -48,7 +48,7 @@ struct CaptureViewer: View {
                 ZStack {
                     Theme.viewportBackground
                     if let rig, showingRig {
-                        CaptureRigStage(capture:capture,rig:rig,fitLips:fitLips,time:$time,playing:playing,camera:$camera) { message in
+                        CaptureRigStage(capture:capture,rig:rig,fit:fit,time:$time,playing:playing,camera:$camera) { message in
                             rendererFailure = message
                             showingRig = false
                             failure = message
@@ -98,7 +98,7 @@ struct CaptureViewer: View {
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 MorphRigMenu(rig:rig,rigName:rigName,rendererFailure:rendererFailure,
-                             playing:$playing,readingRig:$readingRig,fitLips:$fitLips) { candidate,name,zoom in
+                             playing:$playing,readingRig:$readingRig,fit:$fit) { candidate,name,zoom in
                     rig = candidate
                     rigName = name
                     rendererFailure = nil
@@ -185,9 +185,9 @@ struct CaptureViewer: View {
         let strict = rejectHolds
         let suffix = chosen == capture.fullRange ? "" : "-\(chosen.lowerBound)-\(chosen.upperBound)"
         panel.nameFieldStringValue = base + suffix + (target == nil ? "." : "-rig.") + format
-        let fitted = target != nil && fitLips
+        let projection = target == nil ? S11Fit.source : fit
         if target != nil {
-            panel.message = MorphRigMenu.exportMessage(fitted:fitted)
+            panel.message = MorphRigMenu.exportMessage(fit:projection)
         } else {
             panel.message = String(localized:"Save the selected animation to a new file outside the capture.")
         }
@@ -203,7 +203,7 @@ struct CaptureViewer: View {
             defer { exporting = false }
             do {
                 try await Task.detached(priority:.userInitiated) {
-                    try take.excerpt(chosen,rejectHolds:strict).write(to:url,rig:target,fitLips:fitted)
+                    try take.excerpt(chosen,rejectHolds:strict).write(to:url,rig:target,fit:projection)
                 }.value
                 output = url
             } catch { failure = error.localizedDescription }
@@ -285,10 +285,10 @@ private struct CaptureDetails: View {
 private struct CaptureRigStage: View {
     let capture: ImportedCapture
     let rig: FaceRig
-    let fitLips: Bool
+    let fit: S11Fit
     private struct Request: Equatable {
         let time: Double?
-        let fitted: Bool
+        let fit: S11Fit
     }
     @Binding var time: Double
     let playing: Bool
@@ -306,12 +306,12 @@ private struct CaptureRigStage: View {
         .frame(maxWidth:.infinity,maxHeight:.infinity)
         // Scrubbing cancels obsolete jobs. During playback a heavy rig finishes
         // its current pose and samples the latest time, without queuing frames.
-        .task(id:Request(time:playing ? nil : time,fitted:fitLips)) {
+        .task(id:Request(time:playing ? nil : time,fit:fit)) {
             do {
                 repeat {
                     let progress = time
-                    let worker = Task.detached(priority:.userInitiated) { [capture,rig,fitLips] in
-                        try capture.preview(rig:rig,time:progress,fitLips:fitLips)
+                    let worker = Task.detached(priority:.userInitiated) { [capture,rig,fit] in
+                        try capture.preview(rig:rig,time:progress,fit:fit)
                     }
                     let value = try await withTaskCancellationHandler {
                         try await worker.value

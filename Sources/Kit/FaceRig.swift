@@ -31,13 +31,14 @@ public final class FaceRig: Sendable, Equatable {
     private let vertexColors: [Point]
     private let normalGroups: [Int]
     private let skin: RigSkin?
-    private let lipContact: S11LipContact?
+    private let contact: S11Contact?
 
-    public var supportsLipContact: Bool { lipContact != nil }
+    public var supportsS11Contact: Bool { contact != nil }
+    public var supportsLipContact: Bool { supportsS11Contact }
 
-    func lipCalibration() throws -> S11LipContact {
-        guard let lipContact else { throw StudioError("Use the bundled S11.glb for fitted lip contact.") }
-        return lipContact
+    func contactCalibration() throws -> S11Contact {
+        guard let contact else { throw StudioError("Use the bundled S11.glb to fit lips or blinks.") }
+        return contact
     }
 
     public convenience init(contentsOf url: URL) throws {
@@ -247,7 +248,7 @@ public final class FaceRig: Sendable, Equatable {
         defaults = initial
         parent = ancestor
         skin = binding
-        lipContact = S11LipContact(data:data,base:base,samples:samples,slots:slots)
+        contact = S11Contact(data:data,base:base,samples:samples,slots:slots)
         restRotation = rest; translation = trs.translation; scale = trs.scale
         center = (lo+hi)*0.5
         zoom = 1.8/extent
@@ -338,9 +339,13 @@ public final class FaceRig: Sendable, Equatable {
 }
 
 extension Engine.Session {
-    public func preview(rig: FaceRig,time: Double,fitLips: Bool = false) throws -> Preview {
-        let values = fitLips || rig.supportsLipContact
-            ? try rigPose(rig.lipCalibration(),at:time,fitLips:fitLips) : pose(at:time)
+    public func preview(rig: FaceRig,time: Double,fitLips: Bool) throws -> Preview {
+        try preview(rig:rig,time:time,fit:S11Fit(lips:fitLips))
+    }
+
+    public func preview(rig: FaceRig,time: Double,fit: S11Fit = .source) throws -> Preview {
+        let values = fit != .source || rig.supportsS11Contact
+            ? try rigPose(rig.contactCalibration(),at:time,fit:fit) : pose(at:time)
         let mesh = try rig.mesh(Pose(values:values))
         return Preview(mesh:mesh,metrics:[],curves:curves,labels:["Jaw","Funnel","Blink"],duration:duration)
     }
