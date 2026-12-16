@@ -13,6 +13,8 @@ Examples/LiveFace/README.md
 Examples/LiveFace/host.c
 Examples/Moving.targets.json
 Examples/Performance.facestyle
+Examples/Prosody.chunks.jsonl
+Examples/Prosody.speech-info.json
 Examples/Reactions.json
 Examples/RigGrid.gltf
 Examples/Sample.faceproject

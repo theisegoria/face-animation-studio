@@ -71,6 +71,26 @@ let frames = try stream.append(info: chunkData, through: audioEndSeconds, final:
 
 Each append returns stable 60 Hz frames with `seconds` and 61 `values` in `FaceStream.channels` order. Each CLI reply is one JSON array, possibly empty. By default the stream uses lexical stress. For precomputed audio features, include the **full line** of `prosody` in the first chunk's `info` object and omit it from later chunks. Each 20 ms entry uses `energy` in 0–1 and `pitchHz` in 0–1000. Supply at most 30,001 entries. Interpolation starts at line time zero and holds the last value at the end of a short track. Later replacements are rejected without consuming timing. `stream-profile` exercises this path whenever the speech-info file contains prosody.
 
+### Replay the prosody example
+
+[Prosody.speech-info.json](../Examples/Prosody.speech-info.json) and [Prosody.chunks.jsonl](../Examples/Prosody.chunks.jsonl) use the Closures timing with 79 synthetic speech measurements. The first chunk carries the full set. The example exercises changing emphasis, a pause and the last partial frame. It requires no audio device.
+
+~~~sh
+work=$(mktemp -d)
+cli=.build/release/face-animation
+style=Examples/Performance.facestyle
+"$cli" bake Examples/Prosody.speech-info.json --emotion sad --seed 41 --style "$style" --out "$work/Line.facetrack"
+"$cli" inspect "$work/Line.facetrack"
+"$cli" stream Examples/Prosody.chunks.jsonl --style "$style" --emotion sad --seed 41 > "$work/Frames.jsonl"
+"$cli" stream-profile Examples/Prosody.speech-info.json --chunk 0.03 --style "$style" --emotion sad --seed 41
+~~~
+
+The style provides defaults. Explicit `--seed` and `--emotion` now take precedence even when they appear before `--style`. Earlier builds could silently replace them with the style's values. Omit those flags to keep the saved settings. Supply each option once. With neither a style nor an explicit emotion, `bake` and `stream-profile` use the full line's emotion when present. A chunk stream starts neutral by default, so pass the same emotion explicitly when replaying a labelled line.
+
+Expect a sad expression, seed 41, 96 samples and zero maximum difference from the offline bake. On the development Mac, file and standard-input replay matched across the Release CLI, the standalone Xcode CLI and the embedded app command. All 5,856 Float32 values matched the baked track in each build. The portable C99 evaluator differed by at most 0.00000012 at sample times. This checks metadata and pose evaluation. It does not measure a live speech provider's latency.
+
+In Swift, pass the UTF-8 bytes of one full envelope to `try stream.append(envelope: data)` or use `append(info:through:final:)` with its separate fields. Both follow the same validation and timing rules. A malformed CLI row reports its one-based line number and the field path with zero-based array indices, for example `Line 2: Missing or invalid field info.prosody[0].energy.` A failed CLI invocation may already have written earlier rows. Fix the input and replay the complete line.
+
 ### Latency bound
 
 A sample is released once timing has arrived for 120 ms beyond it (`FaceStream.lookAhead`). Three statements follow, and each is tested.

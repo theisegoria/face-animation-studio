@@ -284,3 +284,55 @@ private func variants() -> [(String, Project)] {
     // Rebuilding the line on every append made the last quarter many times slower than the first.
     #expect(late < early * 3)
 }
+
+private let streamExamples = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Examples")
+
+@Test func typedChunkReplayRecoversAfterBadProsodyAndMatchesTheBakedTrack() throws {
+    let rows = try String(contentsOf: streamExamples.appendingPathComponent("Prosody.chunks.jsonl"), encoding: .utf8)
+        .split(whereSeparator: \.isNewline)
+    let style = streamExamples.appendingPathComponent("Performance.facestyle")
+    let line = streamExamples.appendingPathComponent("Prosody.speech-info.json")
+    let settings = ["--seed","41","--emotion","sad"]
+    let styleFlag = ["--style",style.path]
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let a = dir.appendingPathComponent("A.facetrack"), b = dir.appendingPathComponent("B.facetrack")
+    _ = try Engine.run(["bake",line.path] + settings + styleFlag + ["--out",a.path])
+    _ = try Engine.run(["bake",line.path] + styleFlag + settings + ["--out",b.path])
+    let bytes = try Data(contentsOf:a)
+    #expect(try Data(contentsOf:b) == bytes)
+    let track = try Track(bytes)
+    #expect(track.emotion == "sad" && track.seed == 41 && track.frames.count == 96)
+    let flags = ["stream", "-"] + settings + styleFlag
+    var stream = FaceStream(project: try Engine.performanceDefaults(flags,end:flags.count,emotion:nil))
+    let bad = Data(#"{"through":0.1,"info":{"visemes":[],"phonemeTrack":[],"prosody":[{"energy":1}]}}"#.utf8)
+    #expect(throws: DecodingError.self) { try stream.append(envelope:bad) }
+    #expect(stream.through == 0)
+    var frames = [FaceStream.Frame]()
+    for row in rows { frames += try stream.append(envelope:Data(row.utf8)) }
+    #expect(stream.finished)
+    #expect(frames.map(\.seconds) == track.frames.indices.map(track.time))
+    for (i, sample) in frames.enumerated() {
+        try #require(sample.values == track.frames[i], "Replay mismatch at sample \(i)")
+    }
+    let summary = try Engine.run(["stream-profile",line.path] + settings + styleFlag)
+    #expect(summary.contains("Largest difference from the offline bake: 0.0"))
+    #expect(throws: StudioError.self) { try Engine.run(["stream-profile",line.path] + settings + settings) }
+}
+
+@Test func typedChunkErrorsIncludeTheLineAndKeyPath() throws {
+    let input = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: input) }
+    let bad = #"{"through":0.1,"info":{"visemes":[],"phonemeTrack":[],"prosody":[{"pitchHz":170}]}}"#
+    try Data(("\n \n" + bad).utf8).write(to: input)
+    do {
+        _ = try Engine.run(["stream",input.path])
+        Issue.record("Accepted an incomplete prosody row")
+    } catch let error as StudioError {
+        #expect(error.message.contains("Line 3") && error.message.contains("info.prosody[0].energy"))
+    }
+    let invalid = Data(#"{"duration":1,"visemes":[],"phonemeTrack":[],"emotion":"missing"}"#.utf8)
+    #expect(throws: StudioError.self) { try FaceStream.profile(line:invalid) }
+}

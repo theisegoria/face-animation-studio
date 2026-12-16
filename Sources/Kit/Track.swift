@@ -171,10 +171,9 @@ extension Engine {
         var rig: FaceRig?
         switch args[0] {
         case "bake":
-            var p = Project()
             var line = try JSONDecoder().decode(Speech.self, from: data)
             try line.validate()
-            p["emotion"] = Double(emotions.firstIndex(of: line.emotion ?? "neutral") ?? 0)
+            var p = try performanceDefaults(args, end: args.count-2, emotion: line.emotion)
             var arcLanguage: String?
             for i in stride(from: 2, to: args.count-2, by: 2) {
                 let value = args[i+1]
@@ -191,14 +190,7 @@ extension Engine {
                     p.reactionCues = try ReactionCue.read(Data(contentsOf: URL(fileURLWithPath: value)))
                 case "--targets":
                     p.gazeTargets = try GazeSnapshot.read(Data(contentsOf: URL(fileURLWithPath: value)))
-                case "--style":
-                    p = try FaceStyle.applying(Data(contentsOf: URL(fileURLWithPath: value)), to: p)
-                case "--emotion":
-                    guard let index = emotions.firstIndex(of: value) else { throw StudioError(help) }
-                    p["emotion"] = Double(index)
-                case "--seed":
-                    guard let seed = UInt16(value) else { throw StudioError("The seed must be 0–65,535.") }
-                    p["seed"] = Double(seed)
+                case "--style","--seed","--emotion": continue
                 case "--audio":
                     let pcm = try Data(contentsOf: URL(fileURLWithPath: value))
                     line.prosody = try Prosody.read(pcm, duration: line.duration)

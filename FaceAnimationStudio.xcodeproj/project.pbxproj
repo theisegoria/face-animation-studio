@@ -279,6 +279,7 @@
 		6145722742BD348440526E4D /* FaceStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceStyle.swift; sourceTree = "<group>"; };
 		623E61138E39CEC482F71AA5 /* FaceAnimationStudio.icon */ = {isa = PBXFileReference; path = FaceAnimationStudio.icon; sourceTree = "<group>"; };
 		629507F892ABB28FC20BEB12 /* ReactionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionTests.swift; sourceTree = "<group>"; };
+		652926E040E003C879D5E9CB /* Prosody.speech-info.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Prosody.speech-info.json"; sourceTree = "<group>"; };
 		65FB4477B6CC5D4ACBF54A31 /* Performance.facestyle */ = {isa = PBXFileReference; path = Performance.facestyle; sourceTree = "<group>"; };
 		662C9FFA1A9D526F2DCD40D2 /* face.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = face.c; sourceTree = "<group>"; };
 		69374B0B41B792EAC4C45A81 /* Gaze.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gaze.swift; sourceTree = "<group>"; };
@@ -373,6 +374,7 @@
 		EF5E569DC5602041CD5A149E /* Roadmap.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Roadmap.md; sourceTree = "<group>"; };
 		F22701ECFE402B116D6DA61E /* FaceFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceFrame.swift; sourceTree = "<group>"; };
 		F2E05FEB1F506E3EC1A187D2 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		F46CC2A345BE179AA437F6BB /* Prosody.chunks.jsonl */ = {isa = PBXFileReference; path = Prosody.chunks.jsonl; sourceTree = "<group>"; };
 		F7BAC6BACB26770B00FAA652 /* CaptureImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureImportTests.swift; sourceTree = "<group>"; };
 		F803931ACACFAB445BC75675 /* ProjectTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectTests.swift; sourceTree = "<group>"; };
 		F93FF5FBE55FEBDEDAFD5ED4 /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = manifest.json; sourceTree = "<group>"; };
@@ -626,6 +628,8 @@
 				D0C211ECBDC8ED770D8B6512 /* Kana.txt */,
 				B3AAD6A2CC65305CA5E53608 /* Moving.targets.json */,
 				65FB4477B6CC5D4ACBF54A31 /* Performance.facestyle */,
+				F46CC2A345BE179AA437F6BB /* Prosody.chunks.jsonl */,
+				652926E040E003C879D5E9CB /* Prosody.speech-info.json */,
 				9A9C94F58B2FD74EBA7F808E /* Reactions.json */,
 				01C881792750C798C5086FAC /* receiver.c */,
 				BEC13C3B1DF23666D3EB6221 /* RigGrid.gltf */,

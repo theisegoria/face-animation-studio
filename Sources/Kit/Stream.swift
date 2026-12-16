@@ -27,6 +27,12 @@ public struct FaceStream: Sendable {
         let prosody: [Prosody]?
     }
 
+    private struct Envelope: Decodable {
+        let through: Double
+        let final: Bool?
+        let info: Chunk
+    }
+
     private let project: Project
     private var driver: Performer?
     private var nextFrame = 0
@@ -59,11 +65,26 @@ public struct FaceStream: Sendable {
     /// Pass the end time of received audio, including any trailing silence.
     /// A rejected chunk leaves the stream unchanged, so a corrected chunk can follow.
     public mutating func append(info: Data, through seconds: Double, final: Bool = false) throws -> [Frame] {
+        try checkTime(seconds, final: final)
+        return try append(JSONDecoder().decode(Chunk.self, from: info), through: seconds, final: final)
+    }
+
+    /// Decode the JSONL payload directly, preserving the same floating-point
+    /// conversion as the offline reader, including the first chunk's prosody.
+    public mutating func append(envelope: Data) throws -> [Frame] {
+        let item = try JSONDecoder().decode(Envelope.self, from: envelope)
+        try checkTime(item.through, final: item.final ?? false)
+        return try append(item.info, through: item.through, final: item.final ?? false)
+    }
+
+    private func checkTime(_ seconds: Double, final: Bool) throws {
         guard !finished, !failed, (0.001...600).contains(seconds), seconds >= through,
               seconds > through || final else {
             throw StudioError("Supply increasing end times up to 600 seconds and finish the stream only once.")
         }
-        let chunk = try JSONDecoder().decode(Chunk.self, from: info)
+    }
+
+    private mutating func append(_ chunk: Chunk, through seconds: Double, final: Bool) throws -> [Frame] {
         guard chunk.visemes.allSatisfy({ $0.start >= through - 0.00001 }),
               chunk.phonemeTrack.allSatisfy({ $0.start >= through - 0.00001 }) else {
             throw StudioError("Late timing data overlaps an earlier chunk.")
@@ -119,13 +140,12 @@ extension FaceStream {
     /// Cut a complete speech-info line into chunks of whole segments that each cover about
     /// `chunk` seconds, stream them and compare every sample with the offline bake.
     public static func profile(line data: Data, project: Project = Project(), chunk: Double = 0.1) throws -> Profile {
+        try profile(speech: JSONDecoder().decode(Speech.self, from: data), project: project, chunk: chunk)
+    }
+
+    fileprivate static func profile(speech line: Speech, project: Project, chunk: Double) throws -> Profile {
         guard chunk.isFinite, (0.005...60).contains(chunk) else { throw StudioError("Use chunks of 0.005–60 seconds.") }
-        var line = try JSONDecoder().decode(Speech.self, from: data)
-        line.emotion = nil
-        try line.validate()
-        var reference = parameters(project)
-        reference.input = try JSONEncoder().encode(line)
-        let expected = try Track(Performer(reference))
+        let expected = try Track(Performer(parameters(project), line: line))
 
         let lanes = (line.visemes.map(\.start), line.visemes.map(\.end),
                      line.phonemeTrack.map(\.start), line.phonemeTrack.map(\.end))
@@ -202,35 +222,54 @@ extension FaceStream {
 }
 
 extension Engine {
+    /// Style supplies defaults. Explicit performance flags always take precedence.
+    static func performanceDefaults(_ args: [String], end: Int, emotion: String?) throws -> Project {
+        var p = Project()
+        p["emotion"] = Double(emotions.firstIndex(of: emotion ?? "neutral") ?? 0)
+        var seen = Set<String>()
+        var seed: UInt16?
+        var expression: Int?
+        for i in stride(from: 2, to: end, by: 2) {
+            guard seen.insert(args[i]).inserted else { throw StudioError("Duplicate option " + args[i]) }
+            switch args[i] {
+            case "--style":
+                p = try FaceStyle.applying(Data(contentsOf: URL(fileURLWithPath: args[i+1])), to: p)
+            case "--seed":
+                guard let value = UInt16(args[i+1]) else { throw StudioError("The seed must be 0–65,535.") }
+                seed = value
+            case "--emotion":
+                guard let index = emotions.firstIndex(of:args[i+1]) else { throw StudioError(help) }
+                expression = index
+            default: continue
+            }
+        }
+        if let seed { p["seed"] = Double(seed) }
+        if let expression { p["emotion"] = Double(expression) }
+        return p
+    }
+
     /// Envelopes keep the upstream speech-chunk-info JSON unmodified in the info field.
     static func streamCommand(_ args: [String]) throws -> String {
         guard args.count >= 2, args.count.isMultiple(of: 2) else { throw StudioError(help) }
         let profile = args[0] == "stream-profile"
         var chunk = 0.1
-        var p = Project()
-        p["emotion"] = 0
+        let speech = try profile ? JSONDecoder().decode(Speech.self, from: Data(contentsOf: URL(fileURLWithPath: args[1]))) : nil
+        var p = try performanceDefaults(args, end: args.count, emotion: speech?.emotion)
         for i in stride(from: 2, to: args.count, by: 2) {
             switch args[i] {
             case "--chunk" where profile:
                 guard let seconds = Double(args[i+1]) else { throw StudioError(help) }
                 chunk = seconds
-            case "--style":
-                p = try FaceStyle.applying(Data(contentsOf: URL(fileURLWithPath: args[i+1])), to: p)
+            case "--style","--seed","--emotion": continue
             case "--targets":
                 p.gazeTargets = try GazeSnapshot.read(Data(contentsOf: URL(fileURLWithPath: args[i+1])))
             case "--reactions":
                 p.reactionCues = try ReactionCue.read(Data(contentsOf: URL(fileURLWithPath: args[i+1])))
-            case "--emotion":
-                guard let index = emotions.firstIndex(of: args[i+1]) else { throw StudioError(help) }
-                p["emotion"] = Double(index)
-            case "--seed":
-                guard let value = UInt16(args[i+1]) else { throw StudioError(help) }
-                p["seed"] = Double(value)
             default: throw StudioError(help)
             }
         }
-        if profile {
-            let result = try FaceStream.profile(line: Data(contentsOf: URL(fileURLWithPath: args[1])), project: p, chunk: chunk)
+        if let speech {
+            let result = try FaceStream.profile(speech: speech, project: p, chunk: chunk)
             func ms(_ seconds: Double) -> String { String(format: "%.3f", seconds * 1000) }
             let report = """
             Chunks \(result.chunks), longest \(ms(result.longestChunk)) ms · \(result.frames) samples at 60 Hz
@@ -249,17 +288,27 @@ extension Engine {
         var stream = FaceStream(project: p)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
+        var lineNumber = 0
         func consume(_ line: String) throws {
+            lineNumber += 1
             if line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return }
-            let payload = Data(line.utf8)
-            struct Timing: Decodable { let through: Double; let final: Bool? }
-            let timing = try JSONDecoder().decode(Timing.self, from: payload)
-            guard let object = try JSONSerialization.jsonObject(with: payload) as? [String: Any],
-                  let info = object["info"] as? [String: Any] else {
-                throw StudioError("Expected an info object in the chunk envelope.")
+            let batch: [FaceStream.Frame]
+            do {
+                batch = try stream.append(envelope: Data(line.utf8))
+            } catch let error as DecodingError {
+                let path: [any CodingKey]
+                switch error {
+                case .keyNotFound(let key, let context): path = context.codingPath + [key]
+                case .typeMismatch(_,let context), .valueNotFound(_,let context), .dataCorrupted(let context):
+                    path = context.codingPath
+                @unknown default: path = []
+                }
+                let field = path.map { key in key.intValue.map { "[\($0)]" } ?? "." + key.stringValue }.joined()
+                let reason = field.isEmpty ? "Invalid chunk envelope." : "Missing or invalid field \(field.dropFirst())."
+                throw StudioError("Line \(lineNumber): \(reason)")
+            } catch {
+                throw StudioError("Line \(lineNumber): \(error.localizedDescription)")
             }
-            let data = try JSONSerialization.data(withJSONObject: info)
-            let batch = try stream.append(info: data, through: timing.through, final: timing.final ?? false)
             var bytes = try encoder.encode(batch)
             bytes.append(10)
             try FileHandle.standardOutput.write(contentsOf: bytes)
@@ -268,7 +317,7 @@ extension Engine {
             while !stream.finished, let line = readLine() { try consume(line) }
         } else {
             let text = try String(contentsOfFile: args[1], encoding: .utf8)
-            for line in text.split(whereSeparator: \.isNewline) { try consume(String(line)) }
+            for line in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) { try consume(String(line)) }
         }
         guard stream.finished else { throw StudioError("The final chunk must set final to true.") }
         return ""

@@ -19,7 +19,7 @@ mkdir -p build/gaze
 cmp build/gaze/demo.facetrack build/gaze/replay.facetrack
 ```
 
-To reapply saved settings, place `--style Performance.facestyle` before `--out`. Later seed or emotion options override the style.
+To reapply saved settings, place `--style Performance.facestyle` before `--out`. Explicit seed and emotion options override the style in either order.
 
 ## Author a look
 

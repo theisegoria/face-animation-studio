@@ -4,6 +4,8 @@
 
 Bake timed speech metadata into facial animation with a seeded performance.
 
+[Replay a line with precomputed speech features](docs/Engine.md#replay-the-prosody-example) using the bundled JSON and JSONL fixtures. They include synthetic energy and pitch values and require no recording or speech service. The streamed and offline examples produce the same 96 poses.
+
 **0.2 source preview** · Try [moving gaze](docs/Gaze.md), [reactive expressions](docs/Reactions.md), [sentence intensity](docs/EmotionArcs.md) and [Japanese kana timing](docs/Kana.md) with silent fixtures. The 0.1 signed preview remains unchanged.
 
 The speech provider chooses the emotion for a line and is the right place to assign different labels to individual sentences. Optional local text analysis only varies intensity within the selected label. The host posts reactions.
