@@ -133,10 +133,10 @@ public enum Engine {
       \(GazeCommand.usage)
       \(KanaTiming.usage)
       inspect <line.facetrack>
-      convert <line.facetrack> --out <line.json|line.csv|line.gltf>
+      convert <line.facetrack> --out <line.json|line.csv|line.gltf|line.glb>
       rig-info <head.gltf|head.glb>
-      convert <line.facetrack|line.json> --rig <head.gltf|head.glb> --out <new.gltf>
-      bake <speech-info.json> [options] --rig <head.gltf|head.glb> --out <new.gltf>
+      convert <line.facetrack|line.json> --rig <head.gltf|head.glb> --out <new.gltf|new.glb>
+      bake <speech-info.json> [options] --rig <head.gltf|head.glb> --out <new.gltf|new.glb>
       \(FaceStyleHistory.usage)
       Emotions in order: \(emotions.joined(separator: ", ")).
     """

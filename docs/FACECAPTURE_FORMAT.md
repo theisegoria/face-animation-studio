@@ -150,8 +150,8 @@ rewrites a bundle: it copies the files as they are.
 ## Import into the studio
 
 ```
-face-animation import-capture <bundle> --out <line.facetrack|line.json|line.csv|mask.gltf> [--project <file.faceproject>]
-face-animation import-capture <bundle> --rig <rig.gltf|rig.glb> --out <animated.gltf> [--project <file.faceproject>]
+face-animation import-capture <bundle> --out <line.facetrack|line.json|line.csv|mask.gltf|mask.glb> [--project <file.faceproject>]
+face-animation import-capture <bundle> --rig <rig.gltf|rig.glb> --out <animated.gltf|animated.glb> [--project <file.faceproject>]
 face-animation capture-ranges <bundle> [--range FIRST:LAST|words:FIRST:LAST|longest]
 ```
 
@@ -230,7 +230,7 @@ With the synthetic example above, all 10,858 Float32 values in the 178-frame exc
 Open **Morph Rig → Try Sorrel** in the capture window, or use **Open Morph Rig…** for your own
 [self-contained glTF or GLB](Rigs.md#supported-rig-profile). Switch between the schematic and the rig to check
 the result, drag to orbit and double-click to reset. Large rigs can skip preview frames during playback.
-**Export → Animated Rig…** writes the selected keys to a new glTF file. **Mask Animation…** uses the built-in mask.
+**Export → Animated Rig (glTF)…** writes the selected keys to a new JSON glTF file. **Animated Rig (GLB)…** writes the same performance with a binary buffer. The two mask options use the built-in mask. Both formats preserve the selected timing and omit the captured audio.
 
 ```sh
 mkdir -p build

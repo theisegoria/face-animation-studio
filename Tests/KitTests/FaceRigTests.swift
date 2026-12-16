@@ -667,3 +667,88 @@ private func jointGrid(_ change: (inout JSONObject) -> Void = { _ in }) throws -
     #expect(pinned > 800 && full > 26000 && blended > 1500)
     #expect(peak < 0.000001)
 }
+
+@Test func binaryAnimationKeepsRigBuffersAndClipOrder() throws {
+    let line = try Track(Performer(Project()))
+    let odd = try altered { root in
+        var buffers = root["buffers"] as! [JSONObject]
+        let uri = buffers[0]["uri"] as! String
+        var data = Data(base64Encoded:String(uri.split(separator:",")[1]))!
+        while data.count.isMultiple(of:4) { data.append(77) }
+        buffers[0]["uri"] = "data:application/octet-stream;base64,"+data.base64EncodedString()
+        buffers[0]["byteLength"] = data.count
+        root["buffers"] = buffers
+    }
+    for file in try [grid(),odd,binaryRig(),jointGrid()] {
+        let rig = try FaceRig(data:file)
+        let source = try RigFile(file)
+        let json = try RigFile(rig.animated(line))
+        let result = try rig.animated(line,binary:true)
+        #expect(try result == rig.animated(line,binary:true))
+        let glb = try RigFile(result)
+        #expect(result.starts(with:"glTF".utf8) && result.count.isMultiple(of:4))
+        #expect(glb.buffers.count == source.buffers.count)
+        #expect(glb.buffers[0].prefix(source.buffers[0].count) == source.buffers[0])
+        #expect(glb.buffers.dropFirst() == source.buffers.dropFirst())
+        let offset = (source.buffers[0].count+3)/4*4
+        #expect(glb.buffers[0][source.buffers[0].count..<offset].allSatisfy { $0 == 0 })
+        #expect(glb.buffers[0].dropFirst(offset) == json.buffers.last)
+        #expect(glb.file.bufferViews.suffix(3).allSatisfy { $0.buffer == 0 && ($0.byteOffset ?? -1)%4 == 0 })
+        let reopened = try FaceRig(data:result)
+        let pose = Pose(values:line.frames[line.frames.count/2])
+        #expect(try reopened.posed(pose) == rig.posed(pose))
+        let again = try RigFile(reopened.animated(line,binary:true))
+        #expect(again.buffers[0].prefix(glb.buffers[0].count) == glb.buffers[0])
+        let clips = try #require(try metadata(again.json)["animations"] as? [JSONObject])
+        #expect(clips.count == 2)
+    }
+}
+
+@Test func binaryMaskAndBundledSkinUseOneEmbeddedBuffer() throws {
+    let line = try Track(Performer(Project()))
+    let mask = try RigFile(line.gltf(binary:true))
+    #expect(mask.file.buffers.count == 1 && mask.file.buffers[0].uri == nil)
+    #expect(try mask.buffers == RigFile(line.gltf()).buffers)
+    let rig = try FaceRig(contentsOf:examples.appendingPathComponent("S11.glb"))
+    let output = try rig.animated(line,binary:true)
+    let model = try RigFile(output)
+    #expect(output.count < 43*1024*1024 && model.file.buffers.count == 1)
+    #expect(model.file.skins?.first?.joints == [1,2])
+    let readback = try FaceRig(data:output)
+    let pose = Pose(values:line.frames[20])
+    #expect(try readback.posed(pose) == rig.posed(pose))
+    #expect(readback.summary.headJoint == 2)
+}
+
+@Test func binaryRigCLIAndEditorAgreeWithoutOverwritingInput() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:false)
+    defer { try? FileManager.default.removeItem(at:dir) }
+    let source = dir.appendingPathComponent("Original.glb")
+    let file = try binaryRig()
+    try file.write(to:source)
+    let line = examples.appendingPathComponent("Prosody.speech-info.json")
+    let track = dir.appendingPathComponent("Motion.facetrack")
+    let output = dir.appendingPathComponent("Take.glb")
+    let viaTrack = dir.appendingPathComponent("ViaTrack.glb")
+    let bake = ["bake",line.path,"--rig",source.path,"--out"]
+    _ = try Engine.run(bake+[output.path])
+    _ = try Engine.run(["bake",line.path,"--out",track.path])
+    _ = try Engine.run(["convert",track.path,"--rig",source.path,"--out",viaTrack.path])
+    let model = try Data(contentsOf:output)
+    #expect(try model == Data(contentsOf:viaTrack))
+    let rig = try FaceRig(data:file)
+    let editor = dir.appendingPathComponent("Editor.glb")
+    var project = Project()
+    project.input = try Data(contentsOf:line)
+    let command = try Track(Data(contentsOf:track))
+    project["seed"] = Double(command.seed)
+    project["emotion"] = Double(try #require(Engine.emotions.firstIndex(of:command.emotion)))
+    try rig.export(project,to:editor)
+    #expect(try Data(contentsOf:editor) == model)
+    #expect(throws:(any Error).self) { try Engine.run(bake+[source.path]) }
+    #expect(throws:(any Error).self) { try Engine.run(bake+[output.path]) }
+    #expect(try Data(contentsOf:source) == file)
+    #expect(try Data(contentsOf:output) == model)
+    #expect(try Engine.run(["rig-info",output.path]).contains("gridOffset"))
+}

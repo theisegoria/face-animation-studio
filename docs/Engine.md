@@ -4,13 +4,13 @@ Face Animation Studio turns existing speech timings into a 60 Hz facial performa
 
 In the app, choose **Speech → Embed Spoken WAV** to analyse and store the matching spoken line in the document. The WAV must be mono, 24 kHz and 16-bit PCM, with a duration within 40 ms of the timing data. Press Space to play. During audible playback, the mask follows the audio player's current time. The **Mute Preview** setting preserves the analysed expression while switching to the silent clock. Scrub or press Space to pause. Importing another timing file clears the old speech attachment.
 
-Save the document to keep the source WAV and analysis. **Remove Speech** removes both from the document before sharing. The **Export** menu writes a face track, animated glTF, CSV table or JSON track. None of these exports embeds the source audio.
+Save the document to keep the source WAV and analysis. **Remove Speech** removes both from the document before sharing. The **Export** menu writes a face track, animated glTF or GLB, CSV table or JSON track. None of these exports embeds the source audio.
 
 ## Edit a performance
 
 The default schematic uses live jaw, lip, eye and brow values. Choose **3D Mask** to inspect the procedural mesh and rotate it by dragging. **All** opens the 52-channel meter sheet. The phoneme, audio and curve lanes use the same playhead. Stress is marked on the phoneme boxes, and pauses leave gaps. Use the left and right arrows with the timeline focused to step one frame.
 
-Choose **Morph Rig → Open Morph Rig…** to inspect a [local glTF or GLB](Rigs.md) against the same playhead. The rig stays in the current window. Use **Export → Animated Rig…** to preserve the selected mesh and append a clip.
+Choose **Morph Rig → Open Morph Rig…** to inspect a [local glTF or GLB](Rigs.md) against the same playhead. The rig stays in the current window. Use **Export → Animated Rig (glTF)…** or **Animated Rig (GLB)…** to preserve the selected mesh and append a clip. The `bake` and `convert` commands also accept either `.gltf` or `.glb` with or without a rig.
 
 Open **Pose tables** in the inspector to adjust individual channel weights for a viseme. Closure constraints still apply. **Save Style** writes `.facestyle` JSON with the language label, expression and behavior controls, and edited viseme weights. Reusing the style leaves the new line and any embedded speech intact. The language setting records the voice language for the style. Both languages use the same timed viseme vocabulary.
 

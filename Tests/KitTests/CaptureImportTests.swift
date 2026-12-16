@@ -284,7 +284,7 @@ private func rebuilt(_ capture: FaceCapture, frames: [FaceFrame]) throws -> Face
     #expect(!FileManager.default.fileExists(atPath:inside.path))
     #expect(!FileManager.default.fileExists(atPath:other.path))
     let imported = try CaptureImport.read(bundle)
-    for suffix in ["csv","gltf"] {
+    for suffix in ["csv","gltf","glb"] {
         let cli = folder.appendingPathComponent("direct."+suffix)
         let app = folder.appendingPathComponent("viewer."+suffix)
         _ = try CaptureCommand.run(args+[cli.path])

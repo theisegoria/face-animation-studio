@@ -1,6 +1,27 @@
 import Foundation
 import simd
 
+/// GLB 2.0 permits secondary embedded data URIs. Keep them and their indices
+/// intact. Only the first buffer is stored in the binary chunk.
+private func encodeScene(_ document: [String:Any], bin: Data?) throws -> Data {
+    var json = try JSONSerialization.data(withJSONObject:document,options:[.sortedKeys,.withoutEscapingSlashes])
+    guard let bin else { return json }
+    while !json.count.isMultiple(of:4) { json.append(0x20) }
+    let padding = (4-bin.count%4)%4
+    let length = 28 + json.count + bin.count + padding
+    guard length <= UInt32.max else { throw RigFile.malformed }
+    var out = Data()
+    out.reserveCapacity(length)
+    func word(_ value: Int) {
+        withUnsafeBytes(of:UInt32(value).littleEndian) { out.append(contentsOf:$0) }
+    }
+    word(0x46546c67); word(2); word(length)
+    word(json.count); word(0x4e4f534a); out.append(json)
+    word(bin.count+padding); word(0x004e4942); out.append(bin)
+    for _ in 0..<padding { out.append(0) }
+    return out
+}
+
 private struct Geometry {
     var data = Data()
     var views = [[String: Any]]()
@@ -34,7 +55,7 @@ private struct Geometry {
 }
 
 extension Track {
-    func gltf() throws -> Data {
+    func gltf(binary: Bool = false) throws -> Data {
         var geometry = Geometry()
         let base = Mask(Pose())
         let positions = geometry.append(base.points, position: true)
@@ -70,23 +91,24 @@ extension Track {
         let samplers: [[String: Any]] = [weights, rotation].map { ["input": input, "output": $0, "interpolation": "LINEAR"] }
         let paths: [[String: Any]] = [["sampler": 0, "target": ["node": 0, "path": "weights"]],
                                        ["sampler": 1, "target": ["node": 0, "path": "rotation"]]]
+        var buffer: [String:Any] = ["byteLength":geometry.data.count]
+        if !binary { buffer["uri"] = "data:application/octet-stream;base64,"+geometry.data.base64EncodedString() }
         let document: [String: Any] = [
             "asset": ["version": "2.0", "generator": "Face Animation Studio"],
             "scene": 0, "scenes": [["nodes": [0]]], "nodes": [["name": "Mask", "mesh": 0]],
             "meshes": [mesh], "materials": [["doubleSided": true, "pbrMetallicRoughness": ["metallicFactor": 0]]],
             "animations": [["samplers": samplers, "channels": paths, "name": emotion]],
-            "buffers": [["byteLength": geometry.data.count,
-                         "uri": "data:application/octet-stream;base64," + geometry.data.base64EncodedString()]],
+            "buffers": [buffer],
             "bufferViews": geometry.views, "accessors": geometry.accessors
         ]
-        return try JSONSerialization.data(withJSONObject: document, options: [.sortedKeys,.withoutEscapingSlashes])
+        return try encodeScene(document,bin:binary ? geometry.data : nil)
     }
 }
 
 extension FaceRig {
-    /// Append an independent animation and buffer. The original accessors,
+    /// Append an independent animation. The original accessors,
     /// materials, target order and existing animations retain their indices.
-    func animated(_ track: Track) throws -> Data {
+    func animated(_ track: Track, binary: Bool = false) throws -> Data {
         _ = try track.encoded()
         guard var root = try JSONSerialization.jsonObject(with:sourceJSON) as? [String:Any],
               var buffers = root["buffers"] as? [[String:Any]], !buffers.isEmpty,
@@ -98,7 +120,6 @@ extension FaceRig {
             clips = existing
         }
         let prefix = "data:application/octet-stream;base64,"
-        if let embeddedBIN { buffers[0]["uri"] = prefix+embeddedBIN.base64EncodedString() }
         var times = [Float](), indices = [Int]()
         for i in track.frames.indices {
             let timestamp = Float(track.time(i))
@@ -126,11 +147,37 @@ extension FaceRig {
             accessor["bufferView"] = views.count+i
             accessors.append(accessor)
         }
-        for var view in additions.views {
-            view["buffer"] = buffers.count
-            views.append(view)
+        var bin: Data?
+        if binary {
+            // The original byteLength need not be 4-byte aligned. Preserve
+            // every original offset and align only the new animation data.
+            var payload: Data
+            if let embeddedBIN { payload = embeddedBIN }
+            else {
+                guard let uri = buffers[0]["uri"] as? String, let comma = uri.firstIndex(of:","),
+                      let decoded = Data(base64Encoded:String(uri[uri.index(after:comma)...])) else {
+                    throw RigFile.malformed
+                }
+                payload = decoded
+            }
+            while !payload.count.isMultiple(of:4) { payload.append(0) }
+            for var view in additions.views {
+                guard let offset = view["byteOffset"] as? Int else { throw RigFile.malformed }
+                view["byteOffset"] = payload.count + offset
+                views.append(view)
+            }
+            payload.append(additions.data)
+            buffers[0].removeValue(forKey:"uri")
+            buffers[0]["byteLength"] = payload.count
+            bin = payload
+        } else {
+            if let embeddedBIN { buffers[0]["uri"] = prefix+embeddedBIN.base64EncodedString() }
+            for var view in additions.views {
+                view["buffer"] = buffers.count
+                views.append(view)
+            }
+            buffers.append(["byteLength":additions.data.count,"uri":prefix+additions.data.base64EncodedString()])
         }
-        buffers.append(["byteLength":additions.data.count,"uri":prefix+additions.data.base64EncodedString()])
         let samplers: [[String:Any]] = [weight,rotation].map { ["input":time,"output":$0,"interpolation":"LINEAR"] }
         let channels: [[String:Any]] = [
             ["sampler":0,"target":["node":summary.node,"path":"weights"]],
@@ -141,12 +188,13 @@ extension FaceRig {
         root["bufferViews"] = views
         root["accessors"] = accessors
         root["animations"] = clips
-        return try JSONSerialization.data(withJSONObject:root,options:[.sortedKeys,.withoutEscapingSlashes])
+        return try encodeScene(root,bin:bin)
     }
 
     func export(_ track: Track,to url: URL) throws {
-        guard url.pathExtension.lowercased() == "gltf" else { throw StudioError("Choose a new .gltf file for the animated rig.") }
-        try animated(track).write(to:url,options:.withoutOverwriting)
+        let ext = url.pathExtension.lowercased()
+        guard ext == "gltf" || ext == "glb" else { throw StudioError("Choose a new .gltf or .glb file for the animated rig.") }
+        try animated(track,binary:ext == "glb").write(to:url,options:.withoutOverwriting)
     }
 
     public func export(_ project: Project,to url: URL) throws {

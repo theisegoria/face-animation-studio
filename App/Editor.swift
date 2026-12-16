@@ -169,8 +169,12 @@ struct Editor: View {
                 }.disabled(exporting)
                 Menu("Export", systemImage: "square.and.arrow.up") {
                     Button("Face Track…") { save("facetrack") }.keyboardShortcut("e", modifiers:.command)
-                    if let rig { Button("Animated Rig…") { save("gltf",on:rig) } }
-                    Button(LocalizedStringKey(rig == nil ? "glTF Animation…" : "Mask Animation…")) { save("gltf") }
+                    if let rig {
+                        Button("Animated Rig (GLB)…") { save("glb",on:rig) }
+                        Button("Animated Rig (glTF)…") { save("gltf",on:rig) }
+                    }
+                    Button("Mask Animation (GLB)…") { save("glb") }
+                    Button("Mask Animation (glTF)…") { save("gltf") }
                     Button("Channel Table…") { save("csv") }
                     Button("Track JSON…") { save("json") }
                 }.disabled(exporting || failure != nil || preview == nil)
@@ -483,6 +487,7 @@ struct Editor: View {
     private func save(_ format: String,on target: FaceRig? = nil) {
         playing = false
         let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension:format) ?? .data]
         panel.nameFieldStringValue = document.project.name + (target == nil ? "." : "-rig.") + format
         if target != nil {
             panel.message = String(localized:"Save to a new file. It includes the rig, its embedded assets and its existing animations.")

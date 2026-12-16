@@ -146,7 +146,7 @@ private func rangeScratch() throws -> URL {
     let selection = try #require(json["selected"] as? [String:Any])
     #expect(selection["first"] as? Int == 120 && selection["last"] as? Int == 297)
     let base = ["import-capture",fixture.path,"--range","longest","--holds","reject","--out"]
-    for ext in ["facetrack","json","csv","gltf"] {
+    for ext in ["facetrack","json","csv","gltf","glb"] {
         let path = folder.appendingPathComponent("Trim."+ext)
         let text = try CaptureCommand.run(base+[path.path])
         #expect(text.contains("120…297") && text.contains("Wrote 178 frames"))
@@ -160,7 +160,7 @@ private func rangeScratch() throws -> URL {
             let lines = String(decoding:bytes,as:UTF8.self).split(separator:"\n")
             #expect(lines.count == 179 && lines[1].hasPrefix("0.0,") && lines.last?.hasPrefix("2.95,") == true)
         default:
-            #expect(try bytes == clip.track.gltf())
+            #expect(try bytes == clip.track.gltf(binary:ext == "glb"))
         }
         for privateText in [capture.report.prompt,capture.report.captureId,"Ready","Wait","speech24k.wav"] {
             #expect(bytes.range(of:Data(privateText.utf8)) == nil && !review.contains(privateText))

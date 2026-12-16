@@ -16,23 +16,25 @@ work=$(mktemp -d)
 "$cli" rig-info Examples/S11.glb
 "$cli" bake Examples/Prosody.speech-info.json --rig Examples/S11.glb --out "$work/Prosody.gltf"
 "$cli" rig-info "$work/Prosody.gltf"
+"$cli" bake Examples/Prosody.speech-info.json --rig Examples/S11.glb --out "$work/Prosody.glb"
+"$cli" rig-info "$work/Prosody.glb"
 ```
 
-The clip occupies about 56 MiB. The reader accepts files up to 64 MiB. A long embedded glTF can exceed that limit. For longer clips, use a separate track and bind the model once in your engine.
+The same 96-frame performance occupied 58,655,436 bytes as embedded JSON glTF and 44,015,284 bytes as binary GLB. Both files include the rig and textures. The reader accepts files up to 64 MiB. A long embedded glTF can exceed that limit. For longer clips, use a separate track and bind the model once in your engine.
 
 Maintainers can reproduce the asset from the specific GLB linked in the notice using `python3 script/prepare_s11.py ORIGINAL.glb NEW.glb`. To compare the source, the included model and the exported Prosody clip, run `python3 script/check_s11.py ORIGINAL.glb Examples/S11.glb "$work/Prosody.gltf"`. The checks compare all 312 position arrays, indices, UVs, normals and nine unchanged texture files. They also verify the head and shoulder transforms, skin weights and animation destinations. The packing and source audit scripts use the Python 3.10+ standard library. Running the app and CLI requires no Python or network access.
 
 ## Other rigs
 
-Open a line and choose **Morph Rig → Try Sorrel**. Drag on the face to check the eyelids and the mouth in profile. The [Sorrel mesh](../Examples/Sorrel.gltf) includes swept hair, a brass pin pair, a high collar, separate lids and irises, articulated lips, teeth and a tongue. The left and right names refer to the character's own sides. Select **Export → Animated Rig…** to save the active performance as glTF.
+Open a line and choose **Morph Rig → Try Sorrel**. Drag on the face to check the eyelids and the mouth in profile. The [Sorrel mesh](../Examples/Sorrel.gltf) includes swept hair, a brass pin pair, a high collar, separate lids and irises, articulated lips, teeth and a tongue. The left and right names refer to the character's own sides. Select **Export → Animated Rig (glTF)…** to save the active performance as glTF.
 
 Open a line, choose **Morph Rig → Try Channel Grid** and scrub the playhead. Each of the 52 tiles rises with one facial weight. The [grid](../Examples/RigGrid.gltf) is an original diagnostic mesh with sparse deltas, interleaved colour and position data, and deliberately reversed target order. Its last target, `gridOffset`, stays at 0.25. This makes a mapping error visible without a character, camera or recording.
 
 Use **Morph Rig → Open Morph Rig…** (⇧⌘R) for a self-contained glTF or GLB file. The editor reads the file locally off the main thread. Drag on **3D Rig** to orbit and double-click to reset. The active rig belongs to that window. Reopen it after reopening the document. Removing it restores the mask option. The schematic and command-line export work without Metal.
 
-**Export → Animated Rig…** appends a clip to a **new** `.gltf` file. The export includes the source rig, embedded assets, metadata and previous clips. Check them before sharing. The project, undo history, style, FTRK and Studio Link payloads stay independent of the rig. **Export → Mask Animation…** still writes the procedural mask.
+**Export → Animated Rig (GLB)…** saves a binary `.glb`. **Export → Animated Rig (glTF)…** saves a JSON `.gltf`. Both append a clip to a **new** file. The export includes the source rig, embedded assets, metadata and previous clips. Check them before sharing. The project, undo history, style, FTRK and Studio Link payloads stay independent of the rig. **Mask Animation (glTF)…** and **Mask Animation (GLB)…** write the procedural mask in the same two formats.
 
-For a recorded take, open **File → Import Capture…**, attach the same rig and use **Export → Animated Rig…**.
+For a recorded take, open **File → Import Capture…**, attach the same rig and use **Export → Animated Rig (glTF)…**.
 The [capture guide](FACECAPTURE_FORMAT.md#animate-a-rig-from-a-take) covers the direct CLI command, privacy and tracking gaps.
 
 ## Follow a moving target with Sorrel
@@ -99,15 +101,15 @@ The reader implements a bounded subset of [glTF 2.0](https://registry.khronos.or
 - An optional skin can reference 1–256 distinct joints in one reachable hierarchy. Name exactly one joint `Head` (case insensitive) and use separate translation, rotation and scale on it. Child joints retain their local rest poses and follow the head. Attach the shoulders outside the head subtree. Use one `JOINTS_0` and `WEIGHTS_0` VEC4 pair per primitive. Joint indices are unsigned bytes or shorts. Weights are Float32 or normalised unsigned bytes or shorts and must sum to one. The optional inverse bind accessor is a Float32 MAT4 array in joint order. Without it the reader uses identity matrices. Extra influence sets are rejected.
 - With supported maps the viewport recomputes smooth normals after deformation. It uses embedded PNG or JPEG textures with `TEXCOORD_0`, sRGB base colour, tangent-space normals, green-channel roughness, vertex colours and an alpha-blended pass for transparent surfaces. Maps are limited to 4096 pixels per side and 48 megapixels total. The decoder never resolves external files. Untextured rigs keep the flat vertex-colour path.
 - The preview uses studio lighting. It does not reproduce all glTF material extensions, alternative UV sets, texture transforms, other nodes or existing animation clips. Original assets pass through export. Morphing runs on the CPU and Metal draws the resulting triangles. Large rigs can drop preview frames.
-- Export appends LINEAR weights on the mesh node and quaternion rotation on the head joint or, for an unskinned rig, the mesh node. The `rig-info` field `headJoint` identifies the animated joint when present. Existing buffers and clip indices retain their order. The last key lands at the line end. If two times coincide at Float32 precision, the later pose wins. Select the last clip in the receiving tool. Embedding GLB data as base64 and adding a clip can push the output over the input size limit.
+- Export appends LINEAR weights on the mesh node and quaternion rotation on the head joint or, for an unskinned rig, the mesh node. The `rig-info` field `headJoint` identifies the animated joint when present. Existing buffers and clip indices retain their order. The last key lands at the line end. If two times coincide at Float32 precision, the later pose wins. Select the last clip in the receiving tool. JSON glTF encodes embedded buffers as base64. Binary GLB puts the first buffer and aligned key data in its binary chunk and keeps secondary embedded data URIs in place. Adding a clip can push either format over the input size limit.
 
 ## Check the articulated bust
 
 The two-joint S-11 adaptation uses an upper-neck pivot at (0, −0.026, −0.006) metres in the original model space. It holds 885 vertices on the shoulders, blends 1,647 along the neck and places the other 29,679 on the head. The rest-pose weights stay constant during a jaw opening. A 34° yaw test with pitch, roll, a partial blink and a 70% jaw opening checked the vertex positions against the pivot and the shoulder anchors.
 
-A separate Blender 5.2.1 import of the exported Prosody line at 60 Hz checked 4,992 facial weights and 3,092,256 evaluated vertex positions over 96 frames. The weights matched exactly. The maximum position difference against an independent calculation from the same track, joint weights and morphs was below 0.0001 mm. This checks the transfer into that importer. It does not measure how natural the animation looks or how another engine interpolates between keys.
+A separate Blender 5.2.1 import of the exported Prosody line at 60 Hz checked 4,992 facial weights and 3,092,256 evaluated vertex positions over 96 frames. The JSON and binary exports each matched the expected weights exactly. The maximum position difference against an independent calculation from the same track, joint weights and morphs was below 0.0001 mm. This checks the transfer into that importer. It does not measure how natural the animation looks or how another engine interpolates between keys.
 
-To repeat the independent comparison, reuse the exported file above. The optional check runs inside Blender and uses its bundled numerical libraries.
+To repeat the independent comparison, reuse either exported file above. The optional check runs inside Blender and uses its bundled numerical libraries.
 
 ```sh
 "$cli" bake Examples/Prosody.speech-info.json --out "$work/Prosody.facetrack"

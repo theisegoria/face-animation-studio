@@ -112,8 +112,12 @@ struct CaptureViewer: View {
                 }
                 Menu("Export", systemImage: "square.and.arrow.up") {
                     Button("Face Track…") { save("facetrack") }
-                    if let rig { Button("Animated Rig…") { save("gltf",on:rig) } }
-                    Button("Mask Animation…") { save("gltf") }
+                    if let rig {
+                        Button("Animated Rig (GLB)…") { save("glb",on:rig) }
+                        Button("Animated Rig (glTF)…") { save("gltf",on:rig) }
+                    }
+                    Button("Mask Animation (GLB)…") { save("glb") }
+                    Button("Mask Animation (glTF)…") { save("gltf") }
                     Button("Track JSON…") { save("json") }
                     Button("Channel Table…") { save("csv") }
                 }.disabled(exporting || readingRig || report == nil || (rejectHolds && (report?.heldSamples ?? 0) > 0))

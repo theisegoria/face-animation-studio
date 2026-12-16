@@ -209,7 +209,7 @@ public enum CaptureImport {
         return try ImportedCapture(capture)
     }
 
-    /// Converts a bundle and writes the track as `.facetrack` or `.json` (also `.csv` and `.gltf`).
+    /// Converts a bundle and writes the track as `.facetrack`, `.json`, `.csv`, `.gltf` or `.glb`.
     @discardableResult public static func write(bundle: URL, to output: URL) throws -> CaptureImportReport {
         let imported = try read(bundle)
         try imported.write(to: output)
@@ -306,8 +306,8 @@ extension Track {
 /// `import-capture` and `capture-dump` for the command-line tool.
 public enum CaptureCommand {
     public static let usage = """
-    import-capture <bundle.facecapture> --out <line.facetrack|line.json|line.csv|mask.gltf> [--project <file.\(Studio.projectExtension)>]
-    import-capture <bundle.facecapture> --rig <rig.gltf|rig.glb> --out <animated.gltf> [--project <file.\(Studio.projectExtension)>]
+    import-capture <bundle.facecapture> --out <line.facetrack|line.json|line.csv|mask.gltf|mask.glb> [--project <file.\(Studio.projectExtension)>]
+    import-capture <bundle.facecapture> --rig <rig.gltf|rig.glb> --out <animated.gltf|animated.glb> [--project <file.\(Studio.projectExtension)>]
       Both exports accept [--range FIRST:LAST|words:FIRST:LAST|longest] [--holds allow|reject].
       Frame and word indices are zero-based and inclusive. Project links always copy the complete recording.
     capture-ranges <bundle.facecapture> [--range FIRST:LAST|words:FIRST:LAST|longest]
@@ -347,15 +347,15 @@ public enum CaptureCommand {
             guard let out = values["--out"] else { throw StudioError(usage) }
             let output = URL(fileURLWithPath: out).absoluteURL.standardizedFileURL
             let ext = output.pathExtension.lowercased()
-            guard ["facetrack","json","csv","gltf"].contains(ext) else {
-                throw StudioError("Choose .facetrack, .json, .csv or .gltf.")
+            guard ["facetrack","json","csv","gltf","glb"].contains(ext) else {
+                throw StudioError("Choose .facetrack, .json, .csv, .gltf or .glb.")
             }
             // Never replace a bundle's manifest, a source asset or an earlier export.
             guard !FileManager.default.fileExists(atPath:output.path),
                   !output.resolvingSymlinksInPath().path.hasPrefix(bundle.resolvingSymlinksInPath().path + "/") else {
                 throw StudioError("Choose a new output file outside the capture bundle.")
             }
-            guard values["--rig"] == nil || ext == "gltf" else { throw StudioError(usage) }
+            guard values["--rig"] == nil || ext == "gltf" || ext == "glb" else { throw StudioError(usage) }
             let rig = try values["--rig"].map { try FaceRig(contentsOf:URL(fileURLWithPath:$0)) }
             let imported = try CaptureImport.read(bundle)
             let clip = try imported.excerpt(range(values["--range"],in:imported),rejectHolds:values["--holds"] == "reject")

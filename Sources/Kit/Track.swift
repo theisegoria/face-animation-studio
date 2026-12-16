@@ -114,7 +114,8 @@ struct Track: Codable {
             }
             output = Data(csv.utf8)
         case "gltf": output = try gltf()
-        default: throw StudioError("Choose .facetrack, .json, .csv or .gltf.")
+        case "glb": output = try gltf(binary:true)
+        default: throw StudioError("Choose .facetrack, .json, .csv, .gltf or .glb.")
         }
         try output.write(to: url, options: options)
     }
