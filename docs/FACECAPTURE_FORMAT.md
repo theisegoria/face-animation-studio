@@ -151,7 +151,7 @@ rewrites a bundle: it copies the files as they are.
 
 ```
 face-animation import-capture <bundle> --out <line.facetrack|line.json|line.csv|mask.gltf|mask.glb> [--project <file.faceproject>]
-face-animation import-capture <bundle> --rig <rig.gltf|rig.glb> --out <animated.gltf|animated.glb> [--project <file.faceproject>]
+face-animation import-capture <bundle> --rig <rig.gltf|rig.glb> [--lip-contact source|fitted] --out <animated.gltf|animated.glb> [--project <file.faceproject>]
 face-animation capture-ranges <bundle> [--range FIRST:LAST|words:FIRST:LAST|longest]
 ```
 
@@ -235,7 +235,11 @@ the result, drag to orbit and double-click to reset. Large rigs can skip preview
 ```sh
 mkdir -p build
 face-animation import-capture captures/Line.facecapture --rig Examples/Sorrel.gltf --out build/Take.gltf
+face-animation import-capture Examples/Held.facecapture --range 120:297 --rig Examples/S11.glb \
+  --lip-contact fitted --out build/Look-Fitted.glb
 ```
+
+The [S-11 lip fit](Rigs.md#compare-s-11-lip-contact) is optional. **Try Textured Bust · S-11** enables it in that window. Clear **Morph Rig → Fit S-11 Lip Contact** to see the measured source weights. The CLI defaults to `source`. A fitted export can reduce two closing controls on the selected keys, leaving the take and its tracking report unchanged.
 
 The added clip contains 52 mapped facial weights and head rotation. It carries the measured performance and its
 emotion label. The export embeds the rig and any existing assets or animations inside it. Audio, transcript and

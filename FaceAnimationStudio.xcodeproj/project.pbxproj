@@ -79,6 +79,7 @@
 		9D13F2E51131C95E18DE09ED /* CaptureCompareTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 261EFDEEDD7EF9E79EDC9024 /* CaptureCompareTests.swift */; };
 		9FD0AD87F1932EDA0F407E68 /* CaptureDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = D84FD0AB7127EE9A95666590 /* CaptureDocument.swift */; };
 		A14EC131B18CFBE8DBD161D7 /* HistoryReference.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1755C268D85115F3689FE5C /* HistoryReference.swift */; };
+		A415B3916C50EF9FA3C585F2 /* S11LipContact.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19022F9B1771D0DA19CB2B32 /* S11LipContact.swift */; };
 		A6824EE4ACB9AA820DC0D0D3 /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EC81E880AA2F1DEF11771E5 /* JSONValue.swift */; };
 		A980F85C4ADB74D06C68F8C9 /* face-animation in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 70D5EE502395EF199D157536 /* face-animation */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		A9B98A739A39A2E444514B0C /* CaptureManifest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7F9A29056D7470C3EB63A2 /* CaptureManifest.swift */; };
@@ -93,6 +94,7 @@
 		C86C679075B1DB065F9B33C8 /* CaptureAlignmentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F246BC109CF2DEDB378ECBB /* CaptureAlignmentTests.swift */; };
 		CBF8AB7882A4A748FF64B202 /* EmotionArc.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A0400618A64C6ADCB025AAF /* EmotionArc.swift */; };
 		CCBEDD08F7D737F6CCE763C6 /* libCompanionFixtures.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 0049C46CCBE6EAEB599354A2 /* libCompanionFixtures.a */; };
+		D11E54EC05A7C38228B72186 /* S11LipContactTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7946CAA5F78B7C4365ECA0ED /* S11LipContactTests.swift */; };
 		D179363C0EA350ECDEA4E674 /* StudioPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11A871FFCC8B2A6661040574 /* StudioPalette.swift */; };
 		D37EE00491CAFFF4D3C58F61 /* Runtime in Resources */ = {isa = PBXBuildFile; fileRef = 297C40A13F9612949794B5D9 /* Runtime */; };
 		D9A588042DA1D07445A3F167 /* libFaceAnimationStudioKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 18B96FB8862627AF972413E9 /* libFaceAnimationStudioKit.a */; };
@@ -240,6 +242,7 @@
 		18691183C7FF7F134070153C /* morphs.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = morphs.c; sourceTree = "<group>"; };
 		188FF4F24867623BD19AF413 /* STUDIO_PROJECT.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = STUDIO_PROJECT.md; sourceTree = "<group>"; };
 		18B96FB8862627AF972413E9 /* libFaceAnimationStudioKit.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libFaceAnimationStudioKit.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		19022F9B1771D0DA19CB2B32 /* S11LipContact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = S11LipContact.swift; sourceTree = "<group>"; };
 		193900097EE4C00C8495904B /* FaceCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceCapture.swift; sourceTree = "<group>"; };
 		1B76677CD8A9B1877AC3674C /* History.faceproject */ = {isa = PBXFileReference; path = History.faceproject; sourceTree = "<group>"; };
 		1EB0FAD0ADD977A54BF2BD24 /* Reactions.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Reactions.md; sourceTree = "<group>"; };
@@ -303,6 +306,7 @@
 		73494FF8ABD6A87DA273C1FB /* Stage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stage.swift; sourceTree = "<group>"; };
 		75E1B025E958BA77AA6D826F /* ProjectHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectHistoryTests.swift; sourceTree = "<group>"; };
 		762156639DC714310BFF9643 /* StyleHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StyleHistoryTests.swift; sourceTree = "<group>"; };
+		7946CAA5F78B7C4365ECA0ED /* S11LipContactTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = S11LipContactTests.swift; sourceTree = "<group>"; };
 		7A031930AB6A9CBA1498205B /* Delayed.facetrack */ = {isa = PBXFileReference; path = Delayed.facetrack; sourceTree = "<group>"; };
 		7DBC77B36827BADC3350499F /* Rigs.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Rigs.md; sourceTree = "<group>"; };
 		80E88E92FD26469C77F18BDB /* GazeTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GazeTimeline.swift; sourceTree = "<group>"; };
@@ -607,6 +611,7 @@
 				88B8B3AEF0B1E300493C3C1F /* Reactions.swift */,
 				ECFA0B3CDF750311BF2E37DE /* RigFile.swift */,
 				6A7BC85946C0BA704E31DAE2 /* RigSkin.swift */,
+				19022F9B1771D0DA19CB2B32 /* S11LipContact.swift */,
 				73494FF8ABD6A87DA273C1FB /* Stage.swift */,
 				0FE85DC0E057E33DDD379119 /* Stream.swift */,
 				0E446589ABEB9DAB48ACC7F5 /* Studio.swift */,
@@ -760,6 +765,7 @@
 				F803931ACACFAB445BC75675 /* ProjectTests.swift */,
 				629507F892ABB28FC20BEB12 /* ReactionTests.swift */,
 				52814FED08143EEF230715C2 /* ReferenceTests.swift */,
+				7946CAA5F78B7C4365ECA0ED /* S11LipContactTests.swift */,
 				CB6F17FED8475C737ACAAAC3 /* SorrelTests.swift */,
 				E5AD949135ED8EFAC5A85C05 /* StreamTests.swift */,
 				762156639DC714310BFF9643 /* StyleHistoryTests.swift */,
@@ -1033,6 +1039,7 @@
 				97DE5F0AADE94FDE3EBCEAC8 /* ProjectTests.swift in Sources */,
 				B2E42D4AC300A78FE49BE8A2 /* ReactionTests.swift in Sources */,
 				67F14C787C6744E65AB26AF0 /* ReferenceTests.swift in Sources */,
+				D11E54EC05A7C38228B72186 /* S11LipContactTests.swift in Sources */,
 				F83317AA59913EF1CF200B0E /* SorrelTests.swift in Sources */,
 				88BD71E86491D0635C05CDBE /* StreamTests.swift in Sources */,
 				367BF7610DBDF981F2CEEE7A /* StyleHistoryTests.swift in Sources */,
@@ -1103,6 +1110,7 @@
 				7F2E14D7341DA1A5BFA99C41 /* Reactions.swift in Sources */,
 				724889D9CA3F3DB89803054A /* RigFile.swift in Sources */,
 				079ECBAE0992A6E4051C05E0 /* RigSkin.swift in Sources */,
+				A415B3916C50EF9FA3C585F2 /* S11LipContact.swift in Sources */,
 				0A5590CC8CF9B30A96D9AD45 /* Stage.swift in Sources */,
 				E9F639C0AF8766092093CDA0 /* Stream.swift in Sources */,
 				1A17C8C90285583C6BB4E8BA /* Studio.swift in Sources */,

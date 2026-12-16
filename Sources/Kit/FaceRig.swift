@@ -31,6 +31,14 @@ public final class FaceRig: Sendable, Equatable {
     private let vertexColors: [Point]
     private let normalGroups: [Int]
     private let skin: RigSkin?
+    private let lipContact: S11LipContact?
+
+    public var supportsLipContact: Bool { lipContact != nil }
+
+    func lipCalibration() throws -> S11LipContact {
+        guard let lipContact else { throw StudioError("Use the bundled S11.glb for fitted lip contact.") }
+        return lipContact
+    }
 
     public convenience init(contentsOf url: URL) throws {
         guard url.isFileURL else { throw RigFile.malformed }
@@ -239,6 +247,7 @@ public final class FaceRig: Sendable, Equatable {
         defaults = initial
         parent = ancestor
         skin = binding
+        lipContact = S11LipContact(data:data,base:base,samples:samples,slots:slots)
         restRotation = rest; translation = trs.translation; scale = trs.scale
         center = (lo+hi)*0.5
         zoom = 1.8/extent
@@ -329,8 +338,10 @@ public final class FaceRig: Sendable, Equatable {
 }
 
 extension Engine.Session {
-    public func preview(rig: FaceRig,time: Double) throws -> Preview {
-        let mesh = try rig.mesh(Pose(values:pose(at:time)))
+    public func preview(rig: FaceRig,time: Double,fitLips: Bool = false) throws -> Preview {
+        let values = fitLips || rig.supportsLipContact
+            ? try rigPose(rig.lipCalibration(),at:time,fitLips:fitLips) : pose(at:time)
+        let mesh = try rig.mesh(Pose(values:values))
         return Preview(mesh:mesh,metrics:[],curves:curves,labels:["Jaw","Funnel","Blink"],duration:duration)
     }
 }

@@ -170,6 +170,7 @@ extension Engine {
         let output = URL(fileURLWithPath: args[args.count-1])
         let track: Track
         var rig: FaceRig?
+        var contact: String?
         switch args[0] {
         case "bake":
             var line = try JSONDecoder().decode(Speech.self, from: data)
@@ -181,6 +182,7 @@ extension Engine {
                 switch args[i] {
                 case "--rig" where rig == nil:
                     rig = try FaceRig(contentsOf:URL(fileURLWithPath:value))
+                case "--lip-contact": contact = value
                 case "--arc-text":
                     let text = try String(contentsOf:URL(fileURLWithPath:value),encoding:.utf8)
                     p.emotionText = EmotionText(text)
@@ -204,16 +206,24 @@ extension Engine {
             }
             p.input = try JSONEncoder().encode(line)
             track = try Track(Performer(p))
-        case "convert" where args.count == 4 || (args.count == 6 && args[2] == "--rig"):
-            if args.count == 6 { rig = try FaceRig(contentsOf:URL(fileURLWithPath:args[3])) }
+        case "convert":
+            for i in stride(from:2,to:args.count-2,by:2) {
+                switch args[i] {
+                case "--rig" where rig == nil: rig = try FaceRig(contentsOf:URL(fileURLWithPath:args[i+1]))
+                case "--lip-contact" where contact == nil: contact = args[i+1]
+                default: throw StudioError(help)
+                }
+            }
             if source.pathExtension.lowercased() == "json" {
                 track = try JSONDecoder().decode(Track.self, from: data)
                 _ = try track.encoded()
             } else { track = try Track(data) }
         default: throw StudioError(help)
         }
-        if let rig { try rig.export(track,to:output) }
+        let fitLips = try S11LipContact.requested(contact,rig:rig)
+        if let rig { try rig.export(track,to:output,fitLips:fitLips) }
         else { try track.write(output) }
-        return "Wrote \(track.frames.count) frames to \(output.lastPathComponent)."
+        let suffix = fitLips ? " Fitted S-11 lip contact." : ""
+        return "Wrote \(track.frames.count) frames to \(output.lastPathComponent)." + suffix
     }
 }

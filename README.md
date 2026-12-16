@@ -22,6 +22,8 @@ In **Gaze and posture**, choose **Add Snapshot…** to [direct a look at the pla
 
 Choose **Morph Rig → Try Textured Bust · S-11** to inspect a performance on a realistic head and shoulders. The head turns above stationary shoulders, with a smooth transition down the neck. Look at the lids, gaze and lip contacts in profile, then compare them with the black-on-white schematic. This fictional adult [sample by FaceNinja](https://faceninja.net/) uses [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [asset notice](Examples/S11-LICENSE.txt) records the source and changes. The model is included and works offline. Choose **Export → Animated Rig (GLB)…** to take a self-contained animated bust into a 3D editor. The 96-frame Prosody example uses about 42 MiB in this format.
 
+On the S-11 sample, pause at an M, B or P and switch **Morph Rig → Fit S-11 Lip Contact** off and on. Compare the source and fitted lips without moving the camera. The setting applies to the preview and both animated rig exports. The face track and original capture stay unchanged. The [lip contact guide](docs/Rigs.md#compare-s-11-lip-contact) includes the CLI equivalent.
+
 Choose **Morph Rig → Try Sorrel** to see an original stylized head follow the line. Scrub across a blink, compare expressions, then choose **Export → Animated Rig (glTF)…**. **Try Channel Grid** isolates each of the 52 weights. The [rig guide](docs/Rigs.md) includes a silent example, source asset checks and instructions for opening a local glTF or GLB.
 
 Drag to orbit, use the zoom slider to inspect details, and double-click to reset the camera. Save the project to preserve the inputs. Export creates a separate runtime artifact.

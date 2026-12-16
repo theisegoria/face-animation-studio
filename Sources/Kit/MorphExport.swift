@@ -108,7 +108,8 @@ extension Track {
 extension FaceRig {
     /// Append an independent animation. The original accessors,
     /// materials, target order and existing animations retain their indices.
-    func animated(_ track: Track, binary: Bool = false) throws -> Data {
+    func animated(_ track: Track, binary: Bool = false, fitLips: Bool = false) throws -> Data {
+        let calibration = fitLips ? try lipCalibration() : nil
         _ = try track.encoded()
         guard var root = try JSONSerialization.jsonObject(with:sourceJSON) as? [String:Any],
               var buffers = root["buffers"] as? [[String:Any]], !buffers.isEmpty,
@@ -133,7 +134,7 @@ extension FaceRig {
         for i in indices {
             if i.isMultiple(of:128) { try Task.checkCancellation() }
             let row = track.frames[i]
-            values += weights(row)
+            values += weights(calibration?.fit(row) ?? row)
             var q = clipRotation(Pose(values:row)).vector
             if let last,simd_dot(last,q)<0 { q = -q }
             rotations += [q.x,q.y,q.z,q.w]
@@ -183,7 +184,9 @@ extension FaceRig {
             ["sampler":0,"target":["node":summary.node,"path":"weights"]],
             ["sampler":1,"target":["node":summary.headJoint ?? summary.node,"path":"rotation"]]
         ]
-        clips.append(["name":"Face · "+track.emotion,"samplers":samplers,"channels":channels])
+        var clip: [String:Any] = ["name":"Face · "+track.emotion,"samplers":samplers,"channels":channels]
+        if fitLips { clip["extras"] = ["s11LipContact":"fitted"] }
+        clips.append(clip)
         root["buffers"] = buffers
         root["bufferViews"] = views
         root["accessors"] = accessors
@@ -191,14 +194,14 @@ extension FaceRig {
         return try encodeScene(root,bin:bin)
     }
 
-    func export(_ track: Track,to url: URL) throws {
+    func export(_ track: Track,to url: URL,fitLips: Bool = false) throws {
         let ext = url.pathExtension.lowercased()
         guard ext == "gltf" || ext == "glb" else { throw StudioError("Choose a new .gltf or .glb file for the animated rig.") }
-        try animated(track,binary:ext == "glb").write(to:url,options:.withoutOverwriting)
+        try animated(track,binary:ext == "glb",fitLips:fitLips).write(to:url,options:.withoutOverwriting)
     }
 
-    public func export(_ project: Project,to url: URL) throws {
-        try export(Track(Performer(project)),to:url)
+    public func export(_ project: Project,to url: URL,fitLips: Bool = false) throws {
+        try export(Track(Performer(project)),to:url,fitLips:fitLips)
     }
 
     func inspection() throws -> String {

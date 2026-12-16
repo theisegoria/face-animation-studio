@@ -164,6 +164,12 @@ extension Engine {
             return driver.gazeReplay.attendedID(at: progress*duration)
         }
         public func pose(at progress: Double) -> [Float] { driver.pose(at: progress*duration).values }
+        func rigPose(_ calibration: S11LipContact,at progress: Double,fitLips: Bool) -> [Float] {
+            let end = Double(driver.microseconds) / 1_000_000
+            return calibration.sample(seconds:progress*end,duration:end,fitLips:fitLips) { index in
+                driver.pose(at:min(Double(index)/60,end)).values
+            }
+        }
         public func description(at progress: Double) -> String {
             let seconds = floor(progress*duration*4)/4
             let sample = driver.pose(at: seconds)

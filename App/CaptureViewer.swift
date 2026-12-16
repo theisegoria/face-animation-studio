@@ -16,6 +16,7 @@ struct CaptureViewer: View {
     @State private var rig: FaceRig?
     @State private var rigName = ""
     @State private var readingRig = false
+    @State private var fitLips = false
     @State private var showingRig = false
     @State private var camera = Camera()
     @State private var rendererFailure: String?
@@ -47,7 +48,7 @@ struct CaptureViewer: View {
                 ZStack {
                     Theme.viewportBackground
                     if let rig, showingRig {
-                        CaptureRigStage(capture:capture,rig:rig,time:$time,playing:playing,camera:$camera) { message in
+                        CaptureRigStage(capture:capture,rig:rig,fitLips:fitLips,time:$time,playing:playing,camera:$camera) { message in
                             rendererFailure = message
                             showingRig = false
                             failure = message
@@ -97,7 +98,7 @@ struct CaptureViewer: View {
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 MorphRigMenu(rig:rig,rigName:rigName,rendererFailure:rendererFailure,
-                             playing:$playing,readingRig:$readingRig) { candidate,name,zoom in
+                             playing:$playing,readingRig:$readingRig,fitLips:$fitLips) { candidate,name,zoom in
                     rig = candidate
                     rigName = name
                     rendererFailure = nil
@@ -184,8 +185,9 @@ struct CaptureViewer: View {
         let strict = rejectHolds
         let suffix = chosen == capture.fullRange ? "" : "-\(chosen.lowerBound)-\(chosen.upperBound)"
         panel.nameFieldStringValue = base + suffix + (target == nil ? "." : "-rig.") + format
+        let fitted = target != nil && fitLips
         if target != nil {
-            panel.message = String(localized:"Save to a new file. It includes the rig, its embedded assets and its existing animations.")
+            panel.message = MorphRigMenu.exportMessage(fitted:fitted)
         } else {
             panel.message = String(localized:"Save the selected animation to a new file outside the capture.")
         }
@@ -201,7 +203,7 @@ struct CaptureViewer: View {
             defer { exporting = false }
             do {
                 try await Task.detached(priority:.userInitiated) {
-                    try take.excerpt(chosen,rejectHolds:strict).write(to:url,rig:target)
+                    try take.excerpt(chosen,rejectHolds:strict).write(to:url,rig:target,fitLips:fitted)
                 }.value
                 output = url
             } catch { failure = error.localizedDescription }
@@ -283,6 +285,11 @@ private struct CaptureDetails: View {
 private struct CaptureRigStage: View {
     let capture: ImportedCapture
     let rig: FaceRig
+    let fitLips: Bool
+    private struct Request: Equatable {
+        let time: Double?
+        let fitted: Bool
+    }
     @Binding var time: Double
     let playing: Bool
     @Binding var camera: Camera
@@ -299,12 +306,12 @@ private struct CaptureRigStage: View {
         .frame(maxWidth:.infinity,maxHeight:.infinity)
         // Scrubbing cancels obsolete jobs. During playback a heavy rig finishes
         // its current pose and samples the latest time, without queuing frames.
-        .task(id:playing ? nil : time) {
+        .task(id:Request(time:playing ? nil : time,fitted:fitLips)) {
             do {
                 repeat {
                     let progress = time
-                    let worker = Task.detached(priority:.userInitiated) { [capture,rig] in
-                        try capture.preview(rig:rig,time:progress)
+                    let worker = Task.detached(priority:.userInitiated) { [capture,rig,fitLips] in
+                        try capture.preview(rig:rig,time:progress,fitLips:fitLips)
                     }
                     let value = try await withTaskCancellationHandler {
                         try await worker.value

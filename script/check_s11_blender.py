@@ -2,6 +2,7 @@
 
 Run in background Blender with "-- Prosody.gltf Prosody.facetrack" after
 the script path. Both files must come from the same bundled Prosody line.
+Append "--fitted" to check an export made with "--lip-contact fitted".
 """
 from pathlib import Path
 import bpy
@@ -12,11 +13,17 @@ import sys
 from mathutils import Euler
 
 sys.dont_write_bytecode = True
-p, track = (Path(arg).resolve() for arg in sys.argv[sys.argv.index('--')+1:])
+args=sys.argv[sys.argv.index('--')+1:]
+if len(args) not in (2,3) or args[2:] not in ([],['--fitted']):
+    raise SystemExit('Expected -- Prosody.glb Prosody.facetrack [--fitted]')
+p, track = (Path(arg).resolve() for arg in args[:2])
+fitted=len(args)==3
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_s11 import Model
 if not __debug__: raise RuntimeError('Enable assertions to verify the sample')
 source=Model(p)
+marker=source.data['animations'][-1].get('extras',{}).get('s11LipContact')
+assert marker==('fitted' if fitted else None)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.render.fps=60
@@ -42,6 +49,26 @@ for part in source.primitives:
     blend.append(np.sum((block('JOINTS_0')==1)*block('WEIGHTS_0'),axis=1)/255.)
 rest=np.concatenate(basis); amount=np.concatenate(blend)[:,None]
 delta=np.concatenate(deltas,axis=1).reshape(52,-1)
+# Independently reconstruct the fitted weights from the original FTRK
+# and decoded geometry. Do not use the exported sampler as an oracle.
+upper,lower=[683,718,781,13010,12978],[1288,1320,1368,13601,13569]
+def distances(vertices):
+    return (vertices[...,upper,1]-vertices[...,lower,1])@np.array([100.,200.,400.,200.,100.])
+travel=distances(deltas[0].astype(np.float64))
+neutral=distances(basis[0].astype(np.float64))
+close,roll,shrug=(source.names.index(k) for k in ('mouthClose','mouthRollLower','mouthShrugLower'))
+raw_weights=np.asarray(poses,dtype=np.float64)[:,:52]
+expected_weights=raw_weights.copy()
+if fitted:
+    incoming=raw_weights[:,close]
+    # First solve a bound on mouthClose, then on the secondary shrug.
+    # Vertices use metres and this reference measures in millimetres.
+    minimum=-0.38+1.25*raw_weights[:,roll]
+    for slot,limit in [(close,incoming),(shrug,incoming*raw_weights[:,shrug])]:
+        deficit=minimum-neutral-expected_weights@travel
+        expected_weights[:,slot]-=np.clip(deficit/-travel[slot],0,limit)
+    assert np.count_nonzero(expected_weights!=raw_weights)>0
+    assert (neutral+expected_weights@travel).min()>-1
 orig=np.empty(rest.size,dtype=np.float32)
 obj.data.vertices.foreach_get('co',orig)
 def coords(v):
@@ -63,20 +90,24 @@ peak=weight_peak=0.0
 for i,pose in enumerate(poses):
     t=min(i,1.58*60)
     scene.frame_set(int(t),subframe=t-int(t))
-    weight_peak=max(weight_peak,max(abs(keys[n].value-w) for n,w in zip(source.names,pose[:52],strict=True)))
+    weights=expected_weights[i].astype(np.float32)
+    weight_peak=max(weight_peak,max(abs(keys[n].value-float(w)) for n,w in zip(source.names,weights,strict=True)))
     dep=bpy.context.evaluated_depsgraph_get()
     evaluated=obj.evaluated_get(dep)
     mesh=evaluated.data
     mesh.vertices.foreach_get('co',orig)
     world=np.array(evaluated.matrix_world)
     evaluated_points=coords(orig.reshape(-1,3)@world[:3,:3].T+world[:3,3])
-    expression=rest+(np.asarray(pose[:52],dtype=np.float32)@delta).reshape(-1,3)
+    expression=rest+(weights@delta).reshape(-1,3)
     rotation=np.array(Euler(pose[52:55],'XYZ').to_matrix())
     expected=expression + amount*((expression-pivot)@rotation.T+pivot-expression)
     error=np.linalg.norm(evaluated_points[valid]-expected[mapping[valid]],axis=1)
     peak=max(peak,float(error.max()))
     if i in (0,19,42,73,95): print("frame",i,"max position (m)",error.max(),"max weight",weight_peak,flush=True)
 report=dict(blender=bpy.app.version_string,frames=len(poses),weightChecks=52*len(poses),maxWeightError=weight_peak,
+            lipContact=marker or 'source',changedWeights=int(np.count_nonzero(expected_weights!=raw_weights)),
+            minimumSourceSeparationMM=float((neutral+raw_weights@travel).min()),
+            minimumExportSeparationMM=float((neutral+expected_weights@travel).min()),
             verticesPerFrame=int(valid.sum()),positionChecks=int(valid.sum())*len(poses),maxPositionErrorMeters=peak)
 print(json.dumps(report, indent=2))
 assert peak<0.00001 and weight_peak<0.00001

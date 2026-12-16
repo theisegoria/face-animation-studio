@@ -24,6 +24,27 @@ The same 96-frame performance occupied 58,655,436 bytes as embedded JSON glTF an
 
 Maintainers can reproduce the asset from the specific GLB linked in the notice using `python3 script/prepare_s11.py ORIGINAL.glb NEW.glb`. To compare the source, the included model and the exported Prosody clip, run `python3 script/check_s11.py ORIGINAL.glb Examples/S11.glb "$work/Prosody.gltf"`. The checks compare all 312 position arrays, indices, UVs, normals and nine unchanged texture files. They also verify the head and shoulder transforms, skin weights and animation destinations. The packing and source audit scripts use the Python 3.10+ standard library. Running the app and CLI requires no Python or network access.
 
+## Compare S-11 lip contact
+
+Choose **Morph Rig → Try Textured Bust · S-11** in the editor or the capture viewer. **Fit S-11 Lip Contact** starts on for this sample. Pause on a consonant and toggle the setting to compare the lips at the same time and camera angle. In the [Prosody example](../Examples/Prosody.speech-info.json), inspect M at frame 4, F at 23, B at 65 and the open vowel at 76. Frame numbers start at zero.
+
+**Open Morph Rig…** starts with the source weights. The toggle appears only for a byte-identical copy of the supplied S11.glb, checked against the [published SHA-256](../Examples/S11-LICENSE.txt). Renaming the file is fine. A modified rig or an exported animation requires the original S11.glb for another fitted export. The setting belongs to the window. It affects **Animated Rig** GLB and glTF exports, and leaves the original project, recorded take, channel meters, FTRK and mask exports unchanged.
+
+The CLI defaults to the source weights. Use `--lip-contact fitted` with `bake`, `convert` or `import-capture` to reproduce the fitted preview. Each export needs a new destination.
+
+```sh
+"$cli" bake Examples/Prosody.speech-info.json --out "$work/Prosody.facetrack"
+"$cli" convert "$work/Prosody.facetrack" --rig Examples/S11.glb \
+  --lip-contact fitted --out "$work/Prosody-Fitted.glb"
+"$cli" bake Examples/Closures.speech-info.json --emotion happy --seed 42 \
+  --targets Examples/Moving.targets.json --reactions Examples/Reactions.json \
+  --rig Examples/S11.glb --lip-contact fitted --out "$work/Reaction-Fitted.gltf"
+```
+
+On S-11, a full `mouthClose` offsets an open jaw. When speech already shuts the jaw, the lower lip can fold through the upper lip. The fit measures the signed vertical distance at five pairs of vertices in the head's local coordinates, weighting the central pair most heavily. It reduces excess `mouthClose` travel first and then, if necessary, part of `mouthShrugLower`. A rolled lip on F or V gets a little more clearance. The other 50 facial channels and the head keys are unchanged. Preview fits the 60 Hz keys before interpolating their weights. A fitted export marks the new animation with `extras.s11LipContact` set to `fitted`.
+
+This is an approximation of the central lip seam. A small negative value allows compression. It cannot guarantee clearance at the corners, teeth or tongue. Check strong expressions from more than one angle. The portable C runtime still applies the source track directly. Use the fitted clip when a receiving tool needs these adjustments.
+
 ## Other rigs
 
 Open a line and choose **Morph Rig → Try Sorrel**. Drag on the face to check the eyelids and the mouth in profile. The [Sorrel mesh](../Examples/Sorrel.gltf) includes swept hair, a brass pin pair, a high collar, separate lids and irises, articulated lips, teeth and a tongue. The left and right names refer to the character's own sides. Select **Export → Animated Rig (glTF)…** to save the active performance as glTF.
@@ -109,12 +130,17 @@ The two-joint S-11 adaptation uses an upper-neck pivot at (0, −0.026, −0.006
 
 A separate Blender 5.2.1 import of the exported Prosody line at 60 Hz checked 4,992 facial weights and 3,092,256 evaluated vertex positions over 96 frames. The JSON and binary exports each matched the expected weights exactly. The maximum position difference against an independent calculation from the same track, joint weights and morphs was below 0.0001 mm. This checks the transfer into that importer. It does not measure how natural the animation looks or how another engine interpolates between keys.
 
-To repeat the independent comparison, reuse either exported file above. The optional check runs inside Blender and uses its bundled numerical libraries.
+For the fitted Prosody GLB, Blender independently calculated the adjustment from the original FTRK and mesh. It matched all 4,992 weights, including 51 changes across 43 frames. The most negative weighted lip distance went from −33.15 mm to −0.46 mm. The largest vertex discrepancy was below 0.0001 mm. The source GLB kept every original weight. Run `swift test --filter s11LipContact` for the geometry, export and capture checks.
+
+An offscreen Metal comparison rendered both versions of the Prosody and moving-target examples at 768 × 768. The fitted and source previews matched their respective exported facial weights pixel for pixel at all 192 keys. The two versions differed on 43 Prosody frames and 38 moving-target frames. These are comparisons at sample times, with the same camera and head rotation. Review motion between the keys in the receiving editor as well.
+
+To repeat the independent comparisons, use the source and fitted exports from the examples above. The optional check runs inside Blender and uses its bundled numerical libraries.
 
 ```sh
-"$cli" bake Examples/Prosody.speech-info.json --out "$work/Prosody.facetrack"
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
   --python script/check_s11_blender.py -- "$work/Prosody.gltf" "$work/Prosody.facetrack"
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+  --python script/check_s11_blender.py -- "$work/Prosody-Fitted.glb" "$work/Prosody.facetrack" --fitted
 ```
 
 ## Portable runtime
