@@ -508,3 +508,162 @@ private func surfaceFixture(_ modify: (inout JSONObject) -> Void = { _ in }) thr
     #expect(surface.parts.prefix(4).allSatisfy { $0.baseColor != nil && $0.normal != nil })
     #expect(mesh.vertices.allSatisfy { abs(simd_length($0.normal)-1) < 0.0001 })
 }
+
+/// One non-joint parent, a translated mesh (ignored for skinning), a head
+/// with a static descendant, and one pinned influence. No inverse bind
+/// accessor means identity. The joint array deliberately differs from node order.
+private func jointGrid(_ change: (inout JSONObject) -> Void = { _ in }) throws -> Data {
+    try altered { root in
+        var buffers = root["buffers"] as! [JSONObject]
+        var views = root["bufferViews"] as! [JSONObject]
+        var accessors = root["accessors"] as! [JSONObject]
+        var meshes = root["meshes"] as! [JSONObject]
+        var primitives = meshes[0]["primitives"] as! [JSONObject]
+        var attributes = primitives[0]["attributes"] as! [String:Int]
+        var bytes = Data()
+        let bufferID = buffers.count
+        func add(_ key: String, _ component: Int, _ block: Data) {
+            attributes[key] = accessors.count
+            accessors.append(["componentType":component,"count":208,"type":"VEC4","bufferView":views.count])
+            views.append(["buffer":bufferID,"byteOffset":bytes.count,"byteLength":block.count])
+            bytes += block
+        }
+        let indices = Array(repeating:[0,1,2,0] as [UInt16],count:208).flatMap { $0 }
+        let weights = Array(repeating:[0.25,0.25,0.5,0] as [Float],count:208).flatMap { $0 }
+        add("JOINTS_0",5123,indices.withUnsafeBytes { Data($0) })
+        add("WEIGHTS_0",5126,weights.withUnsafeBytes { Data($0) })
+        buffers.append(["byteLength":bytes.count,"uri":"data:application/octet-stream;base64,"+bytes.base64EncodedString()])
+        primitives[0]["attributes"] = attributes
+        meshes[0]["primitives"] = primitives
+        root["meshes"] = meshes
+        root["buffers"] = buffers
+        root["bufferViews"] = views
+        root["accessors"] = accessors
+        root["nodes"] = [
+            ["translation":[0,2,0],"children":[1,2]],
+            ["mesh":0,"skin":0,"translation":[-101,0,0]],
+            ["translation":[1,0,0],"children":[3]],
+            ["name":"head","children":[4],"translation":[0.5,0,0]],
+            ["name":"Eyes","translation":[0,0,2]]
+        ] as [JSONObject]
+        root["skins"] = [["joints":[4,2,3],"skeleton":2] as JSONObject]
+        change(&root)
+    }
+}
+
+@Test func skinUsesJointSlotsAndHeadSubtreeAfterMorphs() throws {
+    let bytes = try jointGrid()
+    let source = try RigFile(bytes)
+    let values = try source.influences(source.file.meshes[0].primitives[0].attributes,count:208,joints:3)
+    #expect(values.count == 208 && values.first?.weights == [0.25,0.25,0.50,0])
+    let rig = try FaceRig(data:bytes)
+    #expect(rig.summary.headJoint == 3)
+    let plain = try FaceRig(data:grid())
+    var pose = Pose()
+    pose[.jawOpen] = 0.85
+    let original = try plain.posed(pose)
+    pose.values[53] = 0.57
+    let moved = try rig.posed(pose)
+    let turn = simd_quatf(angle:0.57,axis:[0,1,0])
+    let offset = Point(1.5,2,0)
+    var peak: Float = 0
+    for (p,v) in zip(original,moved) {
+        let eye = offset + turn.act(p+Point(0,0,2))
+        let torso = p + Point(1,2,0)
+        let head = offset + turn.act(p)
+        let expected = 0.25*(eye+torso) + 0.5*head
+        peak = max(peak,simd_distance(expected,v))
+    }
+    #expect(peak < 0.000001)
+    let output = try rig.animated(Track(Performer(Project())))
+    let reopened = try FaceRig(data:output)
+    #expect(try reopened.posed(pose) == moved)
+    let root = try metadata(output)
+    let animation = try #require((root["animations"] as? [JSONObject])?.last)
+    let channels = try #require(animation["channels"] as? [JSONObject])
+    let targets = channels.compactMap { $0["target"] as? JSONObject }
+    #expect(targets.compactMap { $0["node"] as? Int } == [1,3])
+    #expect(targets.compactMap { $0["path"] as? String } == ["weights","rotation"])
+}
+
+@Test func skinRejectsAmbiguousAndMalformedBindings() throws {
+    for skin in [
+        ["joints":[2,2,3]], ["joints":[2,4]], ["joints":[2,3,34]], ["joints":[3,1,2]],
+        ["joints":[2,3,4],"skeleton":3], ["joints":[4,2,3],"inverseBindMatrices":0]
+    ] as [JSONObject] {
+        let data = try jointGrid { $0["skins"] = [skin] }
+        #expect(throws:StudioError.self) { try FaceRig(data:data) }
+    }
+    for kind in 0..<11 {
+        let data = try jointGrid { root in
+            var buffers = root["buffers"] as! [JSONObject]
+            let id = buffers.count-1
+            let uri = buffers[id]["uri"] as! String
+            var bytes = Data(base64Encoded:String(uri.split(separator:",")[1]))!
+            var accessors = root["accessors"] as! [JSONObject]
+            let weights = accessors.count-1
+            var nodes = root["nodes"] as! [JSONObject]
+            var meshes = root["meshes"] as! [JSONObject]
+            var primitives = meshes[0]["primitives"] as! [JSONObject]
+            var attrs = primitives[0]["attributes"] as! [String:Int]
+            switch kind {
+            case 0: bytes[0] = 3 // Beyond the joint array.
+            case 1: bytes[0] = 1 // Repeated nonzero influence.
+            case 2: bytes[208*8+3] = 0 // Sum differs from one.
+            case 3: bytes[208*8+3] = 0xff // Negative weight.
+            case 4: bytes[208*8+2] = 0xff; bytes[208*8+3] = 0x7f // NaN.
+            case 5: nodes[4]["name"] = "Head"
+            case 6: attrs["WEIGHTS_1"] = weights
+            case 7: attrs["JOINTS_0"] = nil
+            case 8: accessors[weights]["count"] = Int.max
+            case 9: accessors[weights-1]["normalized"] = true
+            default: accessors[weights]["normalized"] = true
+            }
+            buffers[id]["uri"] = "data:application/octet-stream;base64,"+bytes.base64EncodedString()
+            root["buffers"] = buffers
+            root["accessors"] = accessors
+            root["nodes"] = nodes
+            primitives[0]["attributes"] = attrs
+            meshes[0]["primitives"] = primitives
+            root["meshes"] = meshes
+        }
+        #expect(throws:StudioError.self) { try FaceRig(data:data) }
+    }
+}
+
+@Test func skinS11PinsShouldersAndCarriesFacialPartsThroughTurns() throws {
+    let rig = try FaceRig(contentsOf:examples.appendingPathComponent("S11.glb"))
+    #expect(rig.summary.headJoint == 2 && rig.summary.node == 0)
+    let neutral = try rig.posed(Pose())
+    var expression = Pose()
+    expression[.jawOpen] = 0.7
+    expression[.eyeBlinkRight] = 0.6
+    let local = try rig.posed(expression)
+    expression.values[52] = -0.1
+    expression.values[53] = 0.6
+    expression.values[54] = 0.08
+    let turn = try rig.posed(expression)
+    let rotation = rig.clipRotation(expression)
+    let pivot = Point(0,-0.026,-0.006)
+    var pinned = 0, full = 0, blended = 0
+    var peak: Float = 0
+    for i in local.indices {
+        let expected = pivot + rotation.act(local[i]-pivot)
+        if neutral[i].y <= -0.139 {
+            pinned += 1
+            peak = max(peak,simd_distance(turn[i],local[i]))
+        } else if i >= 24408 || neutral[i].y >= -0.045 || neutral[i].z > 0.095 {
+            full += 1
+            peak = max(peak,simd_distance(turn[i],expected))
+        } else if simd_distance(turn[i],local[i]) > 0.00001 && simd_distance(turn[i],expected) > 0.00001 {
+            blended += 1
+            let segment = expected-local[i]
+            let t = simd_dot(turn[i]-local[i],segment)/simd_length_squared(segment)
+            let onSegment = local[i] + min(1,max(0,t))*segment
+            peak = max(peak,simd_distance(turn[i],onSegment))
+        }
+    }
+    print("S-11 motion check",pinned,"shoulder anchors",full,"head samples",blended,"intermediate",peak,"metres max")
+    #expect(pinned > 800 && full > 26000 && blended > 1500)
+    #expect(peak < 0.000001)
+}

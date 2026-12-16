@@ -134,7 +134,7 @@ extension FaceRig {
         let samplers: [[String:Any]] = [weight,rotation].map { ["input":time,"output":$0,"interpolation":"LINEAR"] }
         let channels: [[String:Any]] = [
             ["sampler":0,"target":["node":summary.node,"path":"weights"]],
-            ["sampler":1,"target":["node":summary.node,"path":"rotation"]]
+            ["sampler":1,"target":["node":summary.headJoint ?? summary.node,"path":"rotation"]]
         ]
         clips.append(["name":"Face · "+track.emotion,"samplers":samplers,"channels":channels])
         root["buffers"] = buffers

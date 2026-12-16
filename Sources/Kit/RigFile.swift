@@ -1,5 +1,6 @@
 import Foundation
 import simd
+import simd
 
 /// Bounded reader for embedded glTF 2.0 data. Never resolve a URL in a rig.
 /// Keep the original JSON for round-trip export, including unrelated nodes.
@@ -57,9 +58,14 @@ struct RigFile {
         let name, alphaMode: String?
     }
     struct Node: Decodable {
+        let name: String?
         let mesh, skin: Int?
         let children: [Int]?
         let rotation, translation, scale, matrix, weights: [Float]?
+    }
+    struct Skin: Decodable {
+        let joints: [Int]
+        let skeleton, inverseBindMatrices: Int?
     }
     struct Scene: Decodable { let nodes: [Int]? }
     struct Document: Decodable {
@@ -70,6 +76,7 @@ struct RigFile {
         let bufferViews: [View]
         let accessors: [Accessor]
         let nodes: [Node]
+        let skins: [Skin]?
         let scene: Int?
         let scenes: [Scene]
         let meshes: [Model]
@@ -180,7 +187,7 @@ struct RigFile {
     private func rows(_ id: Int,offset: Int,count: Int,width: Int,component: Int,
                       interleaved: Bool) throws -> [UInt32] {
         guard file.bufferViews.indices.contains(id), (1...600_000).contains(count),
-              offset >= 0,[1,2,3,4].contains(width) else { throw Self.malformed }
+              offset >= 0,[1,2,3,4,16].contains(width) else { throw Self.malformed }
         let view = file.bufferViews[id]
         let bytes: Int
         switch component {
@@ -213,7 +220,7 @@ struct RigFile {
         let offset = a.byteOffset ?? 0
         var values: [UInt32]
         if let view = a.bufferView {
-            values = try rows(view,offset:offset,count:a.count,width:width,component:a.componentType,interleaved:width>1)
+            values = try rows(view,offset:offset,count:a.count,width:width,component:a.componentType,interleaved:(2...4).contains(width))
         } else {
             guard offset == 0 else { throw Self.malformed }
             values = [UInt32](repeating:0,count:a.count*width)
@@ -277,6 +284,55 @@ struct RigFile {
             let uv = SIMD2(value(i),value(i+1))
             guard uv.x.isFinite, uv.y.isFinite, abs(uv).max() <= 1e5 else { throw Self.malformed }
             return uv
+        }
+    }
+
+    func inverseBinds(_ index: Int?, joints: Int) throws -> [simd_float4x4] {
+        guard (1...256).contains(joints) else { throw Self.malformed }
+        guard let index else { return Array(repeating:matrix_identity_float4x4,count:joints) }
+        guard file.accessors.indices.contains(index) else { throw Self.malformed }
+        let a = file.accessors[index]
+        guard a.type == "MAT4", a.componentType == 5126, a.normalized != true,
+              (joints...4096).contains(a.count) else { throw Self.malformed }
+        let raw = try components(a,width:16).map(Float.init(bitPattern:))
+        guard raw.allSatisfy(\.isFinite) else { throw Self.malformed }
+        func column(_ i: Int) -> SIMD4<Float> { SIMD4(raw[i],raw[i+1],raw[i+2],raw[i+3]) }
+        return try stride(from:0,to:16*joints,by:16).map { i in
+            guard raw[i+3] == 0,raw[i+7] == 0,raw[i+11] == 0,raw[i+15] == 1 else { throw Self.malformed }
+            return simd_float4x4(columns:(column(i),column(i+4),column(i+8),column(i+12)))
+        }
+    }
+
+    func influences(_ attributes: [String:Int], count: Int, joints: Int) throws -> [RigSkin.Influence] {
+        guard (1...120_000).contains(count), (1...256).contains(joints),
+              let j = attributes["JOINTS_0"], let w = attributes["WEIGHTS_0"],
+              file.accessors.indices.contains(j), file.accessors.indices.contains(w),
+              !attributes.keys.contains(where: {
+                  ($0.hasPrefix("JOINTS_") && $0 != "JOINTS_0") || ($0.hasPrefix("WEIGHTS_") && $0 != "WEIGHTS_0")
+              }) else { throw StudioError("Use one set of joint indices and weights per facial primitive.") }
+        let joint = file.accessors[j], weight = file.accessors[w]
+        let floats = weight.componentType == 5126
+        guard joint.type == "VEC4", weight.type == "VEC4", joint.count == count, weight.count == count,
+              [5121,5123].contains(joint.componentType), joint.normalized != true,
+              floats ? weight.normalized != true : (weight.normalized == true && [5121,5123].contains(weight.componentType))
+        else { throw Self.malformed }
+        let ids = try components(joint,width:4), values = try components(weight,width:4)
+        let unit: Float = weight.componentType == 5121 ? 255 : 65535
+        return try stride(from:0,to:ids.count,by:4).map { start in
+            var indices = SIMD4<UInt8>.zero, weights = SIMD4<Float>.zero
+            for k in 0..<4 {
+                let id = ids[start+k], bits = values[start+k]
+                let value = floats ? Float(bitPattern:bits) : Float(bits)/unit
+                guard id < joints,(0...1).contains(value) else { throw Self.malformed }
+                indices[k] = UInt8(id)
+                weights[k] = value
+                for previous in 0..<k where value > 0 && weights[previous] > 0 && indices[previous] == indices[k] {
+                    throw Self.malformed
+                }
+            }
+            let sum = weights.sum()
+            guard abs(sum-1) < (floats ? 0.0002 : 0.000001) else { throw Self.malformed }
+            return RigSkin.Influence(joints:indices,weights:weights/sum)
         }
     }
 

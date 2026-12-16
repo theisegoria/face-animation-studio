@@ -11,6 +11,7 @@
 		0427BA91D059B03FEBEE67AA /* Sorrel.gltf in Resources */ = {isa = PBXBuildFile; fileRef = 0B48B1D98E50EC2BA7972155 /* Sorrel.gltf */; };
 		05BE325F07C45BB9EED00FB1 /* libFaceAnimationStudioKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 18B96FB8862627AF972413E9 /* libFaceAnimationStudioKit.a */; };
 		05FBF442FD12E097CD1A8E5A /* FaceFrame.swift in Sources */ = {isa = PBXBuildFile; fileRef = F22701ECFE402B116D6DA61E /* FaceFrame.swift */; };
+		079ECBAE0992A6E4051C05E0 /* RigSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A7BC85946C0BA704E31DAE2 /* RigSkin.swift */; };
 		08C97DF7981F1C815C050F86 /* Performance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9578FE6E611E6F5218B18B44 /* Performance.swift */; };
 		090BAB2913CF4741BFCD674D /* CaptureLiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30DB143027719F52B8C8FC36 /* CaptureLiveTests.swift */; };
 		0A4CE2B36A415856789C3331 /* CaptureCompare.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8E091C17CC22B0A07B43925 /* CaptureCompare.swift */; };
@@ -289,6 +290,7 @@
 		65FB4477B6CC5D4ACBF54A31 /* Performance.facestyle */ = {isa = PBXFileReference; path = Performance.facestyle; sourceTree = "<group>"; };
 		662C9FFA1A9D526F2DCD40D2 /* face.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = face.c; sourceTree = "<group>"; };
 		69374B0B41B792EAC4C45A81 /* Gaze.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gaze.swift; sourceTree = "<group>"; };
+		6A7BC85946C0BA704E31DAE2 /* RigSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RigSkin.swift; sourceTree = "<group>"; };
 		6AE5273A28ED0F4AB401A51D /* GazeKeyControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GazeKeyControls.swift; sourceTree = "<group>"; };
 		6BAC12BEA101BAC29210034C /* GazeCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GazeCommand.swift; sourceTree = "<group>"; };
 		6C2BCD5D861FF1EA55F8B378 /* track.schema.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = track.schema.json; sourceTree = "<group>"; };
@@ -328,6 +330,7 @@
 		9E8CA515A9C06452B1AB8B2B /* CompanionLinkUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionLinkUI.swift; sourceTree = "<group>"; };
 		A0643C2F32060DF4CDF62450 /* StyleHistory.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = StyleHistory.md; sourceTree = "<group>"; };
 		A27ECBD3505BAE5F5B347455 /* CaptureImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureImport.swift; sourceTree = "<group>"; };
+		A29DCFBB75AB54285FFE1E15 /* prepare_s11.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = prepare_s11.py; sourceTree = "<group>"; };
 		A2BB5907732D28D8EA8C9987 /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.modulemap; sourceTree = "<group>"; };
 		A2DA36813A9EBDEDB814000F /* EngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTests.swift; sourceTree = "<group>"; };
 		A4CE3384ED6D124A3DE9D1E9 /* test_release_inputs.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = test_release_inputs.sh; sourceTree = "<group>"; };
@@ -351,6 +354,8 @@
 		BEC13C3B1DF23666D3EB6221 /* RigGrid.gltf */ = {isa = PBXFileReference; path = RigGrid.gltf; sourceTree = "<group>"; };
 		C0083358EC5059B8221ED4D4 /* WAV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WAV.swift; sourceTree = "<group>"; };
 		C1BF82A6841AD6972200A983 /* GazeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GazeTests.swift; sourceTree = "<group>"; };
+		C23522B32F186DFAF0DAC3C9 /* check_s11_blender.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = check_s11_blender.py; sourceTree = "<group>"; };
+		C2E881EA59C0960556663F35 /* check_s11.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = check_s11.py; sourceTree = "<group>"; };
 		C40F590CCEFED688A6FBD993 /* Closures.speech-info.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Closures.speech-info.json"; sourceTree = "<group>"; };
 		C4BF400EC2679AD3B77A7E00 /* SyntheticFaceCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyntheticFaceCapture.swift; sourceTree = "<group>"; };
 		C93C8BB46950B7A72726AE3A /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
@@ -517,7 +522,10 @@
 				4C14E39850A5D5E2A901DEFB /* build_and_run.sh */,
 				3BA02A67B30F300E0F8FF9B0 /* build_sorrel.py */,
 				51C50823E2A96AF5BE0527EC /* check_link.sh */,
+				C23522B32F186DFAF0DAC3C9 /* check_s11_blender.py */,
+				C2E881EA59C0960556663F35 /* check_s11.py */,
 				F9CDF603B8281BD053D78BC4 /* companion-link-1.0.sha256 */,
+				A29DCFBB75AB54285FFE1E15 /* prepare_s11.py */,
 				12B5D13D761FDD6BFB36D9A3 /* release-files.txt */,
 				23E0D3E8DF8693B06768B418 /* release-links.txt */,
 				E2F6E1080CF35E6E37434498 /* release-payload.sh */,
@@ -598,6 +606,7 @@
 				2070BE2F8281EB813223394A /* Prosody.swift */,
 				88B8B3AEF0B1E300493C3C1F /* Reactions.swift */,
 				ECFA0B3CDF750311BF2E37DE /* RigFile.swift */,
+				6A7BC85946C0BA704E31DAE2 /* RigSkin.swift */,
 				73494FF8ABD6A87DA273C1FB /* Stage.swift */,
 				0FE85DC0E057E33DDD379119 /* Stream.swift */,
 				0E446589ABEB9DAB48ACC7F5 /* Studio.swift */,
@@ -1093,6 +1102,7 @@
 				FDE857D72DC3700C741D6F66 /* Prosody.swift in Sources */,
 				7F2E14D7341DA1A5BFA99C41 /* Reactions.swift in Sources */,
 				724889D9CA3F3DB89803054A /* RigFile.swift in Sources */,
+				079ECBAE0992A6E4051C05E0 /* RigSkin.swift in Sources */,
 				0A5590CC8CF9B30A96D9AD45 /* Stage.swift in Sources */,
 				E9F639C0AF8766092093CDA0 /* Stream.swift in Sources */,
 				1A17C8C90285583C6BB4E8BA /* Studio.swift in Sources */,

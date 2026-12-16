@@ -24,7 +24,9 @@ position targets exactly. Morph normal deltas were omitted. The skin
 normal map was reduced from 4096 x 4096 to 2048 x 2048 by averaging
 each 2 x 2 block of signed tangent-space vectors and renormalising.
 The other nine image files are unchanged. Grayscale vertex tints add
-interior shading to the teeth and tongue. Source, attribution, licence
+interior shading to the teeth and tongue. A two-joint skin anchors the
+shoulders and blends the neck into the moving head. The weights, pivot
+and joints are specific to this adaptation. Source, attribution, licence
 and modification notes are also embedded in the GLB.
 
 Keep this credit, source link and licence link when redistributing
@@ -34,8 +36,8 @@ retains its CC BY 4.0 licence separately from the application code.
 Checksums (SHA-256)
 Original FaceNinja-sample-S-11-glb-arkit.glb, 100691920 bytes
 a58438cfd40ebba5c0900f27a08ba071811086d66947a6d076833035180faf0f
-Compact S11.glb, 43735440 bytes
-8a840334c0165b58b837ec1a7517e6a93ebca4f316959347ec5084812c9cb441
+Compact S11.glb, 43995512 bytes
+de4318a108256ad6993a249f5da1e52e1e854dfd32607445036e6aaac46196c1
 
 Publisher's licence text
 Creative Commons Attribution 4.0 International

@@ -4,7 +4,7 @@
 
 Open the [sample line](../Examples/Sample.faceproject) and choose **Morph Rig → Try Textured Bust · S-11** in the editor. The same menu is available when reviewing a captured take. Use **Schematic** to isolate motion as black lines on white and **3D Rig** to check eyelid closures, cheek movement, gaze and lip contact. Drag to orbit and use the zoom slider for close inspection. Removing the rig restores the procedural 3D mask.
 
-[FaceNinja](https://faceninja.net/) created S-11, a fictional adult. This [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) adaptation contains 32,211 vertices and 62,498 triangles in six parts. It includes a head, neck, shoulders, two eyes, two transparent corneas and a mouth interior. There is no hair mesh. The neck and shoulders follow the head as one rigid node. Examine contacts during fast changes in speech, especially combinations of jaw and tongue shapes. There is no collision solver.
+[FaceNinja](https://faceninja.net/) created S-11, a fictional adult. This [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) adaptation contains 32,211 vertices and 62,498 triangles in six parts. It includes a head, neck, shoulders, two eyes, two transparent corneas and a mouth interior. There is no hair mesh. The shoulder joint stays still while the head turns around an upper-neck pivot. The neck blends the two movements. The eyes, corneas and mouth interior follow the skull. The supplied facial targets can also deform the throat and chest slightly during speech. Examine contacts during fast changes in speech, especially combinations of jaw and tongue shapes. There is no collision solver.
 
 The [compact example](../Examples/S11.glb) retains the 4K skin colour map. The [asset notice](../Examples/S11-LICENSE.txt) describes the original data, the 2K normal map, the mouth shading and the sparse storage of the 52 position targets. Animated exports retain the asset credit. Credit FaceNinja and include the licence link and changes when redistributing a derivative.
 
@@ -20,7 +20,7 @@ work=$(mktemp -d)
 
 The clip occupies about 56 MiB. The reader accepts files up to 64 MiB. A long embedded glTF can exceed that limit. For longer clips, use a separate track and bind the model once in your engine.
 
-Maintainers can reproduce the asset from the specific GLB linked in the notice using `python3 script/prepare_s11.py ORIGINAL.glb NEW.glb`. To compare the source, the included model and the exported Prosody clip, run `python3 script/check_s11.py ORIGINAL.glb Examples/S11.glb "$work/Prosody.gltf"`. The checks compare all 312 position arrays, indices, UVs, normals and nine unchanged texture files. The optional scripts use the Python 3.10+ standard library. Running the app and CLI requires no Python or network access.
+Maintainers can reproduce the asset from the specific GLB linked in the notice using `python3 script/prepare_s11.py ORIGINAL.glb NEW.glb`. To compare the source, the included model and the exported Prosody clip, run `python3 script/check_s11.py ORIGINAL.glb Examples/S11.glb "$work/Prosody.gltf"`. The checks compare all 312 position arrays, indices, UVs, normals and nine unchanged texture files. They also verify the head and shoulder transforms, skin weights and animation destinations. The packing and source audit scripts use the Python 3.10+ standard library. Running the app and CLI requires no Python or network access.
 
 ## Other rigs
 
@@ -93,16 +93,31 @@ For an edited project, first use `face-animation export Line.faceproject --out L
 The reader implements a bounded subset of [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html). Validate the complete asset separately before shipping.
 
 - Use a local file up to 64 MiB with embedded buffers and images. GLB requires JSON and BIN chunks. External buffers, external image references and required extensions are rejected. The loader never follows links in the file.
-- The default scene must contain exactly one reachable, unskinned mesh node with all 52 case-sensitive names in `mesh.extras.targetNames`. This naming convention is optional in general glTF files. Use 52–128 unique names, each at most 128 UTF-8 bytes. Each primitive needs the same complete target list.
+- The default scene must contain exactly one reachable mesh node with all 52 case-sensitive names in `mesh.extras.targetNames`. This naming convention is optional in general glTF files. Use 52–128 unique names, each at most 128 UTF-8 bytes. Each primitive needs the same complete target list.
 - Use triangle primitives with Float32 VEC3 base and delta `POSITION` attributes. Dense, strided and sparse accessors work. Indices are optional unsigned 8-, 16- or 32-bit scalars. Limits are 64 primitives, 200,000 triangles and 4 million vertex–target pairs summed across the mesh. With 52 targets that allows 76,923 vertices.
-- Give the mesh node separate translation, rotation and scale components. Ancestors may also use static matrices. Put the local origin at the intended rotation pivot. Head angles compose as the rest rotation times Z × Y × X. Extra weights use node defaults, then mesh defaults, then zero. The 52 animated weights are absolute.
+- Use separate translation, rotation and scale on the facial mesh. Ancestors may use static matrices. For an unskinned mesh, put the local origin at the intended rotation pivot. For a skinned mesh, the joints supply the world transforms. Head angles compose as the animated node's rest rotation times Z × Y × X. Extra weights use node defaults, then mesh defaults, then zero. The 52 animated weights are absolute.
+- An optional skin can reference 1–256 distinct joints in one reachable hierarchy. Name exactly one joint `Head` (case insensitive) and use separate translation, rotation and scale on it. Child joints retain their local rest poses and follow the head. Attach the shoulders outside the head subtree. Use one `JOINTS_0` and `WEIGHTS_0` VEC4 pair per primitive. Joint indices are unsigned bytes or shorts. Weights are Float32 or normalised unsigned bytes or shorts and must sum to one. The optional inverse bind accessor is a Float32 MAT4 array in joint order. Without it the reader uses identity matrices. Extra influence sets are rejected.
 - With supported maps the viewport recomputes smooth normals after deformation. It uses embedded PNG or JPEG textures with `TEXCOORD_0`, sRGB base colour, tangent-space normals, green-channel roughness, vertex colours and an alpha-blended pass for transparent surfaces. Maps are limited to 4096 pixels per side and 48 megapixels total. The decoder never resolves external files. Untextured rigs keep the flat vertex-colour path.
 - The preview uses studio lighting. It does not reproduce all glTF material extensions, alternative UV sets, texture transforms, other nodes or existing animation clips. Original assets pass through export. Morphing runs on the CPU and Metal draws the resulting triangles. Large rigs can drop preview frames.
-- Export appends LINEAR weights and quaternion rotation for that node only. Existing buffers and clip indices retain their order. The last key lands at the line end. If two times coincide at Float32 precision, the later pose wins. Select the last clip in the receiving tool. Embedding GLB data as base64 and adding a clip can push the output over the input size limit.
+- Export appends LINEAR weights on the mesh node and quaternion rotation on the head joint or, for an unskinned rig, the mesh node. The `rig-info` field `headJoint` identifies the animated joint when present. Existing buffers and clip indices retain their order. The last key lands at the line end. If two times coincide at Float32 precision, the later pose wins. Select the last clip in the receiving tool. Embedding GLB data as base64 and adding a clip can push the output over the input size limit.
+
+## Check the articulated bust
+
+The two-joint S-11 adaptation uses an upper-neck pivot at (0, −0.026, −0.006) metres in the original model space. It holds 885 vertices on the shoulders, blends 1,647 along the neck and places the other 29,679 on the head. The rest-pose weights stay constant during a jaw opening. A 34° yaw test with pitch, roll, a partial blink and a 70% jaw opening checked the vertex positions against the pivot and the shoulder anchors.
+
+A separate Blender 5.2.1 import of the exported Prosody line at 60 Hz checked 4,992 facial weights and 3,092,256 evaluated vertex positions over 96 frames. The weights matched exactly. The maximum position difference against an independent calculation from the same track, joint weights and morphs was below 0.0001 mm. This checks the transfer into that importer. It does not measure how natural the animation looks or how another engine interpolates between keys.
+
+To repeat the independent comparison, reuse the exported file above. The optional check runs inside Blender and uses its bundled numerical libraries.
+
+```sh
+"$cli" bake Examples/Prosody.speech-info.json --out "$work/Prosody.facetrack"
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+  --python script/check_s11_blender.py -- "$work/Prosody.gltf" "$work/Prosody.facetrack"
+```
 
 ## Portable runtime
 
-An engine that already loads a rig can bind its ordered names once using `face_bind_morphs`. Initialize the destination with the node or mesh defaults, call `face_eval` into a separate 61-float pose, then `face_apply_morphs` into that destination. It replaces only the mapped slots. Keep the track data alive. The binding stores integer indices and retains no name pointers. The host applies head angles and handles geometry.
+An engine that already loads a rig can bind its ordered names once using `face_bind_morphs`. Initialize the destination with the node or mesh defaults, call `face_eval` into a separate 61-float pose, then `face_apply_morphs` into that destination. It replaces only the mapped slots. Keep the track data alive. The binding stores integer indices and retains no name pointers. The host applies head angles and handles geometry. When using a skin, apply the shape deltas before skinning and send head rotation to the head joint. Keep its original local translation and scale.
 
 The [C99 check](../Tests/Runtime/morphs.c) supplies the grid names in their known order. Build it in the same shell.
 

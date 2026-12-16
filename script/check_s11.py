@@ -67,12 +67,28 @@ def main():
     assert src.names == packed.names == exported.names
     assert src.data['materials']==packed.data['materials']==exported.data['materials']
     assert src.data['textures']==packed.data['textures']==exported.data['textures']
-    assert src.data['nodes']==packed.data['nodes']
+    assert src.data['nodes']==[{'name':'Head','mesh':0}]
+    assert packed.data['nodes']==exported.data['nodes']
+    assert packed.data['skins']==exported.data['skins']
+    assert packed.data['scenes']==exported.data['scenes']
+    assert packed.data['scenes'][0]['nodes']==[0,1]
+    nodes=packed.data['nodes']
+    assert nodes[0]['mesh']==0 and nodes[0]['skin']==0
+    assert nodes[1]=={'name':'Shoulders','children':[2]}
+    assert nodes[2]['name']=='Head'
+    skin=packed.data['skins'][0]
+    assert skin['joints']==[1,2] and skin['skeleton']==1
+    ib=packed.data['accessors'][skin['inverseBindMatrices']]
+    assert (ib['type'], ib['componentType'], ib['count'])==('MAT4',5126,2)
+    x,y,z=nodes[2]['translation']
+    expected_bind=struct.pack('<16f',1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)
+    actual_bind=bytes(packed.block(ib['bufferView']))
+    assert struct.unpack('<32f',actual_bind)==struct.unpack('<32f',expected_bind+struct.pack('<16f',1,0,0,0,0,1,0,0,0,0,1,0,-x,-y,-z,1))
     assert packed.data['asset']==exported.data['asset']
     assert packed.data['asset']['extras']['sourceSHA256']==src.hash
     assert packed.data['asset']['copyright'].find('CC BY 4.0')>=0
     channels=exported.data['animations'][0]['channels']
-    assert {c['target']['path'] for c in channels}=={'weights','rotation'}
+    assert len(channels)==2 and {c['target']['path']:c['target']['node'] for c in channels}=={'weights':0,'rotation':2}
     anim=exported.data['animations'][0]
     s=anim['samplers'][next(c['sampler'] for c in channels if c['target']['path']=='weights')]
     frames=len(exported.read(s['input']))//4
@@ -87,12 +103,30 @@ def main():
     for a,b,c in zip(src.primitives,packed.primitives,exported.primitives,strict=True):
         assert a['material']==b['material']==c['material']
         name=src.data['materials'][a['material']]['name']
-        expected = set(a['attributes']) | ({'COLOR_0'} if name == 'Teeth' else set())
+        expected = set(a['attributes']) | {'JOINTS_0','WEIGHTS_0'} | ({'COLOR_0'} if name == 'Teeth' else set())
         assert expected==b['attributes'].keys()==c['attributes'].keys()
         if name == 'Teeth':
             attr=packed.data['accessors'][b['attributes']['COLOR_0']]
             assert attr['normalized'] and attr['componentType']==5121 and attr['count']==4595
         item={'name':name, 'sha256':{},'displaced':{}}
+        assert b['attributes']==c['attributes']
+        count=src.data['accessors'][a['attributes']['POSITION']]['count']
+        def skin_data(key):
+            attr=packed.data['accessors'][b['attributes'][key]]
+            assert (attr['type'],attr['componentType'],attr['count'])==('VEC4',5121,count)
+            assert attr.get('normalized',False)==(key=='WEIGHTS_0')
+            return struct.iter_unpack('<4B',packed.block(attr['bufferView']))
+        counts=collections.Counter()
+        for xyz,joint,value in zip(struct.iter_unpack('<fff',src.read(a['attributes']['POSITION'])),
+                                   skin_data('JOINTS_0'),skin_data('WEIGHTS_0'),strict=True):
+            assert max(joint)<2 and sum(value)==255
+            head=sum(v for j,v in zip(joint,value) if j==1)
+            if name!='Head_Skin' or xyz[1]>=-0.045: assert head==255
+            if xyz[1]<=-0.139: assert head==0
+            counts['fixed' if head==0 else 'head' if head==255 else 'neck']+=1
+        if name=='Head_Skin': assert min(counts['fixed'],counts['neck'],counts['head'])>500
+        item['weights']=dict(counts)
+        print(name,'joint weights',dict(counts))
         for attr in list(a['attributes'])+['indices']:
             def get(p):return p['indices'] if attr=='indices' else p['attributes'][attr]
             original=src.read(get(a))

@@ -9,7 +9,8 @@ SOURCE = ('https://huggingface.co/datasets/faceninjahq/sample-heads/blob/'
 CREDIT = 'Sample head S-11 by FaceNinja (https://faceninja.net/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).'
 CHANGES = ('Repacked morph positions without quantisation. Omitted morph normals. '
            'Filtered the skin normal map to 2048 x 2048 and renormalised vectors. '
-           'Added a grayscale vertex tint for occlusion inside the mouth.')
+           'Added a grayscale vertex tint for occlusion inside the mouth. '
+           'Bound the bust to shoulder and head joints with a weighted neck.')
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -183,6 +184,47 @@ def pack(source):
     out['accessors'].append(dict(bufferView=add_block(pigment,34962), componentType=5121,
                                  type='VEC4', count=len(pigment)//4, normalized=True))
     out['meshes'][0]['primitives'][mouth_id]['attributes']['COLOR_0'] = material_id
+
+    # A two-joint linear blend skin in the source's metre coordinates.
+    # The upper cervical pivot sits below the ear line. Keep the oral cavity,
+    # eyeballs and corneas rigidly on the head. The front of the jaw projects
+    # over the neck, so a horizontal cutoff alone would stretch the chin.
+    def head_weight(x, y, z):
+        def smooth(unit):
+            t = min(1.0, max(0.0, unit))
+            return t*t*(3.0 - 2.0*t)
+        throat = smooth((y + 0.139) / 0.094)
+        chin = smooth((z - 0.039) / 0.046) * smooth((y + 0.125) / 0.040)
+        return round(255 * (throat + (1 - throat) * chin))
+
+    assert doc['nodes'] == [{'mesh': 0, 'name': 'Head'}] and doc['scenes'][0]['nodes'] == [0]
+    pivot = (0.0, -0.026, -0.006)
+    out['nodes'] = [{'name': 'S-11', 'mesh': 0, 'skin': 0},
+                    {'name': 'Shoulders', 'children': [2]},
+                    {'name': 'Head', 'translation': list(pivot)}]
+    out['scenes'][0]['nodes'] = [0, 1]
+    matrices = b''.join(struct.pack('<16f', 1,0,0,0, 0,1,0,0, 0,0,1,0, -x,-y,-z,1)
+                        for x,y,z in [(0,0,0), pivot])
+    out['skins'] = [{'joints': [1, 2], 'skeleton': 1, 'inverseBindMatrices': len(out['accessors'])}]
+    out['accessors'].append(dict(bufferView=add_block(matrices), componentType=5126, type='MAT4', count=2))
+    for p, original in zip(out['meshes'][0]['primitives'], model['primitives'], strict=True):
+        skin = doc['materials'][p['material']]['name'] == 'Head_Skin'
+        joints, weights = bytearray(), bytearray()
+        for xyz in vectors(original['attributes']['POSITION']):
+            value = head_weight(*xyz) if skin else 255
+            if value == 255:
+                joints.extend((1, 0, 0, 0))
+                weights.extend((255, 0, 0, 0))
+            else:
+                joints.extend((0, int(value > 0), 0, 0))
+                weights.extend((255-value, value, 0, 0))
+        for key, block in [('JOINTS_0', joints), ('WEIGHTS_0', weights)]:
+            p['attributes'][key] = len(out['accessors'])
+            item = dict(bufferView=add_block(block,34962), componentType=5121,
+                        type='VEC4', count=len(block)//4)
+            if key == 'WEIGHTS_0':
+                item['normalized'] = True
+            out['accessors'].append(item)
 
     out['buffers'] = [{'byteLength': len(binary)}]
     binary.extend(b'\0' * (-len(binary)%4))

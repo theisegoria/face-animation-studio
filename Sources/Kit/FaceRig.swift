@@ -8,6 +8,8 @@ public final class FaceRig: Sendable, Equatable {
 
     public struct Summary: Encodable, Sendable {
         public let node, vertices, triangles, primitives: Int
+        /// The animated joint for skinned rigs. Otherwise rotate the mesh node.
+        public let headJoint: Int?
         public let targetNames: [String]
         /// Indexed in FTRK order, values are indices into targetNames.
         public let slots: [Int]
@@ -28,6 +30,7 @@ public final class FaceRig: Sendable, Equatable {
     private let surface: RigSurface?
     private let vertexColors: [Point]
     private let normalGroups: [Int]
+    private let skin: RigSkin?
 
     public convenience init(contentsOf url: URL) throws {
         guard url.isFileURL else { throw RigFile.malformed }
@@ -67,10 +70,16 @@ public final class FaceRig: Sendable, Equatable {
             guard abs(simd_length(r.vector)-1) < 0.001 else { throw RigFile.malformed }
             return Transform(rotation:simd_normalize(r),translation:Point(t[0],t[1],t[2]),scale:Point(s[0],s[1],s[2]))
         }
-        var pending = roots.map { ($0,matrix_identity_float4x4) }
+        var pending = roots.map { ($0,-1) }
+        var order = [Int](), parents = [Int](repeating:-1,count:file.nodes.count)
+        var localTransforms = [simd_float4x4](repeating:matrix_identity_float4x4,count:file.nodes.count)
+        var worldTransforms = localTransforms
         var seen = Set<Int>(), candidates = [(Int,simd_float4x4)]()
-        while let (id,ancestor) = pending.popLast() {
+        while let (id,parentID) = pending.popLast() {
             guard file.nodes.indices.contains(id),seen.insert(id).inserted else { throw RigFile.malformed }
+            let ancestor = parentID < 0 ? matrix_identity_float4x4 : worldTransforms[parentID]
+            order.append(id)
+            parents[id] = parentID
             let node = file.nodes[id]
             if let i = node.mesh {
                 guard file.meshes.indices.contains(i) else { throw RigFile.malformed }
@@ -86,10 +95,11 @@ public final class FaceRig: Sendable, Equatable {
             } else {
                 local = try transform(node).matrix
             }
+            localTransforms[id] = local
+            worldTransforms[id] = ancestor*local
             if let children = node.children {
                 guard pending.count+children.count <= file.nodes.count else { throw RigFile.malformed }
-                let matrix = ancestor*local
-                pending += children.map { ($0,matrix) }
+                pending += children.map { ($0,id) }
             }
         }
         guard candidates.count == 1,let (id,ancestor) = candidates.first,
@@ -97,8 +107,11 @@ public final class FaceRig: Sendable, Equatable {
             throw StudioError("Use one visible mesh with all 52 facial target names.")
         }
         let node = file.nodes[id], model = file.meshes[modelID]
-        guard node.skin == nil,node.matrix == nil else {
-            throw StudioError("Use an unskinned facial mesh with separate translation, rotation and scale.")
+        guard node.matrix == nil else {
+            throw StudioError("Use a facial mesh with separate translation, rotation and scale.")
+        }
+        var binding = try node.skin.map { index in
+            try RigSkin(input:input,index:index,mesh:id,order:order,parents:parents,local:localTransforms,world:worldTransforms)
         }
         guard let names = model.extras?.targetNames,Set(names).count == names.count,
               names.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 128 && !$0.utf8.contains(0) }),
@@ -110,6 +123,7 @@ public final class FaceRig: Sendable, Equatable {
         let initial = node.weights ?? model.weights ?? Array(repeating:0,count:names.count)
         guard initial.count == names.count,initial.allSatisfy({ $0.isFinite && abs($0)<=100 }) else { throw RigFile.malformed }
         let trs = try transform(node)
+        let rest = try transform(file.nodes[binding?.head ?? id]).rotation
         var base = [Point](), indices = [Int](), colors = [Point]()
         var samples = [[(Int,Point)]](repeating:[],count:names.count)
         var parts = [RigSurface.Part](), images = RigFile.ImageCache()
@@ -124,6 +138,7 @@ public final class FaceRig: Sendable, Equatable {
             }
             let triangles = try input.triangles(primitive.indices,vertices:xyz.count)
             guard indices.count+triangles.count <= 600_000 else { throw RigFile.malformed }
+            try binding?.append(primitive,vertices:xyz.count,input:input)
             var tint = Point(repeating:0.75)
             var material: RigFile.Material?
             var factor = SIMD4<Float>(repeating:1)
@@ -203,12 +218,14 @@ public final class FaceRig: Sendable, Equatable {
         }
         let world = ancestor*trs.matrix
         var lo = Point(repeating:.infinity),hi = Point(repeating:-.infinity)
-        let positions = try base.map { p in
-            let q = world*SIMD4(p,1)
+        var positions = base
+        if let binding { try binding.apply(to:&positions,rotation:rest) }
+        for i in positions.indices {
+            let q = binding == nil ? world*SIMD4(positions[i],1) : SIMD4(positions[i],1)
             let xyz = Point(q.x,q.y,q.z)
             guard q.x.isFinite,q.y.isFinite,q.z.isFinite,abs(xyz).max() < 1e8 else { throw RigFile.malformed }
             lo = simd_min(lo,xyz); hi = simd_max(hi,xyz)
-            return xyz
+            positions[i] = xyz
         }
         let extent = (hi-lo).max()
         let hasArea = stride(from:0,to:indices.count,by:3).contains { j in
@@ -221,11 +238,12 @@ public final class FaceRig: Sendable, Equatable {
         self.base = base; self.samples = samples; self.indices = indices; self.colors = colors
         defaults = initial
         parent = ancestor
-        restRotation = trs.rotation; translation = trs.translation; scale = trs.scale
+        skin = binding
+        restRotation = rest; translation = trs.translation; scale = trs.scale
         center = (lo+hi)*0.5
         zoom = 1.8/extent
         summary = Summary(node:id,vertices:base.count,triangles:colors.count,primitives:model.primitives.count,
-                          targetNames:names,slots:slots)
+                          headJoint:binding?.head,targetNames:names,slots:slots)
     }
 
     func weights(_ pose: [Float]) -> [Float] {
@@ -252,6 +270,10 @@ public final class FaceRig: Sendable, Equatable {
             for (i,d) in samples[slot] { result[i] += d*w }
         }
         let orientation = clipRotation(pose)
+        if let skin {
+            try skin.apply(to:&result,rotation:orientation)
+            return result
+        }
         for i in result.indices {
             let p = parent*SIMD4(orientation.act(result[i]*scale)+translation,1)
             guard p.x.isFinite,p.y.isFinite,p.z.isFinite else { throw RigFile.malformed }

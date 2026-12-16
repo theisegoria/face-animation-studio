@@ -48,6 +48,7 @@ struct MorphRigMenu: View {
                 Text(verbatim:rigName)
                 Text("Session only")
                 Text("52 channels mapped")
+                if rig.summary.headJoint != nil { Text("Head joint mapped") }
                 Text(verbatim:String(format:String(localized:"%d vertices · %d triangles"),
                                     rig.summary.vertices,rig.summary.triangles))
                 if rendererFailure != nil { Text("Metal unavailable. Showing the schematic.") }
