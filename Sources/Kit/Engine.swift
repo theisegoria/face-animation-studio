@@ -135,6 +135,7 @@ public enum Engine {
       inspect <line.facetrack>
       convert <line.facetrack> --out <line.json|line.csv|line.gltf|line.glb>
       rig-info <head.gltf|head.glb>
+      contact-profile <S11.glb> --out <new.facefit>
       convert <line.facetrack|line.json> --rig <head.gltf|head.glb> [--lip-contact source|fitted] [--blink-contact source|fitted] --out <new.gltf|new.glb>
       bake <speech-info.json> [options] --rig <head.gltf|head.glb> [--lip-contact source|fitted] [--blink-contact source|fitted] --out <new.gltf|new.glb>
       The default is source. Fitted lip contact requires the bundled S11.glb.

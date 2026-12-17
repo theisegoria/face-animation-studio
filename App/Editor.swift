@@ -55,6 +55,8 @@ struct MorphRigMenu: View {
                         .help("Fit the lips in the preview and rig export. Turn off to inspect the source weights.")
                     Toggle("Fit S-11 Blinks", isOn: setting(\.blinks))
                         .help("Close gaps between the eyelids during blinks in the preview and rig export. Turn off to inspect the source weights.")
+                    Button("Export S-11 Contact Profile…") { saveProfile(rig) }
+                        .help("Use the same lip and eyelid calibration for real-time playback in a game.")
                 }
                 if rig.summary.headJoint != nil { Text("Head joint mapped") }
                 Text(verbatim:String(format:String(localized:"%d vertices · %d triangles"),
@@ -85,6 +87,17 @@ struct MorphRigMenu: View {
         panel.message = String(localized:"Choose a self-contained rig with all 52 named morph targets.")
         guard panel.runModal() == .OK,let url = panel.url else { return }
         attachRig(url)
+    }
+
+    private func saveProfile(_ target: FaceRig) {
+        playing = false
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension:"facefit") ?? .data]
+        panel.nameFieldStringValue = "S11.facefit"
+        panel.message = String(localized:"Save a new profile for the bundled S-11 bust. The game chooses lip and blink fitting independently. No performance is included.")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try target.exportContactProfile(to:url) }
+        catch { showRigError(error) }
     }
 
     static func exportMessage(fit: S11Fit) -> String {

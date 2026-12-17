@@ -32,7 +32,6 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_INCLUDE_PATHS: '"$(SRCROOT)/Config"'
-    HEADER_SEARCH_PATHS: '"$(SRCROOT)/Runtime"'
 targets:
   FaceAnimationStudio:
     type: application
@@ -82,7 +81,11 @@ targets:
     platform: macOS
     sources:
       - path: Sources/Kit
+      # These implement the C module. Keep their sibling includes textual.
       - path: Runtime/face.c
+        compilerFlags: "-fmodule-name=FaceRuntime"
+      - path: Runtime/face_s11.c
+        compilerFlags: "-fmodule-name=FaceRuntime"
     dependencies:
       - target: CompanionFormat
         link: false

@@ -1,8 +1,8 @@
 import CryptoKit
 import Foundation
 
-/// Independent, session-only corrections for the bundled S-11 morph rig.
-/// Source tracks, captures and runtime data always keep the recorded weights.
+/// Independent corrections for the bundled S-11 morph rig. The optional
+/// runtime profile contains only calibration data. Tracks keep the source keys.
 public struct S11Fit: Equatable, Sendable {
     public var lips: Bool
     public var blinks: Bool
@@ -112,13 +112,15 @@ private struct Eyelid: Sendable {
 /// landmarks, neutral gaps or direction of travel as this FaceNinja adaptation.
 struct S11Contact: Sendable {
     private static let fingerprint = "de4318a108256ad6993a249f5da1e52e1e854dfd32607445036e6aaac46196c1"
+    private static let rigSize = 43_995_512
+    private let digest: [UInt8]
     private let lips: Gap
     private let left, right: Eyelid
 
     init?(data: Data, base: [Point], samples: [[(Int,Point)]], slots: [Int]) {
-        guard data.count == 43_995_512,
-              SHA256.hash(data:data).map({ String(format:"%02x",$0) }).joined() == Self.fingerprint
-        else { return nil }
+        guard data.count == Self.rigSize else { return nil }
+        digest = Array(SHA256.hash(data:data))
+        guard digest.map({ String(format:"%02x",$0) }).joined() == Self.fingerprint else { return nil }
         func gap(_ pairs: [(Int,Int,Double)]) -> Gap {
             Gap(pairs,base:base,samples:samples,slots:slots)
         }
@@ -131,6 +133,45 @@ struct S11Contact: Sendable {
     }
 
     func separation(_ row: [Float]) -> Double { lips.measure(row) }
+
+    /// The host reader pins the complete, deterministic profile and the
+    /// original rig separately. A layout change requires a new reviewed pin.
+    func portable(_ rig: FaceRig.Summary) throws -> Data {
+        guard rig.node == 0, rig.headJoint == 2, rig.primitives == 6,
+              rig.vertices == 32_211, rig.triangles == 62_498,
+              rig.targetNames == FaceStyle.channels, rig.slots == Array(0..<52) else {
+            throw StudioError("Use the bundled S11.glb to fit lips or blinks.")
+        }
+        let credit = Data("""
+        S-11 sample head by FaceNinja (https://faceninja.net/), CC BY 4.0.
+        https://creativecommons.org/licenses/by/4.0/
+        Source: https://huggingface.co/datasets/faceninjahq/sample-heads/tree/4b3804cf57f69fdeacd3a73899f26d7bddda4155/heads/S-11
+        Face Animation Studio adapted the fictional adult bust with sparse morphs, omitted morph normals,
+        a smaller skin normal map, mouth shading and a two-joint skin. This profile derives vertical
+        lip and eyelid travel from that adaptation. No endorsement is implied.
+        Keep this credit and identify further changes. See Examples/S11-LICENSE.txt.
+        """.utf8)
+        var bytes = Data("FS11".utf8)
+        func append<T: FixedWidthInteger>(_ value: T) {
+            var raw = value.littleEndian
+            withUnsafeBytes(of:&raw) { bytes.append(contentsOf:$0) }
+        }
+        for item in [1,Self.rigSize,rig.vertices,rig.triangles,rig.node,2,rig.primitives,rig.slots.count,credit.count] {
+            append(UInt32(item))
+        }
+        bytes.append(contentsOf:digest)
+        bytes.append(contentsOf:rig.slots.map { UInt8($0) })
+        append(UInt32(0))
+        for gap in [lips,left.gap,right.gap] {
+            guard gap.travel.count == 52, gap.rest.isFinite, gap.travel.allSatisfy({ $0.isFinite }) else {
+                throw StudioError("Invalid S-11 contact profile.")
+            }
+            append(gap.rest.bitPattern)
+            for travel in gap.travel { append(travel.bitPattern) }
+        }
+        bytes.append(credit)
+        return bytes
+    }
 
     func fit(_ row: [Float], using options: S11Fit) -> [Float] {
         var output = options.lips ? fitLips(row) : row
@@ -185,4 +226,18 @@ struct S11Contact: Sendable {
         return result
     }
 
+}
+
+extension FaceRig {
+    /// Export the same calibration for every performance on this rig. No
+    /// project, timeline, texture, mesh or filesystem path enters the profile.
+    public func exportContactProfile(to url: URL) throws {
+        guard url.isFileURL, url.pathExtension.lowercased() == "facefit",
+              !FileManager.default.fileExists(atPath:url.path) else {
+            throw StudioError("Choose a new .facefit file for the contact profile.")
+        }
+        let bytes = try contactCalibration().portable(summary)
+        try Task.checkCancellation()
+        try bytes.write(to:url,options:.withoutOverwriting)
+    }
 }

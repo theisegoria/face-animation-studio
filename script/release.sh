@@ -125,6 +125,7 @@ done
 
 stage_release_files "$stage"
 verify_bundled_runtime "$app" "$stage"
+FACE_CLI="$tool" "$stage/script/check_s11_runtime.sh"
 pin_release_links "$stage" "$revision"
 ln -s /Applications "$stage/Applications"
 cat > "$stage/Read Me.txt" <<GUIDE

@@ -1,0 +1,6 @@
+module FaceRuntime {
+    header "face.h"
+    header "face_s11.h"
+    header "studiolink.h"
+    export *
+}

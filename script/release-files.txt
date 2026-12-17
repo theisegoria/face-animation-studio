@@ -19,6 +19,7 @@ Examples/Reactions.json
 Examples/RigGrid.gltf
 Examples/S11-LICENSE.txt
 Examples/S11.glb
+Examples/S11Player.h
 Examples/Sample.faceproject
 Examples/Silent.json
 Examples/Sorrel.gltf
@@ -29,11 +30,16 @@ README.md
 Resources/IconArtwork/Previews/Default-128.png
 Runtime/face.c
 Runtime/face.h
+Runtime/face_s11.c
+Runtime/face_s11.h
+Runtime/module.modulemap
 Runtime/studiolink.h
 THIRD_PARTY_NOTICES.md
 Tests/Runtime/benchmark.c
+Tests/Runtime/S11Weights.swift
 Tests/Runtime/morphs.c
 Tests/Runtime/reactions.c
+Tests/Runtime/s11.c
 docs/Benchmarks.md
 docs/EmotionArcs.md
 docs/Engine.md
@@ -49,3 +55,4 @@ docs/STUDIO_PROJECT.md
 docs/StyleHistory.md
 docs/Version-0.2.md
 docs/track.schema.json
+script/check_s11_runtime.sh

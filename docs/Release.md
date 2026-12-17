@@ -30,6 +30,8 @@ The script retains the local Xcode archive and dSYMs in a separate run directory
 
 ## Public files
 
+Both packaging paths run the [S-11 runtime check](../script/check_s11_runtime.sh) with the built CLI and staged sources. The check uses Swift, C99 and C++17 compilers and the bundled rig. It verifies all four fit settings, rejects mismatched assets and checks the source track byte for byte. Run `FACE_CLI=/path/to/face-animation ./script/check_s11_runtime.sh` to repeat it with a specific executable. The [runtime guide](Rigs.md#fit-s-11-during-playback) covers the output profile and credit.
+
 Both workflows use [the release file list](../script/release-files.txt) for examples, documentation and portable runtime sources. Add a path only after reviewing its contents. The package check rejects missing, empty or linked inputs. Extra files in `Examples` or `docs` stay out of the package. An unexpected entry in `Runtime` stops the build because Xcode embeds that directory. The scripts compare the embedded files with the published runtime before distribution.
 
 The installed CLI can [measure and report results](Benchmarks.md) from a writable folder. Outside a matching checkout it records an unknown revision and excludes that run from clean baselines. To build a baseline, run the matching release binary from the clean root of its source revision.

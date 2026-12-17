@@ -154,6 +154,12 @@ extension Engine {
         if args[0] == "rig-info",args.count == 2 {
             return try FaceRig(contentsOf:source).inspection()
         }
+        if args[0] == "contact-profile" {
+            guard args.count == 4, args[2] == "--out" else { throw StudioError(help) }
+            let output = URL(fileURLWithPath:args[3])
+            try FaceRig(contentsOf:source).exportContactProfile(to:output)
+            return "Wrote \(output.lastPathComponent) for the bundled S-11 rig."
+        }
         let data = try Data(contentsOf: source)
         if args[0] == "inspect", args.count == 2 {
             let track = try Track(data)

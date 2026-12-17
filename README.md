@@ -28,6 +28,17 @@ Choose **Morph Rig → Try Sorrel** to see an original stylized head follow the 
 
 Drag to orbit, use the zoom slider to inspect details, and double-click to reset the camera. Save the project to preserve the inputs. Export creates a separate runtime artifact.
 
+### Fit S-11 contacts in a game
+
+Choose **Morph Rig → Try Textured Bust · S-11**, then **Export S-11 Contact Profile…** in that menu. Load the resulting 1,972-byte profile once with the original compact bust. The [C99 and C++ example](Examples/S11Player.h) plays existing `.facetrack` files with separate lip and blink options. Every take can reuse the same rig and profile.
+
+```sh
+swift run -c release face-animation contact-profile Examples/S11.glb --out S11.facefit
+./script/check_s11_runtime.sh
+```
+
+The [runtime guide](docs/Rigs.md#fit-s-11-during-playback) covers binding, live keys and test results. Keep the [FaceNinja attribution](Examples/S11-LICENSE.txt) with the rig and profile.
+
 ## Xcode
 
 Open [FaceAnimationStudio.xcodeproj](FaceAnimationStudio.xcodeproj) directly. Select **My Mac** on Apple silicon. XcodeGen and a development team are unnecessary for local builds.

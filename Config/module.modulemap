@@ -1,4 +1,5 @@
 module FaceRuntime {
     header "../Runtime/face.h"
+    header "../Runtime/face_s11.h"
     export *
 }

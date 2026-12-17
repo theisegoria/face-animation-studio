@@ -65,6 +65,83 @@ This is a fit for the supplied mesh. A small negative gap represents compression
 
 Run `swift test -c release --filter s11BlinkContact` to check expressions, captures and both rig formats. On an Apple silicon Mac with Xcode and Metal, run `FACE_BLINK_RESULTS="$work/eyes" ./script/check_s11_blinks.sh` to save close-ups. The check compares a normal render with one omitting the two eyes and corneas. At frame 59 of the Fear line, the central gaps fell from 0.93 and 1.03 mm to −0.51 and −0.42 mm. At 1440 × 1440, 711 pixels showed the eye surfaces before fitting and none after. The same test covers neutral, pain, surprise and eight one-sided winks.
 
+## Fit S-11 during playback
+
+A game can share a single S-11 bust across many performances. In the editor or capture viewer, select **Morph Rig → Try Textured Bust · S-11** and choose **Export S-11 Contact Profile…** from the same menu. The profile contains both calibrations regardless of the preview toggles. It stores no take, textures, mesh or local paths. The CLI writes the same file to a fresh path.
+
+```sh
+swift build -c release --product face-animation
+cli=.build/release/face-animation
+work=$(mktemp -d)
+"$cli" contact-profile Examples/S11.glb --out "$work/S11.facefit"
+"$cli" bake Examples/Prosody.speech-info.json --emotion fear --seed 42 --out "$work/Fear.facetrack"
+./script/check_s11_runtime.sh
+```
+
+Compile [face.c](../Runtime/face.c) and [face_s11.c](../Runtime/face_s11.c) as C99, link the math library where needed, and include [face_s11.h](../Runtime/face_s11.h). The [example player](../Examples/S11Player.h) works from C99 and C++17. The existing `face.h`, `face_eval` and FTRK layout remain unchanged. Engines that use only source weights can keep their current build.
+
+### Bind the actual mesh
+
+Call `face_s11_open` at asset load, before entering the animation loop. Pass the profile bytes, the unchanged compact [S11.glb](../Examples/S11.glb) bytes, and your loader’s actual ordered `meshes[0].extras.targetNames`. Supply 52 case-sensitive names. The six primitives share these slots. The reader checks both pinned SHA-256 digests and the slot order. A re-exported GLB, even with the same names, requires a new calibration. Use the original compact asset for this version.
+
+**Check for `FACE_S11_OK` explicitly.** The typed status uses zero for success. The original `face_open` and `face_eval` return one on success. A failed bind clears the profile. A rejected sample leaves the output untouched.
+
+| Status | Action |
+| --- | --- |
+| `FACE_S11_WRONG_RIG` | Check the source GLB against the [published checksum](../Examples/S11-LICENSE.txt). |
+| `FACE_S11_WRONG_TARGETS` | Check the target count, spelling, uniqueness and order on the loaded mesh. |
+| `FACE_S11_INVALID_PROFILE` | Re-export from the matching Studio release and keep the file intact. |
+| `FACE_S11_INVALID_TRACK` | Open the original validated FTRK and keep its bytes alive throughout playback. |
+| `FACE_S11_INVALID_OPTIONS` | Request source, lips, blinks or both. |
+| `FACE_S11_INVALID_POSE` | Supply finite weights in the closed interval [0, 1]. |
+| `FACE_S11_INVALID_ARGUMENT` | Check pointers, buffer sizes, channel count and timestamp. |
+
+### Sample authored or live motion
+
+```c
+#include "S11Player.h"
+
+s11_player player;
+face_s11_status status = s11_player_open(&player, profile, profileSize,
+    glb, glbSize, targetNames, targetCount);
+if (status == FACE_S11_OK)
+    status = s11_player_track(&player, trackBytes, trackSize);
+
+/* Repeat this sample step as the playhead advances. */
+s11_frame frame;
+if (status == FACE_S11_OK &&
+    s11_player_sample(&player, seconds, FACE_S11_FITTED, &frame) == FACE_S11_OK) {
+    /* Apply frame.weights to the mesh, then skin. Use frame.head on joint 2. */
+}
+```
+
+The bound profile owns its coefficients. Keep the current track’s immutable bytes alive until you change takes. Sampling allocates no heap memory. `FACE_S11_SOURCE` preserves the ordinary player. `FACE_S11_LIPS` and `FACE_S11_BLINKS` select independent corrections. `FACE_S11_FITTED` selects both. The output keeps the three head angles and both unit gaze vectors from `face_eval`. For this rig, compose the local head quaternion as rest × Z × Y × X from the Euler angles in radians. Preserve translation and scale. Leave the shoulders on node 1.
+
+For a live stream, finish mixing gaze and reactions into a fresh key, then call `face_s11_fit_weights(&profile, flags, key, 52, key, 52)` once. The all-zero neutral key is valid. For a pre-recorded track, use `face_s11_eval` or the example player so that each adjacent key is fitted **before** interpolation. Do not run the live correction again on its output.
+
+### What the runtime checks measure
+
+The [standalone check](../script/check_s11_runtime.sh) extracts weights directly from four native GLB exports of the 1.58-second Fear take. It checks all 96 keys, three intermediate positions in every interval and the partial last interval. C99 and C++17 each matched all 1,524 samples across the four options on the test Mac. Fitting after interpolation instead changed 72 samples above 0.00001, with a maximum channel difference of 0.2564. The rig’s head rotation keys were identical across all four GLBs.
+
+The separate Swift comparison covered 6,888 samples across FTRK versions 1–3 and 2,292 live poses. Maximum weight errors were 0.000000060 and zero, respectively. These comparisons establish playback agreement with the native fit. The same geometric limitations described for lip and eyelid landmarks still apply.
+
+On a local Apple silicon Mac, optimized C99 and C++ hosts took about 112–128 ms to check the two files in memory. A fitted track sample took about 0.21 µs of CPU time, ordinary evaluation 0.01 µs and a single live correction 0.12 µs. During a concurrent Xcode build, binding rose to 194–198 ms and a fitted sample took 0.32–0.34 µs. Bind once at asset load. The check reports the median of five 50,000-call batches for each sampling path. File loading, mesh deformation, skinning and rendering are separate costs.
+
+### Profile format and credit
+
+`FS11` version 1 is 1,972 bytes. All numbers are little-endian. The current reader accepts profile SHA-256 `3ec4202626fcd1fbfc2ce5d8a548b1ada7db4be0ef0c270ce39f3264defe9e90`. The pins identify reviewed file contents. They do not authenticate the source of either file.
+
+| Offset | Contents |
+| ---: | --- |
+| 0 | ASCII FS11 |
+| 4 | Nine UInt32 values for version, rig byte count, vertices, triangles, mesh node, head node, primitives, targets and credit byte count |
+| 40 | 32-byte SHA-256 of the compact rig |
+| 72 | 52 UInt8 target slots in FTRK order, followed by four zero bytes |
+| 128 | Lip, left eyelid and right eyelid rows, each containing the Float64 rest gap and 52 signed Float64 vertical displacements in millimetres |
+| 1400 | 572 UTF-8 bytes of attribution, source and modification notes |
+
+S-11 is a fictional adult head by [FaceNinja](https://faceninja.net/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The contact data derives from the adapted sample. Retain the embedded attribution, [asset notice](../Examples/S11-LICENSE.txt) and source link, and identify further changes.
+
 ## Other rigs
 
 Open a line and choose **Morph Rig → Try Sorrel**. Drag on the face to check the eyelids and the mouth in profile. The [Sorrel mesh](../Examples/Sorrel.gltf) includes swept hair, a brass pin pair, a high collar, separate lids and irises, articulated lips, teeth and a tongue. The left and right names refer to the character's own sides. Select **Export → Animated Rig (glTF)…** to save the active performance as glTF.
