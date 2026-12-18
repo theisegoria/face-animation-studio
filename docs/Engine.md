@@ -14,7 +14,15 @@ Choose **Morph Rig → Open Morph Rig…** to inspect a [local glTF or GLB](Rigs
 
 Open **Pose tables** in the inspector to adjust individual channel weights for a viseme. Closure constraints still apply. **Save Style** writes `.facestyle` JSON with the language label, expression and behavior controls, and edited viseme weights. Reusing the style leaves the new line and any embedded speech intact. The language setting records the voice language for the style. Both languages use the same timed viseme vocabulary.
 
-English and Japanese interface resources are included. The Japanese catalog entries await language review. The timing regression covers all 1,801 samples of a simulated 30-second audio clock. Actual device latency and display scheduling require a live playback check.
+English and Japanese interface resources are included. The Japanese catalog entries await language review.
+
+### Playback timing
+
+The editor and capture viewer read an absolute player timestamp on display refresh. A coalescing timer supplies samples between refreshes or when a display stops sending callbacks. Muted playback uses elapsed time. Each playback request clamps progress to the selected range and to the previous position. This prevents a backward jump when a newly started player reports a timestamp just before the seek point. Scrubbing starts a new request and resets that bound.
+
+`./script/check_playback.sh` exercises cancellation, restart, range ends, a missing display and a recorded backward timestamp sequence. It opens no windows and uses no audio device. The package tests separately cover 1,801 samples of a simulated 30-second clock.
+
+A 30-second silent playback trial on one Mac used a 48 kHz output device, a 60 Hz display and the production pose evaluator. An independent display callback compared the stored pose time with the player position. With the earlier polling loop the worst gap was 28.04 ms, with 12 gaps over 16.67 ms. The new driver measured 9.50 ms worst and no gaps over 16.67 ms across 1,800 advancing-clock observations. Median delay increased from 5.73 ms to 8.83 ms. A single trial on a shared machine cannot establish a timing guarantee. The test measured callback scheduling with no visible window. It did not measure rendered frame delivery, speaker latency or end-to-end lip sync.
 
 ## Bake and convert
 

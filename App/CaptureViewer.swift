@@ -162,17 +162,15 @@ struct CaptureViewer: View {
         defer { player?.stop() }
         let clock = ContinuousClock()
         let began = clock.now
-        while !Task.isCancelled {
-            do { try await Task.sleep(for: .milliseconds(8)) } catch { return }
+        let length = capture.duration
+        await PlaybackDisplayLink.play(on: NSScreen.main, from: start, through: last, position: { [player] in
             let elapsed = began.duration(to: clock.now).components
             let wall = start + Double(elapsed.seconds) + Double(elapsed.attoseconds) * 1e-18
-            let seconds = player.flatMap { $0.isPlaying ? $0.currentTime : nil } ?? wall
-            if seconds >= last {
-                time = last / capture.duration
-                playing = false
-                break
-            }
-            time = seconds / capture.duration
+            return player.flatMap { $0.isPlaying ? $0.currentTime : nil } ?? wall
+        }) { seconds in
+            guard playing else { return }
+            time = seconds / length
+            if seconds >= last { playing = false }
         }
     }
 

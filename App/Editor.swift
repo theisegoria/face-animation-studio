@@ -284,9 +284,11 @@ struct Editor: View {
         if let data = voice, !muted {
             do {
                 let speech = try AVAudioPlayer(data: data)
-                speech.currentTime = min(start, speech.duration)
-                guard speech.play() else { throw StudioError(String(localized: "Could not start speech playback.")) }
-                player = speech
+                if start < speech.duration {
+                    speech.currentTime = start
+                    guard speech.play() else { throw StudioError(String(localized: "Could not start speech playback.")) }
+                    player = speech
+                }
             } catch {
                 playing = false
                 NSAlert(error: error).runModal()
@@ -296,18 +298,19 @@ struct Editor: View {
         defer { player?.stop() }
         let clock = ContinuousClock()
         let began = clock.now
-        while !Task.isCancelled {
-            do { try await Task.sleep(for: .milliseconds(mode == 0 ? 8 : 16)) } catch { return }
+        await PlaybackDisplayLink.play(on: NSScreen.main, from: start / length, through: 1, position: { [player] in
             let elapsed = began.duration(to: clock.now).components
             let wallTime = start + Double(elapsed.seconds) + Double(elapsed.attoseconds) * 1e-18
             let audioTime = player.flatMap { $0.isPlaying ? $0.currentTime : nil }
-            let progress = PlaybackClock.progress(wallTime: wallTime, audioTime: audioTime, duration: length)
+            return PlaybackClock.progress(wallTime: wallTime, audioTime: audioTime, duration: length)
+        }) { progress in
+            guard playing else { return }
             if progress >= 1 {
                 time = 1
                 playing = false
-                break
+            } else if !busy || mode == 0 {
+                time = progress
             }
-            if !busy || mode == 0 { time = progress }
         }
     }
 

@@ -68,6 +68,7 @@
 		756086EE1A1A40B7B2FFE89A /* FaceRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAE4ECCE58F59BB56A36C9AC /* FaceRig.swift */; };
 		76E6CF3C95FFFE6906C7AC5C /* GazeKeyControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AE5273A28ED0F4AB401A51D /* GazeKeyControls.swift */; };
 		77BC401284262782838320E2 /* Scene.metal in Sources */ = {isa = PBXBuildFile; fileRef = 8812AC8A36686E8408967495 /* Scene.metal */; };
+		78BEA117852C1FFF45D271D1 /* PlaybackDisplayLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80360C4563923E719745DE9E /* PlaybackDisplayLink.swift */; };
 		7E19D6F88B404B9052E45114 /* BenchMeasurements.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC18EC31CF3593754BDEA0CD /* BenchMeasurements.swift */; };
 		7E31BE8902CF4C4414371334 /* LinkClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9405A47359DBAB96023C148C /* LinkClient.swift */; };
 		7F2E14D7341DA1A5BFA99C41 /* Reactions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88B8B3AEF0B1E300493C3C1F /* Reactions.swift */; };
@@ -312,6 +313,7 @@
 		7735406EDFC6B5285D54041C /* S11Contact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = S11Contact.swift; sourceTree = "<group>"; };
 		7A031930AB6A9CBA1498205B /* Delayed.facetrack */ = {isa = PBXFileReference; path = Delayed.facetrack; sourceTree = "<group>"; };
 		7DBC77B36827BADC3350499F /* Rigs.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Rigs.md; sourceTree = "<group>"; };
+		80360C4563923E719745DE9E /* PlaybackDisplayLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackDisplayLink.swift; sourceTree = "<group>"; };
 		80E88E92FD26469C77F18BDB /* GazeTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GazeTimeline.swift; sourceTree = "<group>"; };
 		82B960DF37ECBD79BEE0F66F /* test.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = test.sh; sourceTree = "<group>"; };
 		82C5D42719C7BBD43652AE2F /* LinkSecrets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkSecrets.swift; sourceTree = "<group>"; };
@@ -325,6 +327,7 @@
 		884A6BFD0F1884510909039D /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Package.swift; sourceTree = "<group>"; };
 		88B8B3AEF0B1E300493C3C1F /* Reactions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reactions.swift; sourceTree = "<group>"; };
 		89ACB1EEB235CFD67E3B0024 /* Viewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Viewport.swift; sourceTree = "<group>"; };
+		89B453AC22E9A2B987FC42CA /* PlaybackDisplayChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackDisplayChecks.swift; sourceTree = "<group>"; };
 		8A0400618A64C6ADCB025AAF /* EmotionArc.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmotionArc.swift; sourceTree = "<group>"; };
 		8A0CD49941E41CBBE5A76155 /* Closures.chunks.jsonl */ = {isa = PBXFileReference; path = Closures.chunks.jsonl; sourceTree = "<group>"; };
 		8C7BEA7059DEFB2D6D95C69C /* CommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandTests.swift; sourceTree = "<group>"; };
@@ -384,6 +387,7 @@
 		DC597B0745179C5301DA045E /* Silent.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Silent.json; sourceTree = "<group>"; };
 		DD16C0C886B9920CE8D6B0EB /* ArcControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcControls.swift; sourceTree = "<group>"; };
 		E2F6E1080CF35E6E37434498 /* release-payload.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "release-payload.sh"; sourceTree = "<group>"; };
+		E46261E104C0131A87D6B737 /* check_playback.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = check_playback.sh; sourceTree = "<group>"; };
 		E466D07890E85319EAF59996 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		E51F8210AFCC5F2BB8A0B7FA /* FaceLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceLive.swift; sourceTree = "<group>"; };
 		E5AD949135ED8EFAC5A85C05 /* StreamTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamTests.swift; sourceTree = "<group>"; };
@@ -492,6 +496,7 @@
 			children = (
 				B0D41596816151F0D036C5CB /* benchmark.c */,
 				18691183C7FF7F134070153C /* morphs.c */,
+				89B453AC22E9A2B987FC42CA /* PlaybackDisplayChecks.swift */,
 				2B66E2AF726B638B18ED2E84 /* reactions.c */,
 				880020B1B52F0BA202B5B955 /* s11.c */,
 				0FD8FA9699311AC7B90ACCD4 /* S11Blinks.swift */,
@@ -540,6 +545,7 @@
 				4C14E39850A5D5E2A901DEFB /* build_and_run.sh */,
 				3BA02A67B30F300E0F8FF9B0 /* build_sorrel.py */,
 				51C50823E2A96AF5BE0527EC /* check_link.sh */,
+				E46261E104C0131A87D6B737 /* check_playback.sh */,
 				C23522B32F186DFAF0DAC3C9 /* check_s11_blender.py */,
 				F1879663AFDD0E8DBB992C45 /* check_s11_blinks.sh */,
 				ADDD2DCF9691C18A7A16BA84 /* check_s11_runtime.sh */,
@@ -580,6 +586,7 @@
 				4AECABEC8693C65F70A674DD /* KanaControls.swift */,
 				9451CAB0D079F619BAFB7330 /* Localizable.xcstrings */,
 				9578FE6E611E6F5218B18B44 /* Performance.swift */,
+				80360C4563923E719745DE9E /* PlaybackDisplayLink.swift */,
 				4BACBD6B006E14CC2D7F554C /* ReactionControls.swift */,
 				4BC4C07609ED7FDEE93E2B0F /* RigMaterials.swift */,
 				8812AC8A36686E8408967495 /* Scene.metal */,
@@ -1082,6 +1089,7 @@
 				76E6CF3C95FFFE6906C7AC5C /* GazeKeyControls.swift in Sources */,
 				70240C43FB4DA4F6E5CA7F22 /* KanaControls.swift in Sources */,
 				08C97DF7981F1C815C050F86 /* Performance.swift in Sources */,
+				78BEA117852C1FFF45D271D1 /* PlaybackDisplayLink.swift in Sources */,
 				FF9354D1AD5A688AE3DC24D8 /* ReactionControls.swift in Sources */,
 				638CED499939A3CA8BAD47EC /* RigMaterials.swift in Sources */,
 				77BC401284262782838320E2 /* Scene.metal in Sources */,

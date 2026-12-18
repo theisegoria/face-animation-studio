@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
+./script/check_playback.sh
 swift test -j 3
 swift build -j 3
 cli="$(swift build --show-bin-path)/face-animation"
