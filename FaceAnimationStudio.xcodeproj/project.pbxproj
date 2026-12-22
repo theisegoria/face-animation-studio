@@ -77,6 +77,7 @@
 		8CC85C1A8EC276FB4FDD42E6 /* CompanionLinkUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E8CA515A9C06452B1AB8B2B /* CompanionLinkUI.swift */; };
 		9715272977D42838E621E8FB /* ProjectHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75E1B025E958BA77AA6D826F /* ProjectHistoryTests.swift */; };
 		97245FA9A0B9222A5A5FF079 /* FaceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 193900097EE4C00C8495904B /* FaceCapture.swift */; };
+		976AA8BF5573F60CFA87D6CE /* VersionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCCD2DE67DE9BFED4A0BA998 /* VersionTests.swift */; };
 		97DE5F0AADE94FDE3EBCEAC8 /* ProjectTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F803931ACACFAB445BC75675 /* ProjectTests.swift */; };
 		9A7B8093E748BABDA61256CE /* GazeCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BAC12BEA101BAC29210034C /* GazeCommand.swift */; };
 		9B5DBD172C2BEDE0CF5959B4 /* EmotionArcTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B01A873A1D894BAF1F82131 /* EmotionArcTests.swift */; };
@@ -409,6 +410,7 @@
 		F803931ACACFAB445BC75675 /* ProjectTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectTests.swift; sourceTree = "<group>"; };
 		F93FF5FBE55FEBDEDAFD5ED4 /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = manifest.json; sourceTree = "<group>"; };
 		F9CDF603B8281BD053D78BC4 /* companion-link-1.0.sha256 */ = {isa = PBXFileReference; path = "companion-link-1.0.sha256"; sourceTree = "<group>"; };
+		FCCD2DE67DE9BFED4A0BA998 /* VersionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VersionTests.swift; sourceTree = "<group>"; };
 		FD0ADEA9C7E4EBD857DBDC00 /* ThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeTests.swift; sourceTree = "<group>"; };
 		FE927F13707EEB7AC564640A /* libCompanionLink.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libCompanionLink.a; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -795,6 +797,7 @@
 				E5AD949135ED8EFAC5A85C05 /* StreamTests.swift */,
 				762156639DC714310BFF9643 /* StyleHistoryTests.swift */,
 				FD0ADEA9C7E4EBD857DBDC00 /* ThemeTests.swift */,
+				FCCD2DE67DE9BFED4A0BA998 /* VersionTests.swift */,
 			);
 			path = KitTests;
 			sourceTree = "<group>";
@@ -1070,6 +1073,7 @@
 				88BD71E86491D0635C05CDBE /* StreamTests.swift in Sources */,
 				367BF7610DBDF981F2CEEE7A /* StyleHistoryTests.swift in Sources */,
 				F479D448DC68EC569E02116A /* ThemeTests.swift in Sources */,
+				976AA8BF5573F60CFA87D6CE /* VersionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -143,7 +143,7 @@ public enum CaptureCompare {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         for (name, value, unit) in result.metrics {
-            let record = StudioBench.Record(runID: run, format: "studio.bench", schemaVersion: 1, tool: Studio.cli, toolVersion: "0.1.0",
+            let record = StudioBench.Record(runID: run, format: "studio.bench", schemaVersion: 1, tool: Studio.cli, toolVersion: Studio.version,
                                             gitCommit: "unknown", dirty: true, date: date, machine: machine, gate: gate, metric: name,
                                             value: value, unit: unit, better: "lower", item: gate, threshold: nil, seed: seed, hash: nil)
             try record.validate()
