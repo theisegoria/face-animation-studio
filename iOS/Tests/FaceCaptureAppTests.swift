@@ -43,10 +43,13 @@ import FaceCaptureCore
     #expect(model.engine != nil)
     model.record()
     #expect(model.message == nil)
+    #expect(!model.prepareToScanCode())
+    #expect(model.engine?.isRecording == true)
     try await Task.sleep(for: .seconds(2.2))
     #expect(model.snapshot.phase == .reading)
     #expect(model.snapshot.quality == .good && model.snapshot.bars.count == 8)
     model.stopTake()
+    #expect(!model.prepareToScanCode())
     for _ in 0..<100 where model.sealing { try await Task.sleep(for: .milliseconds(50)) }
     let take = try #require(model.lastTake)
     #expect(take.prompt.text == "Hold the door." && take.prompt.scriptLine == 1 && take.take == 1)
@@ -63,9 +66,11 @@ import FaceCaptureCore
     let line = model.lines[0]
     model.lines[0].text = "A different line."
     #expect(!model.canRetake)
+    #expect(model.takeCount(line: 1) == 0)
     model.retake()
     #expect(!model.isRecording && model.takes == [take])
     model.lines[0] = line
+    #expect(model.takeCount(line: 1) == 1)
     model.retake()
     #expect(model.isRecording && model.library.takes() == [take])
     model.stopEngine()
@@ -80,11 +85,14 @@ import FaceCaptureCore
     model.retake()
     for _ in 0..<100 where model.snapshot.phase != .reading { try await Task.sleep(for: .milliseconds(50)) }
     try #require(model.snapshot.phase == .reading)
+    try await Task.sleep(for: .milliseconds(200))
     model.stopTake()
     for _ in 0..<100 where model.sealing { try await Task.sleep(for: .milliseconds(50)) }
     #expect(model.lastTake?.take == 1 && model.takes.count == 1)
     #expect(model.lastTake?.captureId != take.captureId)
     #expect(!FileManager.default.fileExists(atPath: take.url.path))
+    #expect(model.prepareToScanCode())
+    #expect(model.engine == nil)
 }
 
 @MainActor @Test func pairingTrustsOneMacAndRevokingForgetsIt() throws {

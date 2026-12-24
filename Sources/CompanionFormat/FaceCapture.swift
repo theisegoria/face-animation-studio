@@ -12,7 +12,7 @@ public struct WordTiming: Codable, Sendable, Equatable {
 
 /// The `studio` object of a `.facecapture` manifest.
 public struct FaceCaptureStudio: Codable, Sendable, Equatable {
-    public struct Prompt: Codable, Sendable, Equatable {
+    public struct Prompt: Codable, Sendable, Hashable {
         public var text: String
         public var language: String
         public var emotion: String?

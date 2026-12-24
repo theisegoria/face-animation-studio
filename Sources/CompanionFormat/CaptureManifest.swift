@@ -122,19 +122,40 @@ public enum CaptureBundle {
 
     public static func isSafe(path: String) -> Bool {
         guard !path.isEmpty, path.utf8.count <= 255, !path.hasPrefix("/"), !path.contains("\\"),
-              path != manifestName, path.rangeOfCharacter(from: .controlCharacters) == nil else { return false }
+              path.lowercased() != manifestName, path.rangeOfCharacter(from: .controlCharacters) == nil else { return false }
         return path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy {
             !$0.isEmpty && !$0.hasPrefix(".")
         }
     }
 
-    /// Reads and decodes a bundle's manifest, checking the format name and version.
-    public static func manifest(at bundle: URL, format: String, maximumVersion: Int) throws -> CaptureManifest {
-        let url = bundle.appendingPathComponent(manifestName)
-        guard let data = try? Data(contentsOf: url) else {
+    private static func regularFile(_ path: String, in bundle: URL) throws -> (url: URL, size: Int) {
+        var parent = URL(fileURLWithPath: bundle.path, isDirectory: true)
+        for component in path.split(separator: "/") {
+            let directory = try parent.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey])
+            guard directory.isDirectory == true, directory.isSymbolicLink == false else {
+                throw CaptureError("Capture folders cannot be symbolic links.")
+            }
+            parent.appendPathComponent(String(component))
+        }
+        let file = try parent.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+        guard file.isRegularFile == true, file.isSymbolicLink == false, let size = file.fileSize else {
+            throw CaptureError("Expected a regular file at \(path).")
+        }
+        return (parent, size)
+    }
+
+    /// The exact bytes used for storage accounting, decoding and transfer.
+    public static func manifestData(at bundle: URL) throws -> Data {
+        guard let file = try? regularFile(manifestName, in: bundle), file.size <= maximumBytes,
+              let data = try? Data(contentsOf: file.url, options: .mappedIfSafe), data.count == file.size else {
             throw CaptureError("The capture has no manifest.json.")
         }
-        return try manifest(data, format: format, maximumVersion: maximumVersion)
+        return data
+    }
+
+    /// Reads and decodes a bundle's manifest, checking the format name and version.
+    public static func manifest(at bundle: URL, format: String, maximumVersion: Int) throws -> CaptureManifest {
+        try manifest(manifestData(at: bundle), format: format, maximumVersion: maximumVersion)
     }
 
     public static func manifest(_ data: Data, format: String, maximumVersion: Int) throws -> CaptureManifest {
@@ -160,14 +181,16 @@ public enum CaptureBundle {
         var seen = Set<String>()
         var total = data.count
         for file in manifest.files {
-            guard isSafe(path: file.path), seen.insert(file.path).inserted else {
+            guard isSafe(path: file.path), seen.insert(file.path.lowercased()).inserted else {
                 throw CaptureError("The capture manifest names an unsafe or repeated file path: \(file.path)")
             }
             guard file.bytes >= 0, file.sha256.utf8.count == 64,
                   file.sha256.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
                 throw CaptureError("The capture manifest entry for \(file.path) needs a size and a lowercase SHA-256.")
             }
-            total += file.bytes
+            let (next, overflow) = total.addingReportingOverflow(file.bytes)
+            guard !overflow else { throw CaptureError("The capture is above the 1 GiB limit.") }
+            total = next
         }
         guard total <= maximumBytes else {
             throw CaptureError("The capture is \(total) bytes, above the 1 GiB limit.")
@@ -178,8 +201,13 @@ public enum CaptureBundle {
     /// Checks that every file the manifest names is present with the stated size and hash.
     public static func verifyFiles(of manifest: CaptureManifest, at bundle: URL) throws {
         for file in manifest.files {
-            let url = bundle.appendingPathComponent(file.path)
-            guard let actual = try? sha256(file: url) else {
+            guard isSafe(path: file.path), let source = try? regularFile(file.path, in: bundle) else {
+                throw CaptureError("The capture is missing \(file.path).")
+            }
+            guard source.size == file.bytes else {
+                throw CaptureError("\(file.path) is \(source.size) bytes, but the manifest says \(file.bytes).")
+            }
+            guard let actual = try? sha256(file: source.url) else {
                 throw CaptureError("The capture is missing \(file.path).")
             }
             guard actual.bytes == file.bytes else {

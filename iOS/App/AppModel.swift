@@ -23,6 +23,7 @@ import FaceCaptureCore
     var lines: [ScriptLine] { didSet { saveScript() } }
     var lineIndex: Int { didSet { defaults.set(lineIndex, forKey: "lineIndex") } }
     var takes = [TakeSummary]()
+    private var countsByPrompt: [FaceCaptureStudio.Prompt: Int] = [:]
     var snapshot = CaptureEngine.Snapshot()
     var mode: Mode
     var lastTake: TakeSummary?
@@ -80,13 +81,19 @@ import FaceCaptureCore
     var canRecord: Bool { engine != nil && !sealing && currentLine != nil && snapshot.failure == nil && !snapshot.ended }
     var canRetake: Bool {
         guard canRecord, !isRecording, let line = currentLine, let lastTake, lastTake.take != nil else { return false }
-        return lastTake.prompt == .init(text: line.text, language: line.language, emotion: line.emotion,
-                                        scriptLine: currentLineNumber)
+        return lastTake.prompt == line.prompt(at: currentLineNumber)
     }
 
-    func takeCount(line number: Int) -> Int { takes.filter { $0.prompt.scriptLine == number }.count }
+    func takeCount(line number: Int) -> Int {
+        guard number > 0, number <= lines.count else { return 0 }
+        return countsByPrompt[lines[number - 1].prompt(at: number), default: 0]
+    }
 
-    func refreshTakes() { takes = library.takes() }
+    func refreshTakes() {
+        takes = library.takes()
+        countsByPrompt = takes.reduce(into: [:]) { $0[$1.prompt, default: 0] += 1 }
+        if let lastTake, !takes.contains(lastTake) { self.lastTake = nil }
+    }
 
     private func saveScript() {
         if let data = try? CaptureJSON.encode(lines) { try? data.write(to: scriptURL, options: [.atomic, .completeFileProtection]) }
@@ -143,6 +150,14 @@ import FaceCaptureCore
         }
     }
 
+    // Pairing takes the camera away from the recorder. Switching tabs does
+    // not finish a take, so recheck the engine itself before releasing it.
+    func prepareToScanCode() -> Bool {
+        guard !isRecording, !sealing, engine?.isRecording != true else { return false }
+        stopEngine()
+        return true
+    }
+
     func stopEngine() {
         poll?.cancel()
         poll = nil
@@ -180,7 +195,7 @@ import FaceCaptureCore
             build: bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0")
         let configuration = TakeRecorder.Configuration(
             directory: library.directory, name: library.name(line: number, take: take),
-            prompt: .init(text: line.text, language: line.language, emotion: line.emotion, scriptLine: number),
+            prompt: line.prompt(at: number),
             take: take, app: app, source: engine.source.info)
         do {
             try engine.beginTake(configuration)

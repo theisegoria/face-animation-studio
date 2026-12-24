@@ -193,7 +193,7 @@ The capture window opens on the complete take. Use **Playback and export** to ch
 4. With timed words available, use **Select Words…**. Select one or more rows. The range covers all intervening words, includes overlapping ends and expands to enclosing samples. A word extending outside the recording cannot be selected. Select *Look* and *left* in the example to get frames 139–248.
 5. Amber bands show held poses. Turn on **Block exports with held frames** to require an uninterrupted selection. Export a new track, channel table, mask or animated rig. Range marks belong to the current window and are discarded when it closes.
 
-**Link to Project…** and `--project` always copy the complete original bundle, including any audio and transcript. Only animation exports are trimmed. A range report contains indices and counts without the prompt, word text, device model or capture ID. The ordinary import summary still describes the full take and can contain private details.
+**Link to Project…** and `--project` copy the original manifest and all files it lists, including any audio and transcript. Unlisted files stay behind. The studio checks the payloads again before reusing an existing project copy and refuses symbolic links. Only animation exports are trimmed. A range report contains indices and counts without the prompt, word text, device model or capture ID. The ordinary import summary still describes the full take and can contain private details.
 
 ### Inspect and export from Terminal
 

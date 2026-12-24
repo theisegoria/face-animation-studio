@@ -101,8 +101,7 @@ public enum CaptureImport {
         var report = CaptureImportReport()
         let frames = capture.frames
         let first = frames[0].timestamp, span = frames[frames.count-1].timestamp - first
-        let microseconds = Int((span * 1_000_000).rounded())
-        guard (1...600_000_000).contains(microseconds) else {
+        guard let microseconds = Int(exactly: (span * 1_000_000).rounded()), (1...600_000_000).contains(microseconds) else {
             throw StudioError(String(format: "The capture spans %.3f s. A face track holds more than 0 s and at most 600 s.", span))
         }
         let tracked = frames.filter(\.isTracked)
@@ -452,25 +451,37 @@ public enum CaptureLink {
     public static func attach(bundle: URL, toProject project: URL) throws -> HistoryReference {
         let manager = FileManager.default
         let manifest: CaptureManifest
+        let source: Data
         do {
-            manifest = try CaptureBundle.manifest(at: bundle, format: FaceCapture.format, maximumVersion: FaceCapture.formatVersion)
+            source = try CaptureBundle.manifestData(at: bundle)
+            manifest = try CaptureBundle.manifest(source, format: FaceCapture.format, maximumVersion: FaceCapture.formatVersion)
             try CaptureBundle.verifyFiles(of: manifest, at: bundle)
         } catch let error as CaptureError { throw StudioError(error.message) }
         guard manager.fileExists(atPath: project.path) else { throw StudioError("Cannot find the project to link the capture to.") }
         let folder = project.deletingLastPathComponent().appendingPathComponent(Self.folder, isDirectory: true)
         let destination = folder.appendingPathComponent(bundle.lastPathComponent)
-        let source = try Data(contentsOf: bundle.appendingPathComponent(CaptureBundle.manifestName))
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard try folder.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false else {
+            throw StudioError("The project's captures folder cannot be a symbolic link.")
+        }
         var copied = false
         if manager.fileExists(atPath: destination.path) {
-            guard (try? Data(contentsOf: destination.appendingPathComponent(CaptureBundle.manifestName))) == source else {
+            guard (try? CaptureBundle.manifestData(at: destination)) == source else {
                 throw StudioError("A different capture named \(bundle.lastPathComponent) is already in the project's captures folder.")
             }
+            do { try CaptureBundle.verifyFiles(of: manifest, at: destination) }
+            catch let error as CaptureError { throw StudioError("The project's copy is damaged. \(error.message)") }
         } else {
-            try manager.createDirectory(at: folder, withIntermediateDirectories: true)
             // Copy to a scratch name first, so a failed copy never leaves half a bundle under the real name.
             let scratch = folder.appendingPathComponent("incoming-" + UUID().uuidString)
             do {
-                try manager.copyItem(at: bundle, to: scratch)
+                try manager.createDirectory(at: scratch, withIntermediateDirectories: false)
+                for file in manifest.files {
+                    let target = scratch.appendingPathComponent(file.path)
+                    try manager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try manager.copyItem(at: bundle.appendingPathComponent(file.path), to: target)
+                }
+                try source.write(to: scratch.appendingPathComponent(CaptureBundle.manifestName))
                 try CaptureBundle.verifyFiles(of: manifest, at: scratch)
                 try manager.moveItem(at: scratch, to: destination)
             } catch {

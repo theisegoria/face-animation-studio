@@ -10,13 +10,16 @@ struct ScriptView: View {
     @State private var importing = false
     @State private var pasted = ""
     @State private var failure: String?
+    @State private var reading = false
 
     var body: some View {
         @Bindable var model = model
+        let numbers = Dictionary(model.lines.enumerated().map { ($0.element.id, $0.offset + 1) },
+                                 uniquingKeysWith: { first, _ in first })
         NavigationStack {
             List {
                 ForEach($model.lines) { $line in
-                    let number = (model.lines.firstIndex { $0.id == line.id } ?? 0) + 1
+                    let number = numbers[line.id, default: 1]
                     let count = model.takeCount(line: number)
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline) {
@@ -56,8 +59,10 @@ struct ScriptView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button("Paste lines", systemImage: "doc.on.clipboard") { pasted = ""; pasting = true }
                         .accessibilityIdentifier("pasteLines")
-                    Button("Import", systemImage: "square.and.arrow.down") { importing = true }
+                    if reading { ProgressView().controlSize(.small) }
+                    else { Button("Import", systemImage: "square.and.arrow.down") { importing = true } }
                     Button("Add line", systemImage: "plus") { model.lines.append(ScriptLine(text: "")) }
+                        .disabled(model.lines.count >= Script.maximumLines)
                 }
             }
             .sheet(isPresented: $pasting) {
@@ -68,28 +73,43 @@ struct ScriptView: View {
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { pasting = false } }
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("Add") { add(Data(pasted.utf8)); pasting = false }
+                                Button("Add") {
+                                    do { try append(Script.lines(from: Data(pasted.utf8))); pasting = false }
+                                    catch { failure = error.localizedDescription }
+                                }
                                     .accessibilityIdentifier("pasteAdd")
                             }
                         }
-                }
+                }.alert("Could not add lines", isPresented: errorVisible(inSheet: true)) {
+                    Button("OK", role: .cancel) {}
+                } message: { Text(failure ?? "") }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText, .json]) { result in
-                do {
-                    let url = try result.get()
-                    let scoped = url.startAccessingSecurityScopedResource()
-                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    add(try Data(contentsOf: url))
-                } catch { failure = error.localizedDescription }
+                reading = true
+                Task {
+                    defer { reading = false }
+                    do {
+                        let url = try result.get()
+                        let lines = try await Task.detached(priority: .userInitiated) {
+                            let scoped = url.startAccessingSecurityScopedResource()
+                            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                            return try Script.lines(from: Data(contentsOf: url, options: .mappedIfSafe))
+                        }.value
+                        try append(lines)
+                    } catch { failure = error.localizedDescription }
+                }
             }
-            .alert("Could not read the script", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            .alert("Could not read the script", isPresented: errorVisible(inSheet: false)) {
                 Button("OK", role: .cancel) {}
             } message: { Text(failure ?? "") }
         }
     }
 
-    private func add(_ data: Data) {
-        do { model.lines.append(contentsOf: try Script.lines(from: data)) }
-        catch { failure = error.localizedDescription }
+    private func errorVisible(inSheet: Bool) -> Binding<Bool> {
+        Binding(get: { failure != nil && pasting == inSheet }, set: { if !$0 { failure = nil } })
+    }
+
+    private func append(_ lines: [ScriptLine]) throws {
+        model.lines = try Script.appending(lines, to: model.lines)
     }
 }

@@ -14,10 +14,14 @@ struct MacsView: View {
             List {
                 Section {
                     Button("Scan Pairing Code", systemImage: "qrcode.viewfinder") {
-                        model.stopEngine()
-                        scanning = true
+                        if model.prepareToScanCode() { scanning = true }
                     }
+                    .disabled(model.isRecording || model.sealing)
                     .accessibilityIdentifier("scanCode")
+                    if model.isRecording || model.sealing {
+                        Text("Finish saving the current take before scanning a code.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     Button("Enter Code as Text", systemImage: "keyboard") { typing = true }
                         .accessibilityIdentifier("typeCode")
                 } footer: {

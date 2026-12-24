@@ -155,7 +155,7 @@ private final class Counter: @unchecked Sendable {
     let folder = try scratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
     let library = TakeLibrary(directory: folder)
-    var capture = try SyntheticFaceCapture.make(seconds: 1)
+    var capture = try SyntheticFaceCapture.make(seconds: 2)
     capture.studio.take = 3
     let originalURL = folder.appendingPathComponent("Original.facecapture")
     try capture.write(to: originalURL)
@@ -182,7 +182,7 @@ private final class Counter: @unchecked Sendable {
     let folder = try scratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
     let library = TakeLibrary(directory: folder)
-    var capture = try SyntheticFaceCapture.make(seconds: 1)
+    var capture = try SyntheticFaceCapture.make(seconds: 2)
     capture.studio.take = 1
     func save(_ name: String, _ source: FaceCapture) throws -> TakeSummary {
         var next = source
@@ -192,10 +192,20 @@ private final class Counter: @unchecked Sendable {
         return try library.summary(of: url)
     }
     let original = try save("Original", capture)
-    var muted = try SyntheticFaceCapture.make(seconds: 1, audio: false)
+    var muted = try SyntheticFaceCapture.make(seconds: 2, audio: false)
     muted.studio.take = 1
     let silent = try save("Silent", muted)
     #expect(throws: CaptureError.self) { try library.finishRetake(of: original, with: silent) }
+    for until in [-1.0, SyntheticFaceCapture.neutralSeconds] {
+        var lost = capture
+        for i in lost.frames.indices where lost.frames[i].timestamp - SyntheticFaceCapture.firstTimestamp > until {
+            lost.frames[i].flags &= ~FaceFrame.trackedFlag
+        }
+        let noReading = try save(until < 0 ? "Untracked" : "OnlyNeutral", lost)
+        #expect(throws: CaptureError.self) { try library.finishRetake(of: original, with: noReading) }
+        #expect(try library.summary(of: original.url) == original)
+        #expect(try library.summary(of: noReading.url) == noReading)
+    }
     let replacement = try save("Replacement", capture)
     capture.studio.prompt.text = "A new prompt."
     let changed = try save("Changed", capture)
@@ -203,8 +213,21 @@ private final class Counter: @unchecked Sendable {
     #expect(try library.summary(of: original.url) == original)
     try library.delete(original)
     let reused = try save("Original", capture)
+    #expect(throws: CaptureError.self) { try library.delete(original) }
+    let other = TakeLibrary(directory: folder.appendingPathComponent("Other"))
+    #expect(throws: CaptureError.self) { try other.delete(reused) }
     #expect(throws: CaptureError.self) { try library.finishRetake(of: original, with: replacement) }
     #expect(try library.summary(of: reused.url) == reused)
+}
+
+@Test func scriptChecksCapacityAcrossImportsWithoutChangingExistingLines() throws {
+    let lines = try Script.lines(from: String(repeating: "Hi\r\n\n", count: Script.maximumLines - 1))
+    let last = try Script.lines(from: "  あ  \u{2028}  ")
+    let full = try Script.appending(last, to: lines)
+    #expect(full.count == Script.maximumLines && full.last?.language == "ja")
+    #expect(throws: CaptureError.self) { try Script.appending(last, to: full) }
+    #expect(full.first?.id == lines.first?.id && full.last?.text == "あ")
+    #expect(throws: CaptureError.self) { try Script.lines(from: String(repeating: "Hi\n", count: Script.maximumLines + 1)) }
 }
 
 @Test func scriptReadsPlainTextAndSpeechInfo() throws {

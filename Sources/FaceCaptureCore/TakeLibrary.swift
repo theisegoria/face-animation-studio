@@ -10,10 +10,23 @@ public struct ScriptLine: Codable, Sendable, Equatable, Identifiable {
     public init(id: UUID = UUID(), text: String, language: String = "en", emotion: String? = nil) {
         self.id = id; self.text = text; self.language = language; self.emotion = emotion
     }
+
+    public func prompt(at number: Int) -> FaceCaptureStudio.Prompt {
+        .init(text: text, language: language, emotion: emotion, scriptLine: number)
+    }
 }
 
 public enum Script {
     public static let maximumLines = 2000
+
+    /// Check the whole script before changing it. Multiple smaller imports
+    /// must respect the same limit as one paste.
+    public static func appending(_ incoming: [ScriptLine], to lines: [ScriptLine]) throws -> [ScriptLine] {
+        guard incoming.count <= maximumLines - lines.count else {
+            throw CaptureError("A script holds at most \(maximumLines) lines. This script already has \(lines.count).")
+        }
+        return lines + incoming
+    }
 
     /// Lines from pasted or imported text: one line each, or the `text` of NPCVoice speech-info JSON.
     public static func lines(from data: Data, language: String = "en") throws -> [ScriptLine] {
@@ -46,11 +59,16 @@ public enum Script {
     }
 
     public static func lines(from text: String, language: String = "en") throws -> [ScriptLine] {
-        let lines = text.split(whereSeparator: \.isNewline).compactMap { raw -> ScriptLine? in
+        var lines = [ScriptLine]()
+        var rest = text[...]
+        while !rest.isEmpty {
+            let raw = rest.prefix { !$0.isNewline }
+            rest = rest[raw.endIndex...].drop(while: \.isNewline)
             let clean = raw.trimmingCharacters(in: .whitespaces)
-            return clean.isEmpty ? nil : ScriptLine(text: clean, language: guess(clean, default: language))
+            guard !clean.isEmpty else { continue }
+            guard lines.count < maximumLines else { throw CaptureError("A script holds at most \(maximumLines) lines.") }
+            lines.append(ScriptLine(text: clean, language: guess(clean, default: language)))
         }
-        guard lines.count <= maximumLines else { throw CaptureError("A script holds at most \(maximumLines) lines.") }
         return lines
     }
 
@@ -87,16 +105,19 @@ public struct TakeLibrary: Sendable {
     public init(directory: URL) { self.directory = directory }
 
     public func summary(of bundle: URL) throws -> TakeSummary {
-        let manifest = try CaptureBundle.manifest(at: bundle, format: FaceCapture.format,
+        let bytes = try CaptureBundle.manifestData(at: bundle)
+        let manifest = try CaptureBundle.manifest(bytes, format: FaceCapture.format,
                                                   maximumVersion: FaceCapture.formatVersion)
         let studio = try manifest.studio.unwrap(FaceCaptureStudio.self)
-        let manifestBytes = (try? Data(contentsOf: bundle.appendingPathComponent(CaptureBundle.manifestName)).count) ?? 0
+        if let take = studio.take, !(1..<Int.max).contains(take) {
+            throw CaptureError("The recording has an invalid take number.")
+        }
         // One spelling of the URL, whether or not the caller's had a trailing slash.
         let bundle = URL(fileURLWithPath: bundle.path, isDirectory: true)
         return TakeSummary(url: bundle, captureId: manifest.captureId, createdAt: manifest.createdAt, prompt: studio.prompt,
                            take: studio.take, durationSeconds: studio.durationSeconds, frameCount: studio.frameCount,
                            droppedFrames: studio.droppedFrames ?? 0,
-                           bytes: manifest.files.reduce(manifestBytes) { $0 + $1.bytes },
+                           bytes: manifest.files.reduce(bytes.count) { $0 + $1.bytes },
                            hasAudio: studio.audio != nil,
                            hasWords: manifest.files.contains { $0.path == FaceCapture.wordsFile })
     }
@@ -132,6 +153,11 @@ public struct TakeLibrary: Sendable {
     }
 
     public func delete(_ take: TakeSummary) throws {
+        guard take.url.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path,
+              take.url.pathExtension == FaceCapture.fileExtension,
+              try summary(of: take.url) == take else {
+            throw CaptureError("The recording changed. Refresh the Library before deleting it.")
+        }
         try FileManager.default.removeItem(at: take.url)
     }
 
@@ -153,7 +179,23 @@ public struct TakeLibrary: Sendable {
             throw CaptureError("The retake is missing recording data.")
         }
         try CaptureBundle.verifyFiles(of: manifest, at: replacement.url)
-        guard try summary(of: replacement.url) == replacement, try summary(of: original.url) == original else {
+        let studio = try manifest.studio.unwrap(FaceCaptureStudio.self)
+        let data = try Data(contentsOf: replacement.url.appendingPathComponent(FaceCapture.framesFile),
+                            options: .alwaysMapped)
+        var first: Double?
+        var span = 0.0, count = 0
+        var trackedReading = false
+        try FaceFrameFile.visit(data) { frame in
+            if first == nil { first = frame.timestamp }
+            span = frame.timestamp - (first ?? frame.timestamp)
+            count += 1
+            if frame.isTracked && span > studio.neutral.end { trackedReading = true }
+        }
+        guard trackedReading, count == studio.frameCount, abs(span - studio.durationSeconds) <= 0.001,
+              (1...600_000_000).contains((span * 1_000_000).rounded()) else {
+            throw CaptureError("The retake needs a tracked reading after the countdown and must fit a 10-minute track. Both takes were kept.")
+        }
+        guard try summary(of: replacement.url) == replacement else {
             throw CaptureError("A recording changed while saving. Check the Library.")
         }
         try delete(original)

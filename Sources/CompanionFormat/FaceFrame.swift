@@ -104,6 +104,14 @@ public enum FaceFrameFile {
 
     /// Decodes and validates a whole file. Every rejection names what was wrong and where.
     public static func decode(_ data: Data) throws -> [FaceFrame] {
+        var frames = [FaceFrame]()
+        frames.reserveCapacity(data.count / FaceFrame.recordBytes)
+        try visit(data) { frames.append($0) }
+        return frames
+    }
+
+    /// Validate a mapped recording without keeping an array of all its samples.
+    public static func visit(_ data: Data, _ body: (FaceFrame) -> Void) throws {
         guard data.count >= headerBytes, data.prefix(4) == magic else {
             throw CaptureError("frames.bin does not start with the FCAP magic.")
         }
@@ -121,8 +129,6 @@ public enum FaceFrameFile {
         guard data.count == headerBytes + count * FaceFrame.recordBytes else {
             throw CaptureError("Frame count mismatch: the frames.bin header says \(count) frames, but the file holds \(stored) (\(data.count) bytes).")
         }
-        var frames = [FaceFrame]()
-        frames.reserveCapacity(count)
         var previous = -Double.infinity
         try data.withUnsafeBytes { bytes in
             for index in 0..<count {
@@ -149,10 +155,9 @@ public enum FaceFrameFile {
                         throw CaptureError("Frame \(index) coefficient \(FaceFrame.blendShapeNames[slot]) is \(value), outside 0 to 1.")
                     }
                 }
-                frames.append(FaceFrame(timestamp: time, flags: flags, values: values))
+                body(FaceFrame(timestamp: time, flags: flags, values: values))
             }
         }
-        return frames
     }
 }
 

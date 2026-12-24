@@ -202,7 +202,27 @@ private func setFloat(_ value: Float, frame: Int, slot: Int, in data: inout Data
     #expect(emotion == "The prompt emotion bored is not one of the studio's 12 names.")
     let large = try rejection(rehash: false) { _, manifest in manifest.files[1].bytes = 2 << 30 }
     #expect(large.hasSuffix("above the 1 GiB limit."))
+    let overflow = try rejection(rehash: false) { _, manifest in manifest.files[0].bytes = Int.max }
+    #expect(overflow.hasSuffix("above the 1 GiB limit."))
+    #expect(!CaptureBundle.isSafe(path: "Manifest.JSON"))
     #expect(!CaptureBundle.isSafe(path: "manifest.json") && !CaptureBundle.isSafe(path: ".hidden") && CaptureBundle.isSafe(path: "frames.bin"))
+}
+
+@Test func captureReadsRejectLinksEvenWhenTheBytesMatch() throws {
+    let folder = try scratch()
+    let fm = FileManager.default
+    defer { try? fm.removeItem(at: folder) }
+    let bundle = folder.appendingPathComponent("Linked.facecapture")
+    try SyntheticFaceCapture.make(seconds: 1).write(to: bundle)
+    for name in [FaceCapture.framesFile, CaptureBundle.manifestName] {
+        let local = bundle.appendingPathComponent(name)
+        let outside = folder.appendingPathComponent(name)
+        try fm.moveItem(at: local, to: outside)
+        try fm.createSymbolicLink(at: local, withDestinationURL: outside)
+        #expect(throws: CaptureError.self) { try FaceCapture.read(bundle) }
+        try fm.removeItem(at: local)
+        try fm.moveItem(at: outside, to: local)
+    }
 }
 
 @Test func streamingWriterMatchesTheEncoder() throws {

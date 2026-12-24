@@ -200,10 +200,12 @@ private func rebuilt(_ capture: FaceCapture, frames: [FaceFrame]) throws -> Face
     #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("captures/Line.facecapture").path))
     #expect(!FileManager.default.fileExists(atPath: linked.path))
     _ = try HistoryCommand.run(["init", project.path], tool: Studio.cli, extensions: [Studio.projectExtension]) { bytes, _ in _ = try Project.read(bytes) }
+    try Data("personal notes".utf8).write(to: bundle.appendingPathComponent("notes.txt"))
     let report = try CaptureCommand.run(["import-capture", bundle.path, "--out", linked.path, "--project", project.path])
     #expect(report.contains("Linked in Scene.faceproject as capture-5f4c41500000: captures/Line.facecapture"))
     let copy = folder.appendingPathComponent("captures/Line.facecapture")
     #expect(try FaceCapture.read(copy) == capture)
+    #expect(!FileManager.default.fileExists(atPath: copy.appendingPathComponent("notes.txt").path))
     let verify = try HistoryCommand.run(["verify", project.path], tool: Studio.cli, extensions: [Studio.projectExtension]) { bytes, _ in _ = try Project.read(bytes) }
     let object = try #require(try JSONSerialization.jsonObject(with: Data(verify.utf8)) as? [String: Any])
     let references = try #require(object["references"] as? [[String: String]])
@@ -216,6 +218,14 @@ private func rebuilt(_ capture: FaceCapture, frames: [FaceFrame]) throws -> Face
     let listed = try #require(try JSONSerialization.jsonObject(with: Data(again.utf8)) as? [String: Any])
     #expect((listed["references"] as? [[String: String]])?.map { $0["role"] } == ["capture-5f4c41500000"])
     #expect(try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("captures").path) == ["Line.facecapture"])
+    // Identical manifest bytes alone do not prove the linked recording is intact.
+    try Data([0]).write(to: copy.appendingPathComponent(FaceCapture.framesFile))
+    let rejected = folder.appendingPathComponent("rejected.facetrack")
+    #expect(throws: StudioError.self) {
+        try CaptureCommand.run(["import-capture", bundle.path, "--out", rejected.path, "--project", project.path])
+    }
+    #expect(!FileManager.default.fileExists(atPath: rejected.path))
+    #expect(try FaceCapture.read(bundle) == capture)
 }
 
 @Test func capturedRigPreviewAndDirectExportMatchTheTrack() throws {

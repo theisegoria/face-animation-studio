@@ -125,8 +125,8 @@ final class LiveSender: @unchecked Sendable {
             let (peer, code) = try target(accepting: FaceCapture.format)
             status = "Waiting for approval on \(peer.name)…"
             let listed = try await Task.detached { () -> (String, [LinkFile]) in
-                let manifest = try CaptureBundle.manifest(at: bundle, format: FaceCapture.format, maximumVersion: FaceCapture.formatVersion)
-                let bytes = try Data(contentsOf: bundle.appendingPathComponent(CaptureBundle.manifestName))
+                let bytes = try CaptureBundle.manifestData(at: bundle)
+                let manifest = try CaptureBundle.manifest(bytes, format: FaceCapture.format, maximumVersion: FaceCapture.formatVersion)
                 let files = [LinkFile(path: CaptureBundle.manifestName, bytes: Int64(bytes.count), sha256: CaptureBundle.sha256(bytes))]
                     + manifest.files.map { LinkFile(path: $0.path, bytes: Int64($0.bytes), sha256: $0.sha256) }
                 return (manifest.captureId, files)
