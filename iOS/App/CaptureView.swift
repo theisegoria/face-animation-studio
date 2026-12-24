@@ -125,7 +125,8 @@ struct CaptureView: View {
             HStack {
                 Button("Retake", systemImage: "arrow.counterclockwise") { model.retake() }
                     .buttonStyle(.bordered)
-                    .disabled(model.isRecording || model.sealing || !model.canRecord || model.lastTake == nil)
+                    .disabled(!model.canRetake)
+                    .accessibilityHint("Keeps the previous recording until this take is saved.")
                     .accessibilityIdentifier("retakeButton")
                 Spacer()
                 Button {
@@ -145,11 +146,11 @@ struct CaptureView: View {
                         .accessibilityIdentifier("frameCount")
                 }.frame(minWidth: 84, alignment: .trailing)
             }
-            if let take = model.lastTake {
+            if let message = model.message {
+                Text(message).font(.footnote).foregroundStyle(.red).accessibilityIdentifier("captureMessage")
+            } else if let take = model.lastTake {
                 Text("Saved take \(take.take ?? 1): \(String(format: "%.1f", take.durationSeconds)) s, \(take.frameCount) frames, \(take.droppedFrames) dropped")
                     .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("takeSaved")
-            } else if let message = model.message {
-                Text(message).font(.footnote).foregroundStyle(.red).accessibilityIdentifier("captureMessage")
             } else {
                 Text(String(format: "%.0f frames per second", model.snapshot.framesPerSecond))
                     .font(.footnote).foregroundStyle(.secondary).monospacedDigit()

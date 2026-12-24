@@ -151,6 +151,62 @@ private final class Counter: @unchecked Sendable {
     #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
 }
 
+@Test func retakeOnlyReplacesItsOwnRecordingAfterValidation() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let library = TakeLibrary(directory: folder)
+    var capture = try SyntheticFaceCapture.make(seconds: 1)
+    capture.studio.take = 3
+    let originalURL = folder.appendingPathComponent("Original.facecapture")
+    try capture.write(to: originalURL)
+    let original = try library.summary(of: originalURL)
+    let before = try FaceCapture.read(originalURL)
+    let replacementURL = folder.appendingPathComponent("Retake.facecapture")
+    capture.manifest.captureId = UUID().uuidString
+    try capture.write(to: replacementURL)
+    let replacement = try library.summary(of: replacementURL)
+
+    #expect(throws: CaptureError.self) { try library.finishRetake(of: original, with: original) }
+    let frames = replacementURL.appendingPathComponent(FaceCapture.framesFile)
+    let valid = try Data(contentsOf: frames)
+    try Data(valid.dropLast()).write(to: frames)
+    #expect(throws: CaptureError.self) { try library.finishRetake(of: original, with: replacement) }
+    #expect(try FaceCapture.read(originalURL) == before)
+    try valid.write(to: frames)
+    try library.finishRetake(of: original, with: replacement)
+    #expect(library.takes() == [replacement])
+    #expect(try FaceCapture.read(replacementURL).captureId == replacement.captureId)
+}
+
+@Test func retakeRefusesChangedPromptsMissingSoundAndReusedNames() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let library = TakeLibrary(directory: folder)
+    var capture = try SyntheticFaceCapture.make(seconds: 1)
+    capture.studio.take = 1
+    func save(_ name: String, _ source: FaceCapture) throws -> TakeSummary {
+        var next = source
+        next.manifest.captureId = UUID().uuidString
+        let url = folder.appendingPathComponent(name + ".facecapture")
+        try next.write(to: url)
+        return try library.summary(of: url)
+    }
+    let original = try save("Original", capture)
+    var muted = try SyntheticFaceCapture.make(seconds: 1, audio: false)
+    muted.studio.take = 1
+    let silent = try save("Silent", muted)
+    #expect(throws: CaptureError.self) { try library.finishRetake(of: original, with: silent) }
+    let replacement = try save("Replacement", capture)
+    capture.studio.prompt.text = "A new prompt."
+    let changed = try save("Changed", capture)
+    #expect(throws: CaptureError.self) { try library.finishRetake(of: original, with: changed) }
+    #expect(try library.summary(of: original.url) == original)
+    try library.delete(original)
+    let reused = try save("Original", capture)
+    #expect(throws: CaptureError.self) { try library.finishRetake(of: original, with: replacement) }
+    #expect(try library.summary(of: reused.url) == reused)
+}
+
 @Test func scriptReadsPlainTextAndSpeechInfo() throws {
     let plain = try Script.lines(from: Data("Hold the door.\n\n  Over here!  \r\nドアを押さえて。\n".utf8))
     #expect(plain.map(\.text) == ["Hold the door.", "Over here!", "ドアを押さえて。"])

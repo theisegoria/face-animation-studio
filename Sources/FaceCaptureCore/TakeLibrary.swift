@@ -135,6 +135,30 @@ public struct TakeLibrary: Sendable {
         try FileManager.default.removeItem(at: take.url)
     }
 
+    /// The recorder writes a retake under a fresh name. Keep the old bundle until
+    /// the new one is durable and its payload checks out, even after an interruption.
+    public func finishRetake(of original: TakeSummary, with replacement: TakeSummary) throws {
+        let folder = directory.standardizedFileURL.path
+        guard original.url.deletingLastPathComponent().standardizedFileURL.path == folder,
+              replacement.url.deletingLastPathComponent().standardizedFileURL.path == folder,
+              original.id != replacement.id, original.captureId != replacement.captureId,
+              original.prompt == replacement.prompt, original.take != nil, original.take == replacement.take,
+              replacement.frameCount > 0, !original.hasAudio || replacement.hasAudio else {
+            throw CaptureError("The new recording does not match the original take. Check both in the Library.")
+        }
+        let manifest = try CaptureBundle.manifest(at: replacement.url, format: FaceCapture.format,
+                                                   maximumVersion: FaceCapture.formatVersion)
+        guard manifest.files.contains(where: { $0.path == FaceCapture.framesFile }),
+              !replacement.hasAudio || manifest.files.contains(where: { $0.path == FaceCapture.audioFile }) else {
+            throw CaptureError("The retake is missing recording data.")
+        }
+        try CaptureBundle.verifyFiles(of: manifest, at: replacement.url)
+        guard try summary(of: replacement.url) == replacement, try summary(of: original.url) == original else {
+            throw CaptureError("A recording changed while saving. Check the Library.")
+        }
+        try delete(original)
+    }
+
     /// Deletes every capture and any recording left unfinished. Returns how many captures went.
     @discardableResult public func deleteAll() throws -> Int {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []

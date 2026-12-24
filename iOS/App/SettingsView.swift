@@ -31,7 +31,7 @@ struct SettingsView: View {
                         fromByteCount: Int64(model.takes.reduce(0) { $0 + $1.bytes }), countStyle: .file))
                         .accessibilityIdentifier("storageUsed")
                     Button("Delete all captures", role: .destructive) { confirming = true }
-                        .disabled(model.takes.isEmpty || model.isRecording)
+                        .disabled(model.takes.isEmpty || model.isRecording || model.sealing)
                         .accessibilityIdentifier("deleteAll")
                 }
                 Section("This iPhone") { CapabilityRows() }

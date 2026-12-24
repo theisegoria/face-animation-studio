@@ -39,6 +39,8 @@ import FaceCaptureCore
     private(set) var engine: CaptureEngine?
     private(set) var liveSource: LiveFaceSource?
     private var poll: Task<Void, Never>?
+    private var replacing: TakeSummary?
+    private var recordingLanguage: String?
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments, defaults: UserDefaults = .standard, link: LinkModel? = nil) {
         self.defaults = defaults
@@ -66,6 +68,7 @@ import FaceCaptureCore
         if arguments.contains("-replaySynthetic") { mode = .replay }
         else if DeviceFacts.tracksFaces { mode = .live }
         else { mode = .unavailable("This device cannot track faces with ARKit. You can still try the app with the built-in synthetic recording.") }
+        if !lines.indices.contains(lineIndex) { lineIndex = 0 }
         try? FileManager.default.createDirectory(at: library.directory, withIntermediateDirectories: true)
         TakeProtection.apply(to: library.directory)
         refreshTakes()
@@ -74,7 +77,12 @@ import FaceCaptureCore
     var currentLine: ScriptLine? { lines.indices.contains(lineIndex) ? lines[lineIndex] : lines.first }
     var currentLineNumber: Int { lines.isEmpty ? 0 : min(max(lineIndex, 0), lines.count - 1) + 1 }
     var isRecording: Bool { snapshot.phase != .idle }
-    var canRecord: Bool { engine != nil && !sealing && currentLine != nil && snapshot.failure == nil }
+    var canRecord: Bool { engine != nil && !sealing && currentLine != nil && snapshot.failure == nil && !snapshot.ended }
+    var canRetake: Bool {
+        guard canRecord, !isRecording, let line = currentLine, let lastTake, lastTake.take != nil else { return false }
+        return lastTake.prompt == .init(text: line.text, language: line.language, emotion: line.emotion,
+                                        scriptLine: currentLineNumber)
+    }
 
     func takeCount(line number: Int) -> Int { takes.filter { $0.prompt.scriptLine == number }.count }
 
@@ -138,6 +146,9 @@ import FaceCaptureCore
     func stopEngine() {
         poll?.cancel()
         poll = nil
+        if let replacing { lastTake = replacing }
+        replacing = nil
+        recordingLanguage = nil
         engine?.stop()
         engine = nil
         liveSource = nil
@@ -151,10 +162,17 @@ import FaceCaptureCore
         if next.ended, engine.isRecording, !sealing { stopTake() }
     }
 
-    func record() {
+    func record() { beginRecording(replacing: nil) }
+
+    func retake() {
+        guard canRetake, let lastTake else { return }
+        beginRecording(replacing: lastTake)
+    }
+
+    private func beginRecording(replacing original: TakeSummary?) {
         guard let engine, let line = currentLine, canRecord, !isRecording else { return }
         let number = currentLineNumber
-        let take = library.nextTake(line: number)
+        let take = original?.take ?? library.nextTake(line: number)
         let bundle = Bundle.main
         let app = CaptureManifest.App(
             name: "Face Capture",
@@ -166,6 +184,8 @@ import FaceCaptureCore
             take: take, app: app, source: engine.source.info)
         do {
             try engine.beginTake(configuration)
+            replacing = original
+            recordingLanguage = line.language
             message = nil
             lastTake = nil
             snapshot = engine.snapshot
@@ -174,8 +194,20 @@ import FaceCaptureCore
 
     func stopTake() {
         guard let engine, engine.isRecording, !sealing else { return }
+        // Stopping during the countdown cancels a retake. There is no reading yet.
+        if let original = replacing, case .neutral = engine.snapshot.phase {
+            engine.cancelTake()
+            replacing = nil
+            recordingLanguage = nil
+            lastTake = original
+            snapshot = engine.snapshot
+            return
+        }
         sealing = true
-        let language = currentLine?.language ?? "en"
+        let language = recordingLanguage ?? "en"
+        let original = replacing
+        replacing = nil
+        recordingLanguage = nil
         let wantWords = recogniseWords
         // The replay is a tone, not a voice: it is reported as "no speech" without asking the recogniser,
         // so the built-in recording never raises a permission prompt.
@@ -190,7 +222,12 @@ import FaceCaptureCore
                                     : WordTimings.resolve(.noSpeech, duration: WordTimings.duration(ofSpeech: speech))
                     }
                     TakeProtection.apply(to: result.bundle)
-                    return .success(try library.summary(of: result.bundle))
+                    let saved = try library.summary(of: result.bundle)
+                    if let original {
+                        if let failure = engine.snapshot.failure { throw CaptureError(failure) }
+                        try library.finishRetake(of: original, with: saved)
+                    }
+                    return .success(saved)
                 } catch { return .failure(error) }
             }.value
             sealing = false
@@ -199,30 +236,22 @@ import FaceCaptureCore
                 lastTake = take
                 message = nil
             case .failure(let error):
+                if let original, takes.contains(original) { lastTake = original }
                 message = error.localizedDescription
             }
             refreshTakes()
         }
     }
 
-    /// Deletes the take just made for this line and records it again under the same number.
-    func retake() {
-        guard !isRecording, !sealing else { return }
-        if let lastTake, lastTake.prompt.scriptLine == currentLineNumber {
-            try? library.delete(lastTake)
-            self.lastTake = nil
-            refreshTakes()
-        }
-        record()
-    }
-
     func delete(_ take: TakeSummary) {
+        guard !sealing, !isRecording else { return }
         do { try library.delete(take) } catch { message = error.localizedDescription }
         if lastTake == take { lastTake = nil }
         refreshTakes()
     }
 
     func deleteAll() {
+        guard !isRecording, !sealing else { return }
         do { try library.deleteAll() } catch { message = error.localizedDescription }
         lastTake = nil
         refreshTakes()

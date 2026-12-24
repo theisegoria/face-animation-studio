@@ -60,12 +60,31 @@ import FaceCaptureCore
     #expect(read.manifest.app.name == "Face Capture" && read.manifest.device.model == "synthetic")
     // The replayed tone holds no speech: the take carries an empty, valid words.json.
     #expect(read.words == [] && read.manifest.files.contains { $0.path == "words.json" && $0.role == "words" })
+    let line = model.lines[0]
+    model.lines[0].text = "A different line."
+    #expect(!model.canRetake)
     model.retake()
-    #expect(model.takes.isEmpty && model.isRecording)
-    try await Task.sleep(for: .milliseconds(400))
+    #expect(!model.isRecording && model.takes == [take])
+    model.lines[0] = line
+    model.retake()
+    #expect(model.isRecording && model.library.takes() == [take])
+    model.stopEngine()
+    #expect(try FaceCapture.read(take.url) == read)
+    model.startEngine()
+    #expect(model.canRetake)
+    model.retake()
+    #expect(model.takes == [take] && model.isRecording)
+    model.stopTake()
+    #expect(!model.sealing && !model.isRecording && model.lastTake == take)
+    #expect(try FaceCapture.read(take.url) == read)
+    model.retake()
+    for _ in 0..<100 where model.snapshot.phase != .reading { try await Task.sleep(for: .milliseconds(50)) }
+    try #require(model.snapshot.phase == .reading)
     model.stopTake()
     for _ in 0..<100 where model.sealing { try await Task.sleep(for: .milliseconds(50)) }
     #expect(model.lastTake?.take == 1 && model.takes.count == 1)
+    #expect(model.lastTake?.captureId != take.captureId)
+    #expect(!FileManager.default.fileExists(atPath: take.url.path))
 }
 
 @MainActor @Test func pairingTrustsOneMacAndRevokingForgetsIt() throws {

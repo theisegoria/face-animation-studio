@@ -26,7 +26,11 @@ struct LibraryView: View {
                                 .accessibilityIdentifier("sendTake")
                         }
                     }
-                    .swipeActions { Button("Delete", systemImage: "trash", role: .destructive) { model.delete(take) } }
+                    .swipeActions {
+                        if !model.isRecording && !model.sealing {
+                            Button("Delete", systemImage: "trash", role: .destructive) { model.delete(take) }
+                        }
+                    }
                 }
                 if let status = model.link.failure ?? model.link.status, !model.takes.isEmpty {
                     Text(status).font(.caption).foregroundStyle(model.link.failure == nil ? Color.secondary : Color.red)
