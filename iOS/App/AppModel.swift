@@ -40,8 +40,14 @@ import FaceCaptureCore
     private(set) var engine: CaptureEngine?
     private(set) var liveSource: LiveFaceSource?
     private var poll: Task<Void, Never>?
-    private var replacing: TakeSummary?
-    private var recordingLanguage: String?
+    /// Keep the prompter, recogniser and saved metadata on the same reading across tab changes.
+    private struct Recording: Sendable {
+        let line: ScriptLine
+        let number: Int
+        let lineCount: Int
+        let replacing: TakeSummary?
+    }
+    private var recording: Recording?
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments, defaults: UserDefaults = .standard, link: LinkModel? = nil) {
         self.defaults = defaults
@@ -75,13 +81,21 @@ import FaceCaptureCore
         refreshTakes()
     }
 
-    var currentLine: ScriptLine? { lines.indices.contains(lineIndex) ? lines[lineIndex] : lines.first }
-    var currentLineNumber: Int { lines.isEmpty ? 0 : min(max(lineIndex, 0), lines.count - 1) + 1 }
+    private var selectedLine: ScriptLine? { lines.indices.contains(lineIndex) ? lines[lineIndex] : nil }
+    var currentLine: ScriptLine? { recording?.line ?? selectedLine }
+    var currentLineNumber: Int { recording?.number ?? (selectedLine == nil ? 0 : lineIndex + 1) }
+    var currentLineCount: Int { recording?.lineCount ?? lines.count }
     var isRecording: Bool { snapshot.phase != .idle }
-    var canRecord: Bool { engine != nil && !sealing && currentLine != nil && snapshot.failure == nil && !snapshot.ended }
-    var canRetake: Bool {
-        guard canRecord, !isRecording, let line = currentLine, let lastTake, lastTake.take != nil else { return false }
-        return lastTake.prompt == line.prompt(at: currentLineNumber)
+    var canEditScript: Bool { !isRecording && !sealing }
+    var canRecord: Bool { engine != nil && canEditScript && selectedLine != nil && snapshot.failure == nil && !snapshot.ended }
+    var reviewedTake: TakeSummary? {
+        guard let lastTake, lastTake.prompt == currentLine?.prompt(at: currentLineNumber) else { return nil }
+        return lastTake
+    }
+    var canRetake: Bool { canRecord && reviewedTake?.take != nil }
+
+    private func stillSelected(_ reading: Recording) -> Bool {
+        lineIndex == reading.number - 1 && selectedLine == reading.line
     }
 
     func takeCount(line number: Int) -> Int {
@@ -101,7 +115,7 @@ import FaceCaptureCore
     }
 
     func step(_ offset: Int) {
-        guard !lines.isEmpty, !isRecording else { return }
+        guard !lines.isEmpty, canEditScript else { return }
         lineIndex = min(max(lineIndex + offset, 0), lines.count - 1)
         lastTake = nil
     }
@@ -161,9 +175,10 @@ import FaceCaptureCore
     func stopEngine() {
         poll?.cancel()
         poll = nil
-        if let replacing { lastTake = replacing }
-        replacing = nil
-        recordingLanguage = nil
+        if !sealing {
+            if let original = recording?.replacing { lastTake = original }
+            recording = nil
+        }
         engine?.stop()
         engine = nil
         liveSource = nil
@@ -180,12 +195,12 @@ import FaceCaptureCore
     func record() { beginRecording(replacing: nil) }
 
     func retake() {
-        guard canRetake, let lastTake else { return }
-        beginRecording(replacing: lastTake)
+        guard canRetake, let reviewedTake else { return }
+        beginRecording(replacing: reviewedTake)
     }
 
     private func beginRecording(replacing original: TakeSummary?) {
-        guard let engine, let line = currentLine, canRecord, !isRecording else { return }
+        guard let engine, let line = selectedLine, canRecord else { return }
         let number = currentLineNumber
         let take = original?.take ?? library.nextTake(line: number)
         let bundle = Bundle.main
@@ -199,8 +214,7 @@ import FaceCaptureCore
             take: take, app: app, source: engine.source.info)
         do {
             try engine.beginTake(configuration)
-            replacing = original
-            recordingLanguage = line.language
+            recording = Recording(line: line, number: number, lineCount: lines.count, replacing: original)
             message = nil
             lastTake = nil
             snapshot = engine.snapshot
@@ -208,21 +222,18 @@ import FaceCaptureCore
     }
 
     func stopTake() {
-        guard let engine, engine.isRecording, !sealing else { return }
+        guard let engine, engine.isRecording, let recording, !sealing else { return }
+        let original = recording.replacing
         // Stopping during the countdown cancels a retake. There is no reading yet.
-        if let original = replacing, case .neutral = engine.snapshot.phase {
+        if let original, case .neutral = engine.snapshot.phase {
             engine.cancelTake()
-            replacing = nil
-            recordingLanguage = nil
+            self.recording = nil
             lastTake = original
             snapshot = engine.snapshot
             return
         }
         sealing = true
-        let language = recordingLanguage ?? "en"
-        let original = replacing
-        replacing = nil
-        recordingLanguage = nil
+        let language = recording.line.language
         let wantWords = recogniseWords
         // The replay is a tone, not a voice: it is reported as "no speech" without asking the recogniser,
         // so the built-in recording never raises a permission prompt.
@@ -240,11 +251,16 @@ import FaceCaptureCore
                     let saved = try library.summary(of: result.bundle)
                     if let original {
                         if let failure = engine.snapshot.failure { throw CaptureError(failure) }
+                        guard await self.stillSelected(recording) else {
+                            throw CaptureError("The script changed during the retake. Both recordings are in the Library.")
+                        }
                         try library.finishRetake(of: original, with: saved)
                     }
                     return .success(saved)
                 } catch { return .failure(error) }
             }.value
+            if self.engine === engine { snapshot = engine.snapshot }
+            self.recording = nil
             sealing = false
             switch outcome {
             case .success(let take):

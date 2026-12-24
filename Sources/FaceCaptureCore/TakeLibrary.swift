@@ -96,6 +96,8 @@ public struct TakeSummary: Sendable, Equatable, Identifiable {
     public let bytes: Int
     public let hasAudio: Bool
     public let hasWords: Bool
+    // Include the exact manifest in equality checks before deleting a reviewed take.
+    let manifestDigest: String
     public var id: String { url.lastPathComponent }
 }
 
@@ -119,7 +121,8 @@ public struct TakeLibrary: Sendable {
                            droppedFrames: studio.droppedFrames ?? 0,
                            bytes: manifest.files.reduce(bytes.count) { $0 + $1.bytes },
                            hasAudio: studio.audio != nil,
-                           hasWords: manifest.files.contains { $0.path == FaceCapture.wordsFile })
+                           hasWords: manifest.files.contains { $0.path == FaceCapture.wordsFile },
+                           manifestDigest: CaptureBundle.sha256(bytes))
     }
 
     /// Captures on this device, newest first. A folder that is not a valid capture is skipped.

@@ -65,22 +65,24 @@ import FaceCaptureCore
     #expect(read.words == [] && read.manifest.files.contains { $0.path == "words.json" && $0.role == "words" })
     let line = model.lines[0]
     model.lines[0].text = "A different line."
-    #expect(!model.canRetake)
+    #expect(!model.canRetake && model.reviewedTake == nil)
     #expect(model.takeCount(line: 1) == 0)
     model.retake()
     #expect(!model.isRecording && model.takes == [take])
     model.lines[0] = line
     #expect(model.takeCount(line: 1) == 1)
+    #expect(model.reviewedTake == take)
     model.retake()
-    #expect(model.isRecording && model.library.takes() == [take])
+    #expect(model.isRecording && !model.canEditScript && model.library.takes() == [take])
     model.stopEngine()
+    #expect(model.canEditScript && model.reviewedTake == take)
     #expect(try FaceCapture.read(take.url) == read)
     model.startEngine()
     #expect(model.canRetake)
     model.retake()
     #expect(model.takes == [take] && model.isRecording)
     model.stopTake()
-    #expect(!model.sealing && !model.isRecording && model.lastTake == take)
+    #expect(model.canEditScript && model.reviewedTake == take)
     #expect(try FaceCapture.read(take.url) == read)
     model.retake()
     for _ in 0..<100 where model.snapshot.phase != .reading { try await Task.sleep(for: .milliseconds(50)) }
@@ -91,6 +93,30 @@ import FaceCaptureCore
     #expect(model.lastTake?.take == 1 && model.takes.count == 1)
     #expect(model.lastTake?.captureId != take.captureId)
     #expect(!FileManager.default.fileExists(atPath: take.url.path))
+    let saved = try #require(model.reviewedTake)
+    let before = try FaceCapture.read(saved.url)
+    model.retake()
+    try #require(model.isRecording)
+    model.step(1)
+    #expect(model.lineIndex == 0)
+    // Bypass the disabled script controls to simulate a delayed change arriving during capture.
+    let script = model.lines
+    defer { model.lines = script; model.lineIndex = 0 }
+    model.lineIndex = 1
+    model.lines.removeFirst()
+    #expect(model.currentLine == line && model.currentLineNumber == 1 && model.currentLineCount == 3)
+    for _ in 0..<100 where model.snapshot.phase != .reading { try await Task.sleep(for: .milliseconds(50)) }
+    try #require(model.snapshot.phase == .reading)
+    try await Task.sleep(for: .milliseconds(200))
+    model.stopTake()
+    #expect(model.sealing && !model.canEditScript && model.currentLine == line)
+    for _ in 0..<100 where model.sealing { try await Task.sleep(for: .milliseconds(50)) }
+    #expect(model.canEditScript && model.currentLine == model.lines[1] && model.currentLineCount == 2)
+    #expect(model.reviewedTake == nil && !model.canRetake)
+    #expect(model.message?.contains("Both recordings") == true)
+    #expect(model.takes.count == 2 && model.takes.contains(saved))
+    #expect(model.takes.allSatisfy { $0.prompt == saved.prompt && $0.take == saved.take })
+    #expect(try FaceCapture.read(saved.url) == before)
     #expect(model.prepareToScanCode())
     #expect(model.engine == nil)
 }

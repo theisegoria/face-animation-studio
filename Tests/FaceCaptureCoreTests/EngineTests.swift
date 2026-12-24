@@ -178,6 +178,39 @@ private final class Counter: @unchecked Sendable {
     #expect(try FaceCapture.read(replacementURL).captureId == replacement.captureId)
 }
 
+@Test func retakeAndDeleteRejectSameSizeManifestChanges() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let library = TakeLibrary(directory: folder)
+    var capture = try SyntheticFaceCapture.make(seconds: 2)
+    capture.studio.take = 1
+    capture.manifest.notes = "First note"
+    let originalURL = folder.appendingPathComponent("Original.facecapture")
+    try capture.write(to: originalURL)
+    let original = try library.summary(of: originalURL)
+    capture.manifest.captureId = UUID().uuidString
+    let retakeURL = folder.appendingPathComponent("Retake.facecapture")
+    try capture.write(to: retakeURL)
+    let retake = try library.summary(of: retakeURL)
+
+    func updateNotes(_ take: TakeSummary) throws -> TakeSummary {
+        var manifest = try FaceCapture.read(take.url).manifest
+        manifest.notes = "Other note"
+        try CaptureJSON.encode(manifest).write(to: take.url.appendingPathComponent(CaptureBundle.manifestName))
+        let changed = try library.summary(of: take.url)
+        try #require(changed.bytes == take.bytes && changed.captureId == take.captureId)
+        #expect(changed != take)
+        return changed
+    }
+    let newRetake = try updateNotes(retake)
+    #expect(throws: CaptureError.self) { try library.finishRetake(of: original, with: retake) }
+    let newOriginal = try updateNotes(original)
+    #expect(throws: CaptureError.self) { try library.finishRetake(of: original, with: newRetake) }
+    #expect(throws: CaptureError.self) { try library.delete(original) }
+    #expect(try library.summary(of: originalURL) == newOriginal)
+    #expect(try library.summary(of: retakeURL) == newRetake)
+}
+
 @Test func retakeRefusesChangedPromptsMissingSoundAndReusedNames() throws {
     let folder = try scratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }

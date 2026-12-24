@@ -18,6 +18,11 @@ struct ScriptView: View {
                                  uniquingKeysWith: { first, _ in first })
         NavigationStack {
             List {
+                if !model.canEditScript {
+                    Label(model.sealing ? "Saving your take…" : "Stop recording in Capture to edit the script.",
+                          systemImage: "lock")
+                        .font(.callout)
+                }
                 ForEach($model.lines) { $line in
                     let number = numbers[line.id, default: 1]
                     let count = model.takeCount(line: number)
@@ -103,6 +108,7 @@ struct ScriptView: View {
                 Button("OK", role: .cancel) {}
             } message: { Text(failure ?? "") }
         }
+        .disabled(!model.canEditScript)
     }
 
     private func errorVisible(inSheet: Bool) -> Binding<Bool> {

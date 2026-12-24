@@ -28,6 +28,7 @@ Everything that can be checked without hardware is covered by the automated test
 | 11 | Lock the iPhone, then connect it to a Mac and browse the app's Documents | The captures cannot be read while the phone is locked | Unverified | |
 | 12 | Save a take, tap Retake and stop during the countdown | The original still plays in the Library with the same audio and take number | Unverified | |
 | 13 | Retake again, wait for the beep, read a line and stop | Only the new recording remains for that take number. Import it on Mac and check the voice and facial motion | Unverified | |
+| 14 | During a retake, open Script, try editing or selecting a different line, then return to Capture | The script stays locked through saving. Capture keeps the same line, language and emotion. Editing works again after saving or cancelling. | Unverified | |
 
 ## P0-1 and P0-4 Hand-off by Files and AirDrop
 

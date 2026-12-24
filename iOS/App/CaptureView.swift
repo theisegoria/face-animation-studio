@@ -78,7 +78,7 @@ struct CaptureView: View {
     private var prompter: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Line \(model.currentLineNumber) of \(model.lines.count)").font(.caption).foregroundStyle(.secondary)
+                Text("Line \(model.currentLineNumber) of \(model.currentLineCount)").font(.caption).foregroundStyle(.secondary)
                 if let line = model.currentLine {
                     Text(line.language.uppercased()).font(.caption2.bold()).padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Color.secondary.opacity(0.2), in: Capsule())
@@ -86,9 +86,9 @@ struct CaptureView: View {
                 }
                 Spacer()
                 Button("Previous line", systemImage: "chevron.left") { model.step(-1) }
-                    .labelStyle(.iconOnly).disabled(model.isRecording || model.currentLineNumber <= 1)
+                    .labelStyle(.iconOnly).disabled(!model.canEditScript || model.currentLineNumber <= 1)
                 Button("Next line", systemImage: "chevron.right") { model.step(1) }
-                    .labelStyle(.iconOnly).disabled(model.isRecording || model.currentLineNumber >= model.lines.count)
+                    .labelStyle(.iconOnly).disabled(!model.canEditScript || model.currentLineNumber >= model.currentLineCount)
                     .accessibilityIdentifier("nextLine")
             }
             Text(model.currentLine?.text ?? "Add a line in Script")
@@ -148,7 +148,7 @@ struct CaptureView: View {
             }
             if let message = model.message {
                 Text(message).font(.footnote).foregroundStyle(.red).accessibilityIdentifier("captureMessage")
-            } else if let take = model.lastTake {
+            } else if let take = model.reviewedTake {
                 Text("Saved take \(take.take ?? 1): \(String(format: "%.1f", take.durationSeconds)) s, \(take.frameCount) frames, \(take.droppedFrames) dropped")
                     .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("takeSaved")
             } else {
