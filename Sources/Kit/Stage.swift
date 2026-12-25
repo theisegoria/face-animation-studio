@@ -138,6 +138,51 @@ struct Mask {
     }
 }
 
+/// The editor describes speech on quarter-second ticks, but the active
+/// viseme in preview metrics follows the exact playhead. Index a validated
+/// lane once, retaining source order even for tiny permissible overlaps.
+struct VisemeTimeline: Sendable {
+    private struct Window: Sendable {
+        var first: Int?
+        var end = 0
+        var speakingAtStart = false
+    }
+    private let segments: [Segment]
+    private let windows: [Window]
+
+    init(_ speech: Speech) {
+        segments = speech.visemes
+        // Speech.validate allows a segment to extend 100 µs past duration.
+        var windows = [Window](repeating: Window(), count: Int(speech.duration * 4) + 2)
+        for (i, segment) in speech.visemes.enumerated() where segment.start < segment.end {
+            let end = Int((segment.end * 4).rounded(.up))
+            for tick in Int(segment.start * 4)..<end {
+                if windows[tick].first == nil { windows[tick].first = i }
+                windows[tick].end = i + 1
+                if segment.viseme != "sil", segment.start <= Double(tick) / 4 {
+                    windows[tick].speakingAtStart = true
+                }
+            }
+        }
+        self.windows = windows
+    }
+
+    private func window(at seconds: Double) -> Window? {
+        let tick = seconds * 4
+        guard tick >= 0, tick < Double(windows.count) else { return nil }
+        return windows[Int(tick)]
+    }
+
+    func speakingAtTick(_ seconds: Double) -> Bool {
+        window(at: seconds)?.speakingAtStart ?? false
+    }
+
+    func active(at seconds: Double) -> String {
+        guard let window = window(at: seconds), let first = window.first else { return "sil" }
+        return segments[first..<window.end].first { $0.start <= seconds && seconds < $0.end }?.viseme ?? "sil"
+    }
+}
+
 extension Engine {
     static func orientation(_ pose: Pose) -> simd_quatf {
         let angles = pose.values
@@ -154,6 +199,7 @@ extension Engine {
     public struct Session: Sendable {
         public let project: Project
         private let driver: Performer
+        private let visemes: VisemeTimeline
         public let curves: [[Float]]
         public let phonemes: [PhoneMarker]
         public let waveform: [SIMD2<Float>]
@@ -173,7 +219,7 @@ extension Engine {
         public func description(at progress: Double) -> String {
             let seconds = floor(progress*duration*4)/4
             let sample = driver.pose(at: seconds)
-            let speaking = driver.speech.visemes.contains { $0.start <= seconds && $0.end > seconds && $0.viseme != "sil" }
+            let speaking = visemes.speakingAtTick(seconds)
             let gaze = sample.values[55]
             let eyes = sample[.eyeBlinkLeft] > 0.7 ? "eyes closed" : gaze > 0.12 ? "eyes left" : gaze < -0.12 ? "eyes right" : "eyes forward"
             return "\(speaking ? "Speaking" : "Paused"), \(Engine.emotions[driver.emotion]), \(eyes)"
@@ -183,6 +229,7 @@ extension Engine {
             self.project = project
             let driver = try Performer(project)
             self.driver = driver
+            visemes = VisemeTimeline(driver.speech)
             phonemes = driver.speech.phonemeTrack.map { PhoneMarker(symbol: $0.phoneme, stress: $0.stress, start: $0.start, end: $0.end) }
             let features = driver.speech.prosody ?? []
             let step = max(1,(features.count + 1199)/1200)
@@ -206,7 +253,7 @@ extension Engine {
         public func preview(mode: Int, time: Double) -> Preview {
             let seconds = min(1,max(0,time)) * driver.speech.duration
             var pose = driver.pose(at: seconds)
-            let active = driver.speech.visemes.first { $0.start <= seconds && seconds < $0.end }?.viseme ?? "sil"
+            let active = visemes.active(at: seconds)
             var mesh = Mesh()
             if mode == 2 {
                 for i in 0..<52 {

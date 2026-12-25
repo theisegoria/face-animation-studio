@@ -26,6 +26,47 @@ private func fixture() throws -> Project {
     #expect(Shape.allCases.count == 52 && Set(Track.names).count == 61)
 }
 
+@Test func editorSpeechLabelsKeepHalfOpenTimingAndOverlaps() throws {
+    // Tiny overlaps are allowed for rounded source timestamps. At 0.25 the
+    // first matching segment is silent, but another active segment speaks.
+    let segments = [
+        Segment(viseme: "sil", start: 0, end: 0.250005, weight: 1),
+        Segment(viseme: "PP", start: 0.25, end: 0.5, weight: 1),
+        Segment(viseme: "E", start: 0.499995, end: 0.499998, weight: 1),
+        Segment(viseme: "FF", start: 0.5, end: 0.5, weight: 1),
+        Segment(viseme: "aa", start: 0.75.nextUp, end: 0.875, weight: 1),
+        Segment(viseme: "ou", start: 0.95, end: 1.00005, weight: 1)
+    ]
+    var project = Project()
+    project.input = try JSONEncoder().encode(Speech(duration: 1, visemes: segments, phonemeTrack: []))
+    let session = try Engine.Session(project)
+    for time in [0, 0.25.nextDown, 0.25, 0.250005, 0.499996, 0.5, 0.72, 0.75, 0.75.nextUp, 0.875, 1] {
+        let tick = floor(time * 4) / 4
+        let speaking = segments.contains { $0.start <= tick && tick < $0.end && $0.viseme != "sil" }
+        let active = segments.first { $0.start <= time && time < $0.end }?.viseme ?? "sil"
+        #expect(session.description(at: time).hasPrefix(speaking ? "Speaking," : "Paused,"))
+        let preview = session.preview(mode: 2, time: time)
+        #expect(preview.metrics.first { $0.0 == "Viseme" }?.1 == active)
+    }
+}
+
+@Test func editorVisemeIndexHandlesLongHoldsAndArbitrarySeeks() throws {
+    let segments = [Segment(viseme: "aa", start: 0.125, end: 498.5, weight: 1),
+                    Segment(viseme: "PP", start: 599.75, end: 600.0001, weight: 1)]
+    let speech = Speech(duration: 600, visemes: segments, phonemeTrack: [])
+    try speech.validate()
+    let timeline = VisemeTimeline(speech)
+    for i in (0...2400).reversed() {
+        let t = Double(i) / 4
+        let expected = segments.first { $0.start <= t && t < $0.end }?.viseme ?? "sil"
+        #expect(timeline.speakingAtTick(t) == (expected != "sil"))
+        #expect(timeline.active(at: t) == expected)
+    }
+    let empty = VisemeTimeline(Speech(duration: 0.001, visemes: [], phonemeTrack: []))
+    #expect(!empty.speakingAtTick(0))
+    #expect(empty.active(at: 0.001) == "sil")
+}
+
 @Test func seedEmotionAndGaze() throws {
     var p = Project()
     let baseline = try Track(Performer(p)).encoded()
