@@ -163,8 +163,10 @@ The conversion ([CaptureImport.swift](../Sources/Kit/CaptureImport.swift)):
 
 1. **Resample** to an exact 60 Hz grid from the first frame's timestamp, with `1 + ceil(duration × 60)` frames.
    Coefficients and head angles are interpolated linearly, gaze by normalized linear interpolation. Only tracked
-   frames are used. Where more than 100 ms passes without a tracked frame, the last tracked value is held and the
-   gap is reported.
+   frames are used. An interval of exactly 100 ms still interpolates, even when subtracting the capture clock's
+   start time introduces a rounding error. Longer intervals hold the last tracked value and appear in the gap
+   report. A tracked pose within half a microsecond of an output time takes precedence over a hold. This keeps
+   the first recovered expression even if it lands on the rounded end of the track.
 2. **Head.** The mean head rotation over the neutral window is the rest pose. Each frame's rotation is expressed
    relative to it and decomposed into X, Y and Z angles in radians for a rotation built as Z · Y · X, which is how
    the studio rebuilds it (`Engine.orientation`). ARKit's face frame and the studio's head frame are both taken to be

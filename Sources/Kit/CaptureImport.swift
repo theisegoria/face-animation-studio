@@ -101,12 +101,19 @@ public enum CaptureImport {
     static func convert(_ capture: FaceCapture) throws -> (track: Track, report: CaptureImportReport) {
         var report = CaptureImportReport()
         let frames = capture.frames
-        let first = frames[0].timestamp, span = frames[frames.count-1].timestamp - first
+        let first = frames[0].timestamp, last = frames[frames.count-1].timestamp
+        let span = last - first
         guard let microseconds = Int(exactly: (span * 1_000_000).rounded()), (1...600_000_000).contains(microseconds) else {
             throw StudioError(String(format: "The capture spans %.3f s. A face track holds more than 0 s and at most 600 s.", span))
         }
         let tracked = frames.filter(\.isTracked)
         guard !tracked.isEmpty else { throw StudioError("The capture has no tracked frame, so there is no face to import.") }
+        // Subtracting the capture clock's origin can put a boundary just past
+        // its nominal time (1000.1 - 1000 > 0.1). Only absorb clock roundoff
+        // when deciding which stretches may be bridged.
+        let halfMicrosecond = 0.0000005
+        let roundoff = min(halfMicrosecond, max(first.ulp, last.ulp, span.ulp))
+        let bridgeLimit = gapSeconds + roundoff
         report.captureId = capture.captureId
         report.prompt = capture.studio.prompt.text
         report.language = capture.studio.prompt.language
@@ -123,7 +130,10 @@ public enum CaptureImport {
 
         // The head reference is the mean pose while the reader looked at the lens with a relaxed face.
         let window = capture.studio.neutral
-        var neutral = tracked.filter { ($0.timestamp - first) >= window.start && ($0.timestamp - first) <= window.end }
+        var neutral = tracked.filter {
+            let time = $0.timestamp - first
+            return time >= window.start - roundoff && time <= window.end + roundoff
+        }
         report.neutralFrames = neutral.count
         if neutral.isEmpty { neutral = [tracked[0]] }
         let anchor = rotation(neutral[0].head)
@@ -141,11 +151,11 @@ public enum CaptureImport {
             return Sample(time: frame.timestamp - first, weights: Array(frame.coefficients), head: angles(relative),
                           left: SIMD3(left[2][0], left[2][1], left[2][2]), right: SIMD3(right[2][0], right[2][1], right[2][2]))
         }
-        if samples[0].time > gapSeconds { report.gaps.append(.init(start: 0, end: samples[0].time)) }
-        for (a, b) in zip(samples, samples.dropFirst()) where b.time - a.time > gapSeconds {
+        if samples[0].time > bridgeLimit { report.gaps.append(.init(start: 0, end: samples[0].time)) }
+        for (a, b) in zip(samples, samples.dropFirst()) where b.time - a.time > bridgeLimit {
             report.gaps.append(.init(start: a.time, end: b.time))
         }
-        if let last = samples.last, span - last.time > gapSeconds { report.gaps.append(.init(start: last.time, end: span)) }
+        if let last = samples.last, span - last.time > bridgeLimit { report.gaps.append(.init(start: last.time, end: span)) }
 
         let count = 1 + (microseconds * 60 + 999_999) / 1_000_000
         let duration = Double(microseconds) / 1_000_000
@@ -155,17 +165,24 @@ public enum CaptureImport {
         for index in 0..<count {
             let time = min(Double(index) / 60, duration)
             while cursor + 1 < samples.count, samples[cursor+1].time <= time { cursor += 1 }
-            let a = samples[cursor]
+            var a = samples[cursor]
             var b = a
             var mix: Float = 0
-            // Inside a gap, or before the first or after the last tracked frame, the nearest earlier value is held.
-            if time >= a.time, cursor + 1 < samples.count, samples[cursor+1].time - a.time <= gapSeconds {
-                b = samples[cursor+1]
-                mix = Float((time - a.time) / (b.time - a.time))
+            if time >= a.time, cursor + 1 < samples.count {
+                let next = samples[cursor + 1]
+                if next.time - a.time <= bridgeLimit {
+                    // Preserve the original interpolant, including rounding on
+                    // continuously tracked samples close to an output tick.
+                    b = next
+                    mix = Float((time - a.time) / (b.time - a.time))
+                } else if next.time - time <= halfMicrosecond {
+                    // A held stretch ends at the recovered pose, even when the
+                    // rounded track endpoint is just short of its timestamp.
+                    a = next
+                    b = next
+                }
             }
-            // Classify the path actually taken, never coincidentally equal
-            // face values. Allow half a microsecond for the rounded endpoint.
-            let direct = min(abs(time-a.time),abs(time-b.time)) <= 0.0000005
+            let direct = min(abs(time - a.time), abs(time - b.time)) <= halfMicrosecond
             report.sampling.append(direct ? .source : (a.time == b.time ? .held : .interpolated))
             var row = [Float](repeating: 0, count: 61)
             var clamped = false

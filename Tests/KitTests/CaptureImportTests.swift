@@ -103,6 +103,62 @@ private func rebuilt(_ capture: FaceCapture, frames: [FaceFrame]) throws -> Face
     _ = try track.encoded()
 }
 
+@Test func captureClockOriginDoesNotChangeTheHundredMillisecondBoundary() throws {
+    var source = try SyntheticFaceCapture.make(seconds: 0.2, audio: false)
+    source.studio.neutral.end = 0.1
+    let jaw = slot("jawOpen")
+    for origin in [0.0, 1_000, 9_000_000.125] {
+        var frames = source.frames
+        for index in frames.indices {
+            frames[index].timestamp = origin + Double(index) / 60
+            frames[index].values[jaw] = index == 6 ? 1 : 0
+            if !index.isMultiple(of: 6) { frames[index].flags = FaceFrame.cameraNormalFlag }
+        }
+        let take = try ImportedCapture(rebuilt(source, frames: frames))
+        let clip = try take.excerpt(take.fullRange, rejectHolds: true)
+        #expect(take.report.neutralFrames == 2 && take.report.gaps.isEmpty)
+        #expect(clip.report.directSamples == 3 && clip.report.interpolatedSamples == 10)
+        #expect(abs(clip.track.frames[3][jaw] - 0.5) < 0.000001)
+        #expect(clip.track.frames[6][jaw] == 1)
+        #expect(abs(clip.track.frames[9][jaw] - 0.5) < 0.000001)
+
+        // A real extra microsecond must still trigger a hold, even with a
+        // large absolute clock. The first recovered pose is past frame 6.
+        frames[6].timestamp += 0.000001
+        let late = try ImportedCapture(rebuilt(source, frames: frames))
+        #expect(late.report.neutralFrames == 1 && late.report.gaps.count == 1)
+        #expect(late.coverage.held.map(\.frames) == [1...6])
+        #expect(late.track.frames[6][jaw] == 0 && late.track.frames[7][jaw] > 0.8)
+    }
+}
+
+@Test func reacquiredFinalExpressionSurvivesCaptureAndRuntimeRounding() throws {
+    let source = try SyntheticFaceCapture.make(seconds: 0.2, audio: false)
+    let folder = try scratch()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let jaw = slot("jawOpen"), blink = slot("eyeBlinkLeft")
+    for (index, offset) in [0.0, 0.0000004, -0.0000004].enumerated() {
+        var frames = source.frames
+        for i in 1..<12 { frames[i].flags = FaceFrame.cameraNormalFlag }
+        frames[0].values[jaw] = 0
+        frames[12].timestamp += offset
+        frames[12].values[jaw] = 1
+        frames[12].values[blink] = 0.75
+        let bundle = folder.appendingPathComponent("Recovered-\(index).facecapture")
+        try rebuilt(source, frames: frames).write(to: bundle)
+        let take = try CaptureImport.read(bundle)
+        #expect(take.coverage.held.map(\.frames) == [1...11])
+        #expect(take.track.frames[11][jaw] == 0 && take.pose(at: take.duration)[jaw] == 1)
+        let data = try take.track.encoded()
+        var runtime = face_track()
+        var pose = [Float](repeating: 0, count: 61)
+        let ok = data.withUnsafeBytes { bytes in
+            face_open(&runtime, bytes.baseAddress, bytes.count) == 1 && face_eval(&runtime, 0.2, &pose) == 1
+        }
+        #expect(ok && pose[jaw] == 1 && pose[blink] == 0.75)
+    }
+}
+
 @Test func holdsTheEdgesWhenTrackingStartsLateOrEndsEarly() throws {
     let capture = try SyntheticFaceCapture.make(seconds: 4, audio: false)
     var frames = capture.frames
