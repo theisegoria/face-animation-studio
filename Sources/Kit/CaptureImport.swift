@@ -60,7 +60,7 @@ public enum CaptureImport {
     public static let typeIdentifier = FaceCapture.format
     public static let fileExtension = FaceCapture.fileExtension
     /// The longest stretch without a tracked frame that is still interpolated across.
-    public static let gapSeconds = 0.1
+    public static let gapSeconds = FaceTrackingClock.gapSeconds
 
     struct Sample {
         var time: Double
@@ -102,18 +102,15 @@ public enum CaptureImport {
         var report = CaptureImportReport()
         let frames = capture.frames
         let first = frames[0].timestamp, last = frames[frames.count-1].timestamp
-        let span = last - first
+        let clock = FaceTrackingClock(first: first, last: last)
+        let span = clock.duration
         guard let microseconds = Int(exactly: (span * 1_000_000).rounded()), (1...600_000_000).contains(microseconds) else {
             throw StudioError(String(format: "The capture spans %.3f s. A face track holds more than 0 s and at most 600 s.", span))
         }
         let tracked = frames.filter(\.isTracked)
         guard !tracked.isEmpty else { throw StudioError("The capture has no tracked frame, so there is no face to import.") }
-        // Subtracting the capture clock's origin can put a boundary just past
-        // its nominal time (1000.1 - 1000 > 0.1). Only absorb clock roundoff
-        // when deciding which stretches may be bridged.
-        let halfMicrosecond = 0.0000005
-        let roundoff = min(halfMicrosecond, max(first.ulp, last.ulp, span.ulp))
-        let bridgeLimit = gapSeconds + roundoff
+        let halfMicrosecond = FaceTrackingClock.halfMicrosecond
+        let roundoff = clock.roundoff
         report.captureId = capture.captureId
         report.prompt = capture.studio.prompt.text
         report.language = capture.studio.prompt.language
@@ -151,11 +148,9 @@ public enum CaptureImport {
             return Sample(time: frame.timestamp - first, weights: Array(frame.coefficients), head: angles(relative),
                           left: SIMD3(left[2][0], left[2][1], left[2][2]), right: SIMD3(right[2][0], right[2][1], right[2][2]))
         }
-        if samples[0].time > bridgeLimit { report.gaps.append(.init(start: 0, end: samples[0].time)) }
-        for (a, b) in zip(samples, samples.dropFirst()) where b.time - a.time > bridgeLimit {
-            report.gaps.append(.init(start: a.time, end: b.time))
+        clock.visitGaps(in: samples.lazy.map(\.time)) { start, end in
+            report.gaps.append(.init(start: start, end: end))
         }
-        if let last = samples.last, span - last.time > bridgeLimit { report.gaps.append(.init(start: last.time, end: span)) }
 
         let count = 1 + (microseconds * 60 + 999_999) / 1_000_000
         let duration = Double(microseconds) / 1_000_000
@@ -170,7 +165,7 @@ public enum CaptureImport {
             var mix: Float = 0
             if time >= a.time, cursor + 1 < samples.count {
                 let next = samples[cursor + 1]
-                if next.time - a.time <= bridgeLimit {
+                if next.time - a.time <= clock.bridgeLimit {
                     // Preserve the original interpolant, including rounding on
                     // continuously tracked samples close to an output tick.
                     b = next

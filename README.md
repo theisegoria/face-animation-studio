@@ -96,7 +96,9 @@ To send an existing asset, substitute its path in `face-animation link send Arc.
 
 ## Capture from iPhone
 
-On iPhone, open **Library → Review** to play a saved take with its original audio. Scrub or step through recorded frames, skip the neutral countdown, and jump to the next tracking issue. The graph shows jaw opening, lip funnel and blinking. The shaded lead-in marks neutral and orange marks unreliable tracking. Word timings appear when available. Review works offline and never edits the recording.
+On iPhone, open **Library → Review** to play a saved take with its original audio. Scrub or step through recorded frames, skip the neutral countdown, and jump to the next tracking issue. The graph shows jaw opening, lip funnel and blinking. The shaded lead-in marks neutral. Orange columns mark unreliable frames. Word timings appear when available. Review works offline and never edits the recording.
+
+An orange line above the graph marks more than 100 ms without a tracked pose. Tap **Next gap** to pause inside the interval. A sensor stall can leave this gap even when every recorded frame is reliable and the recorder dropped zero frames. Check the same interval in **Tracking quality** on the Mac before exporting.
 
 **Send** and **Send to Mac** prepare a checked copy containing only the files listed for the recording. Other files you keep alongside it stay on the phone. Move extra files out of the package before deleting it. If a take has changed, reopen the Library and check it again.
 

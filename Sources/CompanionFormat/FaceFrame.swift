@@ -66,6 +66,33 @@ public struct FaceFrame: Sendable, Equatable {
     ]
 }
 
+/// The phone's take review and the Mac importer use the same capture clock.
+/// All positions after initialization are relative to the first recorded frame.
+public struct FaceTrackingClock: Sendable {
+    public static let gapSeconds = 0.1
+    public static let halfMicrosecond = 0.0000005
+    public let duration, roundoff: Double
+    public var bridgeLimit: Double { Self.gapSeconds + roundoff }
+
+    public init(first: Double, last: Double) {
+        duration = last - first
+        // 1000.1 - 1000 can exceed 0.1. Absorb only clock roundoff, capped
+        // at half a tick of the Mac track's microsecond time base.
+        roundoff = min(Self.halfMicrosecond, max(first.ulp, last.ulp, duration.ulp))
+    }
+
+    /// Visit long intervals without a tracked face, including either end of
+    /// the take. Camera quality alone doesn't determine pose availability.
+    public func visitGaps(in trackedTimes: some Sequence<Double>, _ report: (Double, Double) -> Void) {
+        var previous = 0.0
+        for time in trackedTimes {
+            if time - previous > bridgeLimit { report(previous, time) }
+            previous = time
+        }
+        if duration - previous > bridgeLimit { report(previous, duration) }
+    }
+}
+
 /// `frames.bin`: a 16-byte header, then one fixed-size little-endian record per frame.
 public enum FaceFrameFile {
     public static let magic = Data("FCAP".utf8)

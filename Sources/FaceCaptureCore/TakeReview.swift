@@ -11,6 +11,11 @@ public struct TakeReview: Sendable {
         public var reliable: Bool { tracked && cameraNormal }
     }
 
+    public struct TrackingGap: Sendable, Equatable {
+        public let start, end: Double
+        public var midpoint: Double { start + (end - start) / 2 }
+    }
+
     /// A peak envelope keeps short blinks visible on a narrow phone display.
     public struct Bin: Sendable {
         public private(set) var jaw: Float = 0
@@ -30,6 +35,8 @@ public struct TakeReview: Sendable {
     public let envelope: [Bin]
     public let unreliableStarts: [Int]
     public let reliableCount: Int
+    /// A clock stall can leave a gap even when every recorded frame is reliable.
+    public let trackingGaps: [TrackingGap]
     public let neutralEnd: Double
     public let duration: Double
     public let words: [WordTiming]
@@ -46,6 +53,33 @@ public struct TakeReview: Sendable {
             if samples[mid].time <= time { low = mid + 1 } else { high = mid }
         }
         return max(0, low - 1)
+    }
+
+    private func firstGapStartingAtOrAfter(_ time: Double) -> Int {
+        var low = 0, high = trackingGaps.count
+        while low < high {
+            let mid = low + (high - low) / 2
+            if trackingGaps[mid].start < time { low = mid + 1 } else { high = mid }
+        }
+        return low
+    }
+
+    /// A tracked pose bounding a gap remains valid at its own timestamp.
+    public func gap(at time: Double) -> TrackingGap? {
+        guard time >= 0, time <= duration else { return nil }
+        if time == 0, !samples[0].tracked, trackingGaps.first?.start == 0 { return trackingGaps.first }
+        let i = firstGapStartingAtOrAfter(time)
+        guard i > 0 else { return nil }
+        let gap = trackingGaps[i - 1]
+        if time == duration, !samples[samples.count - 1].tracked, gap.end == duration { return gap }
+        return time < gap.end ? gap : nil
+    }
+
+    /// Wrap around after the last gap. Seek to the midpoint to inspect the
+    /// missing interval even when there is no recorded sample inside it.
+    public func nextGap(after time: Double) -> TrackingGap? {
+        let i = firstGapStartingAtOrAfter(time)
+        return i < trackingGaps.count ? trackingGaps[i] : trackingGaps.first
     }
 
     public func word(at time: Double) -> String? {
@@ -70,10 +104,11 @@ public struct TakeReview: Sendable {
             throw CaptureError("The recording uses an unknown blend shape order.")
         }
         let data = try Data(contentsOf: folder.appendingPathComponent(FaceCapture.framesFile), options: .alwaysMapped)
-        var first: Double?
+        var first: Double?, last = 0.0
         var rows = [Sample](), starts = [Int](), reliable = 0
         try FaceFrameFile.visit(data) { frame in
             if first == nil { first = frame.timestamp }
+            last = frame.timestamp
             let v = frame.values
             let sample = Sample(time: frame.timestamp - (first ?? frame.timestamp), jaw: v[jaw],
                                 blink: max(v[left], v[right]), funnel: v[funnel],
@@ -93,6 +128,12 @@ public struct TakeReview: Sendable {
         samples = rows
         reliableCount = reliable
         unreliableStarts = starts
+        let clock = FaceTrackingClock(first: first, last: last)
+        var gaps = [TrackingGap]()
+        clock.visitGaps(in: rows.lazy.filter(\.tracked).map(\.time)) { start, end in
+            gaps.append(TrackingGap(start: start, end: end))
+        }
+        trackingGaps = gaps
         var bins = [Bin](repeating: Bin(), count: min(rows.count, 360))
         for row in rows {
             let i = span == 0 ? 0 : min(bins.count - 1, Int(row.time / span * Double(bins.count)))

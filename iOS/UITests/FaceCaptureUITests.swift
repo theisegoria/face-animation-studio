@@ -30,6 +30,40 @@ import XCTest
         XCTAssertTrue(app.buttons["recordButton"].waitForExistence(timeout: 10))
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    func testReviewFindsSensorStallWithNoFlaggedFrames() {
+        continueAfterFailure = false
+        let app = launch(["-skipFirstRun", "-reviewSensorStall"])
+        let library = app.tabBars.buttons["Library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 20))
+        library.tap()
+        let review = app.buttons["reviewTake"]
+        XCTAssertTrue(review.waitForExistence(timeout: 10))
+        review.tap()
+        let frame = app.staticTexts["reviewFrame"]
+        XCTAssertTrue(frame.waitForExistence(timeout: 10))
+        XCTAssertEqual(frame.label, "Frame 1 of 4")
+        XCTAssertFalse(app.buttons["reviewNextIssue"].exists)
+        let gap = app.buttons["reviewNextGap"]
+        XCTAssertTrue(gap.waitForExistence(timeout: 10))
+        if !gap.isHittable { app.swipeUp() }
+        gap.tap()
+        let warning = app.descendants(matching: .any)["reviewActiveGap"].firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout: 6))
+        XCTAssertEqual(app.staticTexts["reviewGapRange"].label, "0.100–0.300 s")
+        XCTAssertEqual(frame.label, "Frame 2 of 4")
+        if !warning.isHittable { app.swipeDown() }
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Sensor stall in take review"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["reviewNext"].tap()
+        XCTAssertEqual(frame.label, "Frame 3 of 4")
+        XCTAssertTrue(warning.waitForNonExistence(timeout: 6))
+        app.buttons["reviewDone"].tap()
+    }
+    #endif
+
     func testReplaySourcePlaysTheFixtureThroughATake() {
         continueAfterFailure = false
         let app = launch(["-skipFirstRun"])

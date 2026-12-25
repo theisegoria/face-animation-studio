@@ -3,6 +3,13 @@
 Every automated test of Face Capture runs on synthetic data. No camera, microphone or recorded person is involved,
 and no fixture is downloaded.
 
+## Missing sensor callback
+
+The simulator review test removes the 0.2 s sample from a 0.4 s, 10 Hz take. All four remaining frames
+are reliable. Their capture times are 1000.0, 1000.1, 1000.3 and 1000.4 s. Review must flag only the
+200 ms interval and jump to its midpoint. The Mac holds output frames 7 through 17 at 60 Hz.
+This fixture runs only in a debug simulator with the UI test's synthetic replay and reset arguments.
+
 ## The synthetic face capture
 
 [SyntheticFaceCapture.swift](../../Sources/CompanionFixtures/SyntheticFaceCapture.swift) builds a complete

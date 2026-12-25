@@ -58,6 +58,7 @@ private struct ReviewPlayer: View {
     private var sample: TakeReview.Sample { review.samples[index] }
 
     var body: some View {
+        let activeGap = review.gap(at: position)
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -69,7 +70,14 @@ private struct ReviewPlayer: View {
                 }
                 VStack(spacing: 14) {
                     HStack {
-                        Text(position < review.neutralEnd ? "Neutral" : "Reading").font(.headline)
+                        if activeGap != nil {
+                            Label("Tracking gap", systemImage: "exclamationmark.triangle.fill")
+                                .font(.headline).foregroundStyle(.orange)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("reviewActiveGap")
+                        } else {
+                            Text(position < review.neutralEnd ? "Neutral" : "Reading").font(.headline)
+                        }
                         Spacer()
                         Text("Frame \(index + 1) of \(review.samples.count)")
                             .foregroundStyle(.secondary).font(.subheadline).monospacedDigit()
@@ -100,6 +108,24 @@ private struct ReviewPlayer: View {
                     LabeledContent("Reliable frames", value: "\(review.reliableCount) / \(review.samples.count)")
                         .accessibilityIdentifier("reviewTracking")
                     LabeledContent("Dropped frames", value: "\(take.droppedFrames)")
+                    if !review.trackingGaps.isEmpty {
+                        LabeledContent("Gaps over 100 ms", value: "\(review.trackingGaps.count)")
+                            .accessibilityIdentifier("reviewGapCount")
+                        Button("Next gap", systemImage: "forward.end") {
+                            if let gap = review.nextGap(after: position) {
+                                pause()
+                                position = gap.midpoint
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityHint("Pauses at the middle of the next tracking gap.")
+                        .accessibilityIdentifier("reviewNextGap")
+                        if let activeGap {
+                            Text(String(format: "%.3f–%.3f s", activeGap.start, activeGap.end))
+                                .font(.subheadline)
+                                .accessibilityIdentifier("reviewGapRange")
+                        }
+                    }
                     if !sample.reliable {
                         Label(sample.tracked ? "Limited camera tracking" : "Face tracking lost",
                               systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
@@ -241,6 +267,14 @@ private struct SignalPlot: View {
             if review.duration > 0 {
                 let neutral = size.width * CGFloat(review.neutralEnd / review.duration)
                 context.fill(Path(CGRect(x: 0, y: 0, width: neutral, height: size.height)), with: .color(.secondary.opacity(0.10)))
+                // Mark the actual clock interval even if no sample landed in it.
+                var gaps = Path()
+                for gap in review.trackingGaps {
+                    let x = size.width * CGFloat(gap.start / review.duration)
+                    let width = size.width * CGFloat((gap.end - gap.start) / review.duration)
+                    gaps.addRect(CGRect(x: min(x, max(0, size.width - 2)), y: 0, width: max(2, width), height: 4))
+                }
+                context.fill(gaps, with: .color(.orange))
             }
             for (i, bin) in review.envelope.enumerated() where bin.warning {
                 context.fill(Path(CGRect(x: CGFloat(i) * step, y: 0, width: max(2, step), height: size.height)),

@@ -103,6 +103,18 @@ private func rebuilt(_ capture: FaceCapture, frames: [FaceFrame]) throws -> Face
     _ = try track.encoded()
 }
 
+@Test func macHoldsTheSameSensorStallShownInPhoneReview() throws {
+    var source = try SyntheticFaceCapture.make(seconds: 0.4, rate: 10, audio: false)
+    source.frames.remove(at: 2)
+    source.studio.neutral.end = 0.1
+    let take = try ImportedCapture(rebuilt(source, frames: source.frames))
+    #expect(take.report.untrackedFrames == 0 && take.report.droppedFrames == 0)
+    #expect(take.report.gaps.count == 1)
+    let gap = try #require(take.report.gaps.first)
+    #expect(abs(gap.start - 0.1) < 1e-9 && abs(gap.end - 0.3) < 1e-9)
+    #expect(take.coverage.held.map(\.frames) == [7...17])
+}
+
 @Test func captureClockOriginDoesNotChangeTheHundredMillisecondBoundary() throws {
     var source = try SyntheticFaceCapture.make(seconds: 0.2, audio: false)
     source.studio.neutral.end = 0.1

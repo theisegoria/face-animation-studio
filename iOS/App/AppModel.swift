@@ -85,6 +85,17 @@ import FaceCaptureCore
         if !lines.indices.contains(lineIndex) { lineIndex = 0 }
         try? FileManager.default.createDirectory(at: library.directory, withIntermediateDirectories: true)
         TakeProtection.apply(to: library.directory)
+        #if DEBUG && targetEnvironment(simulator)
+        // A missing sensor callback has no row on which to set a warning flag.
+        if arguments.contains("-replaySynthetic"), arguments.contains("-resetState"),
+           arguments.contains("-reviewSensorStall"),
+           var fixture = try? SyntheticFaceCapture.make(seconds: 0.4, rate: 10, audio: false) {
+            fixture.frames.remove(at: 2)
+            fixture.studio.frameCount = fixture.frames.count
+            fixture.studio.neutral.end = 0.1
+            try? fixture.write(to: library.directory.appendingPathComponent("SensorStall.facecapture"))
+        }
+        #endif
         refreshTakes()
     }
 

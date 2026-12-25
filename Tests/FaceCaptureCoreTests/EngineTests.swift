@@ -404,6 +404,7 @@ private final class Counter: @unchecked Sendable {
     let review = try library.review(take)
     #expect(review.reliableCount == capture.frames.count - 3)
     #expect(review.unreliableStarts == [105, 190])
+    #expect(review.trackingGaps.isEmpty && review.nextGap(after: 0) == nil)
     #expect(review.samples.count == capture.frames.count)
     #expect(review.frameIndex(at: -1) == 0)
     #expect(review.frameIndex(at: 2.001) == 119)
@@ -421,6 +422,51 @@ private final class Counter: @unchecked Sendable {
     let early = folder.appendingPathComponent("Early.facecapture")
     try capture.write(to: early)
     #expect(try library.review(library.summary(of: early)).audioPosition(at: 1) == 1.5)
+}
+
+@Test func reviewFindsSensorStallBetweenReliableFrames() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let library = TakeLibrary(directory: folder)
+    var capture = try SyntheticFaceCapture.make(seconds: 0.4, rate: 10, audio: false)
+    capture.frames.remove(at: 2) // No callback at 1000.2 s, so no frame can carry a warning.
+    capture.studio.frameCount = capture.frames.count
+    capture.studio.neutral.end = 0.1
+    let url = folder.appendingPathComponent("Stall.facecapture")
+    try capture.write(to: url)
+    let take = try library.summary(of: url)
+    let review = try library.review(take)
+    #expect(take.droppedFrames == 0 && review.reliableCount == 4 && review.unreliableStarts.isEmpty)
+    #expect(review.trackingGaps.count == 1)
+    let gap = try #require(review.nextGap(after: 0))
+    #expect(gap.start == review.samples[1].time && gap.end == review.samples[2].time)
+    #expect(abs(gap.midpoint - 0.2) < 1e-9 && review.frameIndex(at: gap.midpoint) == 1)
+    #expect(review.gap(at: gap.midpoint) == gap)
+    #expect(review.gap(at: gap.start) == nil && review.gap(at: gap.end) == nil)
+    #expect(review.nextGap(after: review.duration) == gap)
+    #expect(try FaceCapture.read(url).frames == capture.frames)
+}
+
+@Test func reviewNavigatesLeadingInteriorAndTrailingTrackingGaps() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let library = TakeLibrary(directory: folder)
+    var capture = try SyntheticFaceCapture.make(seconds: 1, rate: 10, audio: false)
+    for i in [0, 1, 4, 8, 9, 10] { capture.frames[i].flags &= ~FaceFrame.trackedFlag }
+    capture.frames[6].flags &= ~FaceFrame.cameraNormalFlag // Still supplies a tracked pose.
+    let url = folder.appendingPathComponent("Edges.facecapture")
+    try capture.write(to: url)
+    let review = try library.review(library.summary(of: url))
+    #expect(review.unreliableStarts == [0, 4, 6, 8])
+    #expect(review.trackingGaps.count == 3)
+    let first = try #require(review.nextGap(after: 0))
+    let middle = try #require(review.nextGap(after: first.midpoint))
+    let last = try #require(review.nextGap(after: middle.midpoint))
+    #expect(review.gap(at: 0) == first && review.gap(at: review.duration) == last)
+    #expect(first.end == review.samples[2].time && last.start == review.samples[7].time)
+    #expect(middle.start == review.samples[3].time && middle.end == review.samples[5].time)
+    #expect(review.gap(at: review.samples[6].time) == nil)
+    #expect(review.nextGap(after: last.midpoint) == first)
 }
 
 @Test func snapshotCopiesOnlyReviewedPayloadsAndIsReleasedWithTheRecipient() throws {

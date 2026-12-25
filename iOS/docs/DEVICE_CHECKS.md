@@ -36,6 +36,7 @@ Everything that can be checked without hardware is covered by the automated test
 |---|---|---|
 | In Library, review the 60 s take, skip neutral, scrub and play with a wired headset. | The playhead follows the recorded time, including dropped frames. The jaw and the voice stay aligned. | Unverified |
 | Step across a period of lost tracking. Mute, lock the phone, unlock, then dismiss review. | The issue button finds the first affected frame. Only the preview mutes. Backgrounding stops playback and playback stays stopped. | Unverified |
+| Review a take with tracking lost for more than 100 ms. Tap Next gap during playback and transfer the take to Mac. | Audio pauses. The playhead lands inside the orange interval. The Mac import report lists the same gap. | Unverified |
 | In Files, add a text note to a saved package, send it, then try deleting it on the phone. | The Mac gets a playable take without the note. Deletion is refused until the note is moved. | Unverified |
 
 ## P0-1 and P0-4 Hand-off by Files and AirDrop
