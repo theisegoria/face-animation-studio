@@ -74,17 +74,15 @@ public struct CaptureExcerpt: Sendable {
 
 public extension ImportedCapture {
     var fullRange: ClosedRange<Int> { 0...(frameCount-1) }
+    var frameClock: FaceFrameClock { FaceFrameClock(durationMicroseconds:track.durationMicroseconds) }
 
     /// Use the real last timestamp: the final sample can be less than one
     /// nominal interval from its predecessor.
     func nearestFrame(to seconds: Double) -> Int {
-        guard seconds.isFinite, seconds > 0 else { return 0 }
-        guard seconds < duration else { return frameCount-1 }
-        let lower = min(frameCount-2,Int(seconds*60))
-        return seconds-track.time(lower) < track.time(lower+1)-seconds ? lower : lower+1
+        frameClock.nearestFrame(to:seconds)
     }
 
-    func seconds(at frame:Int) -> Double { track.time(min(frameCount-1,max(0,frame))) }
+    func seconds(at frame:Int) -> Double { frameClock.seconds(at:frame) }
 
     /// Enclose every chosen word, including overlaps. A transcript may
     /// extend beyond the recording. Never silently truncate that selection.

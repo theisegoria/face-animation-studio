@@ -106,6 +106,12 @@ func rangeFixture() throws -> FaceCapture {
     #expect(take.frameCount == 301)
     #expect(take.nearestFrame(to:take.duration-0.001) == 300)
     #expect(take.nearestFrame(to:take.duration-0.004) == 299)
+    let previous = take.frameClock.step(from:1,forward:false)
+    #expect(previous == take.track.time(299) / take.duration)
+    #expect(take.frameClock.step(from:previous,forward:true) == 1)
+    let nearEnd = (take.duration-0.001) / take.duration
+    #expect(take.frameClock.step(from:nearEnd,forward:false) == previous)
+    #expect(take.frameClock.step(from:nearEnd,forward:true) == 1)
     for first in [0,1,2,3,299] {
         let clip = try take.excerpt(first...300)
         let expected = take.duration - Double(first)/60

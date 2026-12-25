@@ -204,6 +204,7 @@ extension Engine {
         public let phonemes: [PhoneMarker]
         public let waveform: [SIMD2<Float>]
         public var duration: Double { driver.speech.duration }
+        public var frameClock: FaceFrameClock { FaceFrameClock(durationMicroseconds:driver.microseconds) }
         public var emotionArc: [EmotionSegment] { driver.emotionArc ?? [] }
         public func attendedTarget(at progress: Double) -> UInt32? {
             guard (0...1).contains(progress) else { return nil }

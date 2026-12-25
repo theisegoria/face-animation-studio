@@ -81,6 +81,7 @@ struct CaptureViewer: View {
                 Button(LocalizedStringKey(playing ? "Pause" : "Play"), systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
                     .labelStyle(.iconOnly).keyboardShortcut(.space, modifiers: [])
                 Slider(value:seek,in:0...1) { Text("Playback") }
+                    .faceFrameNavigation(capture.frameClock,progress:seek)
                 Text(String(format: String(localized: "%.2f / %.2f s"), time * capture.duration, capture.duration)).monospacedDigit()
                 if capture.speech != nil { Toggle("Mute", isOn: $muted).toggleStyle(.checkbox) }
                 if showingRig {

@@ -11,6 +11,43 @@ private func fixture() throws -> Project {
     return p
 }
 
+@Test func frameNavigationVisitsEveryExportedKeyInBothDirections() throws {
+    // The demo ends at 1.94 s, six and two thirds of a millisecond after key 116.
+    for duration in [0.001, 1.0 / 60, 1.0, 1.016667, 1.94] {
+        var p = Project()
+        p.input = try JSONEncoder().encode(Speech(duration:duration,visemes:[],phonemeTrack:[]))
+        let clock = try Engine.Session(p).frameClock
+        let track = try Track(Track(Performer(p)).encoded())
+        var progress = 0.0
+        #expect(clock.step(from:progress,forward:false) == 0)
+        for i in track.frames.indices.dropFirst() {
+            progress = clock.step(from:progress,forward:true)
+            #expect(progress == track.time(i) / clock.duration)
+            #expect(clock.nearestFrame(to:progress*clock.duration) == i)
+        }
+        #expect(progress == 1)
+        #expect(clock.step(from:progress,forward:true) == 1)
+        for i in track.frames.indices.dropLast().reversed() {
+            progress = clock.step(from:progress,forward:false)
+            #expect(progress == track.time(i) / clock.duration)
+        }
+    }
+}
+
+@Test func frameNavigationSnapsScrubsAndLongPlayheadsToAdjacentKeys() throws {
+    let clock = try Engine.Session(Project()).frameClock
+    let scrub = 0.506 / clock.duration
+    #expect(clock.step(from:scrub,forward:false) == 0.5 / clock.duration)
+    #expect(clock.step(from:scrub,forward:true) == (31.0 / 60) / clock.duration)
+    #expect(clock.step(from:1,forward:false) == (116.0 / 60) / clock.duration)
+    let long = FaceFrameClock(durationMicroseconds:599_983_334)
+    let penultimate = (35_999.0 / 60) / long.duration
+    #expect(long.step(from:1,forward:false) == penultimate)
+    #expect(long.step(from:penultimate,forward:true) == 1)
+    #expect(long.step(from:penultimate.nextDown,forward:true) == 1)
+    #expect(long.step(from:penultimate.nextUp,forward:false) == (35_998.0 / 60) / long.duration)
+}
+
 @Test func articulationAndConstraints() throws {
     var p = try fixture()
     p["jaw"] = 2

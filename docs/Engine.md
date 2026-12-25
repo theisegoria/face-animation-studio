@@ -8,7 +8,9 @@ Save the document to keep the source WAV and analysis. **Remove Speech** removes
 
 ## Edit a performance
 
-The default schematic uses live jaw, lip, eye and brow values. Choose **3D Mask** to inspect the procedural mesh and rotate it by dragging. **All** opens the 52-channel meter sheet. The phoneme, audio and curve lanes use the same playhead. Stress is marked on the phoneme boxes, and pauses leave gaps. Use the left and right arrows with the timeline focused to step one frame.
+The default schematic uses live jaw, lip, eye and brow values. Choose **3D Mask** to inspect the procedural mesh and rotate it by dragging. **All** opens the 52-channel meter sheet. The phoneme, audio and curve lanes use the same playhead. Stress is marked on the phoneme boxes, and pauses leave gaps.
+
+Focus the speech timeline or playback slider and use the left and right arrows to visit the previous or next exported frame. After scrubbing between frames, each arrow lands on the first key in that direction. Stepping back from the end visits the last full 60 Hz key even when the final interval is very short. VoiceOver adjustments follow the same keys and report the zero-based frame number.
 
 Choose **Morph Rig → Open Morph Rig…** to inspect a [local glTF or GLB](Rigs.md) against the same playhead. The rig stays in the current window. Use **Export → Animated Rig (glTF)…** or **Animated Rig (GLB)…** to preserve the selected mesh and append a clip. The `bake` and `convert` commands also accept either `.gltf` or `.glb` with or without a rig.
 

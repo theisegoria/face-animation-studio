@@ -135,6 +135,34 @@ struct ChannelMeter: View {
     }
 }
 
+extension View {
+    /// Leave mouse scrubbing continuous. Arrow keys and VoiceOver visit the
+    /// same exported poses, including keys that share a rounded time label.
+    @ViewBuilder
+    func faceFrameNavigation(_ clock: FaceFrameClock?, progress: Binding<Double>) -> some View {
+        if let clock {
+            let seconds = progress.wrappedValue * clock.duration
+            let frame = String(localized: "Frame \(clock.nearestFrame(to:seconds))")
+            let elapsed = String(format:String(localized: "%.3f of %.3f seconds"),seconds,clock.duration)
+            self
+                .onKeyPress(.leftArrow) {
+                    progress.wrappedValue = clock.step(from:progress.wrappedValue,forward:false)
+                    return .handled
+                }
+                .onKeyPress(.rightArrow) {
+                    progress.wrappedValue = clock.step(from:progress.wrappedValue,forward:true)
+                    return .handled
+                }
+                .accessibilityValue(Text(verbatim:"\(frame) · \(elapsed)"))
+                .accessibilityAdjustableAction { direction in
+                    progress.wrappedValue = clock.step(from:progress.wrappedValue,forward:direction == .increment)
+                }
+        } else {
+            self.disabled(true)
+        }
+    }
+}
+
 struct PerformanceTimeline: View {
     let session: Engine.Session
     let title: String
@@ -211,13 +239,8 @@ struct PerformanceTimeline: View {
                             }
                         }
                         .focusable()
-                        .onKeyPress(.leftArrow) { time = max(0,time-1/(session.duration*60)); return .handled }
-                        .onKeyPress(.rightArrow) { time = min(1,time+1/(session.duration*60)); return .handled }
                         .accessibilityLabel("Speech timeline")
-                        .accessibilityValue(String(format:String(localized: "%.3f of %.3f seconds"),time*session.duration,session.duration))
-                        .accessibilityAdjustableAction { direction in
-                            time = min(1,max(0,time+(direction == .increment ? 1 : -1)/(session.duration*60)))
-                        }
+                        .faceFrameNavigation(session.frameClock,progress:$time)
                 }
             }.frame(height:117)
             if let reference { ReferenceRow(reference: reference, duration: session.duration, time: time).id(reference.id) }

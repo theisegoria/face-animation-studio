@@ -2,6 +2,35 @@ import Foundation
 import FaceRuntime
 import simd
 
+/// The editor, capture viewer and FTRK share a 60 Hz grid with one exact
+/// terminal key, which can follow the preceding frame by less than a microsecond.
+public struct FaceFrameClock: Sendable {
+    let durationMicroseconds: Int
+    public var duration: Double { Double(durationMicroseconds) / 1_000_000 }
+    private var last: Int { (durationMicroseconds * 60 + 999_999) / 1_000_000 }
+
+    func seconds(at index: Int) -> Double {
+        index >= last ? duration : Double(max(0,index)) / 60
+    }
+
+    public func nearestFrame(to seconds: Double) -> Int {
+        guard seconds.isFinite, seconds > 0 else { return 0 }
+        guard seconds < duration else { return last }
+        let lower = min(last-1,Int(seconds*60))
+        return seconds-self.seconds(at:lower) < self.seconds(at:lower+1)-seconds ? lower : lower+1
+    }
+
+    /// Seek to the first real key in the requested direction after a scrub.
+    /// Snap roundoff from converting a key to normalized slider progress and back.
+    public func step(from progress: Double, forward: Bool) -> Double {
+        let position = progress.isFinite ? min(1,max(0,progress)) : 0
+        let tick = position * duration * 60
+        let index = forward ? Int((tick + 1e-10).rounded(.down)) + 1
+                            : Int((tick - 1e-10).rounded(.up)) - 1
+        return seconds(at:index) / duration
+    }
+}
+
 struct Track: Codable {
     let schemaVersion: Int
     let emotionArc: [EmotionSegment]?

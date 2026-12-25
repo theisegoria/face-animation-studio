@@ -460,7 +460,9 @@ struct Editor: View {
                     .disabled(preview == nil || failure != nil)
                 Button("Return to Start", systemImage: "backward.end.fill") { seek.wrappedValue = 0 }
                     .labelStyle(.iconOnly)
-                Slider(value: seek, in: 0...1) { Text("Playback") }.frame(maxWidth: 220)
+                Slider(value: seek, in: 0...1) { Text("Playback") }
+                    .faceFrameNavigation(session?.frameClock,progress:seek)
+                    .frame(maxWidth: 220)
                 let length = preview?.duration ?? 0
                 Text(String(format: String(localized: "%.2f / %.2f s"), time*length, length)).monospacedDigit()
             }
