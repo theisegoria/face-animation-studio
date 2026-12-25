@@ -256,13 +256,40 @@ public struct FaceCapture: Sendable, Equatable {
     public var captureId: String { manifest.captureId }
     public var totalBytes: Int { manifest.files.reduce(0) { $0 + $1.bytes } }
 
-    /// The 24 kHz copy the studio accepts with a line: mono PCM16 cut to the frame span.
+    /// The 24 kHz copy the studio accepts with a line. Its sample zero, like a
+    /// recognised word's time zero, is the first face frame, even for a late mic.
     public static func speechCopy(of samples: UnsafeBufferPointer<Int16>, sampleRate: Int, firstSampleTime: Double,
                                   from start: Double, to end: Double) -> Data {
-        let rate = Double(sampleRate)
-        let low = max(0, min(samples.count, Int(((start - firstSampleTime) * rate).rounded())))
-        let high = max(low, min(samples.count, Int(((end - firstSampleTime) * rate).rounded())))
-        let slice = UnsafeBufferPointer(rebasing: samples[low..<high])
-        return WAV.encode(WAV.resample(slice, from: rate, to: 24_000), sampleRate: 24_000)
+        let outputRate = 24_000
+        guard WAV.sampleRates.contains(sampleRate), firstSampleTime.isFinite, start.isFinite, end.isFinite, end > start else {
+            return WAV.encode([], sampleRate: outputRate)
+        }
+        // Clip before resampling, preserving the existing filter at both ends of the recording.
+        func boundary(_ time: Double) -> Int {
+            let sample = ((time - firstSampleTime) * Double(sampleRate)).rounded()
+            return Int(min(Double(samples.count), max(0, sample)))
+        }
+        let slice = UnsafeBufferPointer(rebasing: samples[boundary(start)..<boundary(end)])
+        guard let rendered = WAV.checkedResample(slice, from: Double(sampleRate), to: Double(outputRate)) else {
+            return WAV.encode([], sampleRate: outputRate)
+        }
+
+        // A corrupt clock must not turn a tiny recording into hours of silence.
+        // Keep the original clipped copy for takes beyond the studio's 10-minute
+        // track limit. The device-rate recording is never trimmed or padded here.
+        guard let count = Int(exactly: ((end - start) * Double(outputRate)).rounded()),
+              count <= 600 * outputRate else { return WAV.encode(rendered, sampleRate: outputRate) }
+        let offset = ((firstSampleTime - start) * Double(outputRate)).rounded()
+        let leading = Int(min(Double(count), max(0, offset)))
+        let used = min(rendered.count, count - leading)
+        if leading == 0, rendered.count == count { return WAV.encode(rendered, sampleRate: outputRate) }
+        // Grow the WAV's zero-initialized byte storage directly. Only the real
+        // audio goes through the resampler, even if the mic started a second late.
+        var data = WAV.header(sampleRate: outputRate, sampleCount: count)
+        data.reserveCapacity(WAV.headerBytes + count * 2)
+        data.count += leading * 2
+        rendered.withUnsafeBytes { data.append(contentsOf: $0.prefix(used * 2)) }
+        data.count += (count - leading - used) * 2
+        return data
     }
 }

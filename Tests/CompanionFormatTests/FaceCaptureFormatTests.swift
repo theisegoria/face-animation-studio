@@ -238,6 +238,39 @@ private func setFloat(_ value: Float, frame: Int, slot: Int, in data: inout Data
     #expect(try FaceFrameFile.decode(Data(contentsOf: url)) == frames)
 }
 
+@Test func speechCopyClipsPrerollAndPadsOnTheFrameClock() throws {
+    let start = 1_000.0
+    func speech(_ input: [Int16], rate: Int = 24_000, delay: Double, duration: Double) throws -> [Int16] {
+        let data = input.withUnsafeBufferPointer {
+            FaceCapture.speechCopy(of: $0, sampleRate: rate, firstSampleTime: start + delay,
+                                   from: start, to: start + duration)
+        }
+        let wave = try WAV.decode(data)
+        #expect(wave.sampleRate == 24_000)
+        return wave.samples
+    }
+    let tick = 1.0 / 24_000
+    let source: [Int16] = [11, 12, 13, 14]
+    #expect(try speech(source, delay: -2 * tick, duration: 4 * tick) == [13, 14, 0, 0])
+    #expect(try speech(source, delay: 2 * tick, duration: 4 * tick) == [0, 0, 11, 12])
+    #expect(try speech(source, delay: -1, duration: 3 * tick) == [0, 0, 0])
+    #expect(try speech(source, delay: 1, duration: 3 * tick) == [0, 0, 0])
+    #expect(try speech(source, delay: 0, duration: 0).isEmpty)
+    // An implausible frame clock must not trigger a huge allocation or an Int conversion trap.
+    #expect(try speech(source, delay: 0, duration: .greatestFiniteMagnitude) == source)
+    #expect(try speech(source, rate: .max, delay: 0, duration: 1).isEmpty)
+    #expect(try speech(source, rate: 4_000_000, delay: 0, duration: 1).isEmpty)
+    #expect(WAV.resample(source, from: 1, to: Double.greatestFiniteMagnitude).isEmpty)
+
+    // The mic covers 100 ms inside a 251 ms take. Round its position on the
+    // destination clock once, independently of the 44.1 kHz input sample grid.
+    let converted = try speech([Int16](repeating: 9_000, count: 4_410), rate: 44_100, delay: 0.10037, duration: 0.251)
+    try #require(converted.count == 6_024)
+    #expect(converted.prefix(2_409).allSatisfy { $0 == 0 })
+    #expect(converted[2_409..<4_809].allSatisfy { $0 > 8_990 })
+    #expect(converted[4_809...].allSatisfy { $0 == 0 })
+}
+
 @Test func waveRoundTripAndResampling() throws {
     let tone = (0..<48_000).map { Int16((0.5 * sin(2 * Double.pi * 440 * Double($0) / 48_000) * 32767).rounded()) }
     let decoded = try WAV.decode(WAV.encode(tone, sampleRate: 48_000))

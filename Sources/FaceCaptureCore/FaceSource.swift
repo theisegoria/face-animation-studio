@@ -124,7 +124,8 @@ public final class ReplayFaceSource: FaceSource, @unchecked Sendable {
                 // Audio up to this frame goes first, as a microphone would deliver it.
                 if let wave {
                     let rate = Double(wave.sampleRate)
-                    let until = min(wave.samples.count, Int(((frame.timestamp - audioStart) * rate).rounded()))
+                    let through = ((frame.timestamp - audioStart) * rate).rounded()
+                    let until = Int(min(Double(wave.samples.count), max(0, through)))
                     while sent < until {
                         let end = min(until, sent + chunk)
                         handler(.audio(AudioChunk(time: audioStart + shift + Double(sent) / rate, sampleRate: wave.sampleRate,

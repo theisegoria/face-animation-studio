@@ -66,6 +66,16 @@ func record(_ source: FaceSource, into folder: URL, name: String = "Take", sampl
     #expect(source.info.clockSource == "replay:synthetic")
 }
 
+@Test func replayBoundsExtremeAudioOriginsBeforeConvertingToSamples() throws {
+    var capture = try SyntheticFaceCapture.make(seconds: 0.25)
+    capture.studio.audio?.firstSampleTime = .greatestFiniteMagnitude
+    let source = ReplayFaceSource(capture, pace: .immediate)
+    let collector = Collector()
+    try source.start { collector.take($0) }
+    try #require(collector.done.wait(timeout: .now() + 5) == .success)
+    #expect(collector.frames == capture.frames && collector.audio.isEmpty)
+}
+
 @Test func replayKeepsRecordedTiming() throws {
     let capture = try SyntheticFaceCapture.make(seconds: 0.5, audio: false)
     let source = ReplayFaceSource(capture, pace: .recorded)
@@ -231,6 +241,51 @@ func record(_ source: FaceSource, into folder: URL, name: String = "Take", sampl
     #expect(wave.samples.count == 4800 * 4 - 480)
     #expect(wave.samples[4799] == 100 && wave.samples[4800] == 0 && wave.samples[9599] == 0 && wave.samples[9600] == 200)
     #expect(wave.samples[14_400] == 300)
+}
+
+@Test func recorderKeepsASignalAfterATwelveSecondInterruptionOnTime() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let capture = try SyntheticFaceCapture.make(seconds: 13, audio: false)
+    let recorder = try TakeRecorder(configuration(folder, ReplayFaceSource(capture)))
+    for frame in capture.frames { recorder.append(frame) }
+    let start = SyntheticFaceCapture.firstTimestamp
+    recorder.append(AudioChunk(time: start, sampleRate: 48_000, samples: [Int16](repeating: 2_000, count: 4_800), path: "mic"))
+    recorder.append(AudioChunk(time: start + 12.1, sampleRate: 48_000, samples: [Int16](repeating: 8_000, count: 4_800), path: "mic"))
+    let saved = try FaceCapture.read(try recorder.finish().bundle)
+    let raw = try WAV.decode(try #require(saved.audio))
+    try #require(raw.samples.count == 585_600)
+    #expect(raw.samples[4_800..<580_800].allSatisfy { $0 == 0 })
+    #expect(raw.samples[580_800] == 8_000 && raw.samples.last == 8_000)
+    let voice = try WAV.decode(try #require(saved.speech))
+    try #require(voice.samples.count == 312_000)
+    #expect(voice.samples[243_600] == 0) // 10.15 s, where the old ten-second cap put the signal.
+    #expect(voice.samples[291_600] > 7_990) // 12.15 s, halfway through the real signal.
+    #expect(voice.samples.suffix(19_200).allSatisfy { $0 == 0 })
+}
+
+@Test func recorderRejectsInvalidClockJumpsWithoutMovingSubsequentAudio() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let capture = try SyntheticFaceCapture.make(seconds: 0.25, audio: false)
+    let recorder = try TakeRecorder(configuration(folder, ReplayFaceSource(capture)))
+    for frame in capture.frames { recorder.append(frame) }
+    let start = SyntheticFaceCapture.firstTimestamp
+    func send(_ time: Double, _ value: Int16, rate: Int = 48_000) {
+        recorder.append(AudioChunk(time: time, sampleRate: rate, samples: [Int16](repeating: value, count: 4_800), path: "mic"))
+    }
+    send(start, -1, rate: .max)
+    send(.greatestFiniteMagnitude, -1)
+    send(start, 1_000)
+    send(start + 601, -1)
+    send(start - 601, -1)
+    send(-Double.greatestFiniteMagnitude, -1)
+    send(start + 0.1, 2_000)
+    let saved = try FaceCapture.read(try recorder.finish().bundle)
+    let raw = try WAV.decode(try #require(saved.audio))
+    #expect(saved.studio.audio?.firstSampleTime == start && raw.samples.count == 9_600)
+    #expect(raw.samples.prefix(4_800).allSatisfy { $0 == 1_000 })
+    #expect(raw.samples.suffix(4_800).allSatisfy { $0 == 2_000 })
 }
 
 private func footprint() -> Int {

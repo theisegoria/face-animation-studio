@@ -110,9 +110,16 @@ timeline has no holes.
 ## Audio
 
 - `audio.wav`: mono 16-bit PCM at the device's rate, usually 48 kHz, with the canonical 44-byte header. A hole in the
-  microphone's delivery is filled with silence so that sample *n* is always at `firstSampleTime + n / sampleRate`.
-- `speech24k.wav`: mono 24 kHz 16-bit PCM, cut to the span from the first frame to the last. This is the form the
-  studio accepts with a line. It is resampled from `audio.wav` with a Hann-windowed sinc.
+  microphone's delivery is filled with silence in blocks of at most 64 KiB so that sample *n* stays at
+  `firstSampleTime + n / sampleRate`. The recorder ignores an individual clock jump larger than ten minutes
+  or a callback that would exceed the capture byte limit. Later valid audio can still be recorded.
+- `speech24k.wav`: mono 24 kHz 16-bit PCM. Sample zero is the first face frame. For a take within the studio's
+  ten-minute limit, the file contains the frame span rounded to the nearest 24 kHz sample. Face Capture trims
+  microphone preroll and overrun, resamples the overlap with a Hann-windowed sinc and fills missing time at either
+  end with silence. For example, if the fallback microphone starts 1.25 seconds after the first frame, its first
+  sample lands at index 30,000. Recognition and Mac playback share that timeline. The original `audio.wav` and
+  its `firstSampleTime` stay intact for phone review. Earlier captures may have a shorter speech copy and early
+  word timings when the microphone started late. Opening an existing bundle leaves its files unchanged.
 
 ## `words.json`
 

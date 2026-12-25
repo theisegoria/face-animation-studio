@@ -165,14 +165,27 @@ private final class Counter: @unchecked Sendable {
     #expect(source.fallbackRequests == 1)
     // The fallback path now delivers audio, and the manifest names it.
     for frame in capture.frames[61...] {
-        source.send(.audio(AudioChunk(time: frame.timestamp, sampleRate: 48_000, samples: [Int16](repeating: 0, count: 800),
+        source.send(.audio(AudioChunk(time: frame.timestamp, sampleRate: 48_000, samples: [Int16](repeating: 12_000, count: 800),
                                       path: "AVAudioEngine.hostTime")))
         source.send(.frame(frame))
     }
     #expect(source.fallbackRequests == 1)
-    let read = try FaceCapture.read(try engine.endTake().bundle)
+    let word = WordTiming(word: "door", start: 1.6, end: 1.9, confidence: 1)
+    let result = try engine.endTake { speech in
+        let duration = WordTimings.duration(ofSpeech: speech)
+        #expect(duration == 2)
+        return WordTimings.resolve(.words([word]), duration: duration)
+    }
+    let read = try FaceCapture.read(result.bundle)
     #expect(read.manifest.clock.audio == "AVAudioEngine.hostTime")
     #expect(read.studio.audio?.firstSampleTime == capture.frames[61].timestamp)
+    let raw = try WAV.decode(try #require(read.audio))
+    #expect(raw.samples.count == 48_000 && raw.samples.allSatisfy { $0 == 12_000 })
+    let speech = try WAV.decode(try #require(read.speech))
+    try #require(speech.samples.count == 48_000)
+    #expect(speech.samples.prefix(24_400).allSatisfy { $0 == 0 })
+    #expect(speech.samples[24_400] > 11_900 && speech.samples.last == 12_000)
+    #expect(read.words == [word])
 }
 
 @Test func engineReportsTrackingLossFailureAndCancel() throws {

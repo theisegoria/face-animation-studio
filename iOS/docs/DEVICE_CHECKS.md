@@ -24,6 +24,7 @@ Everything that can be checked without hardware is covered by the automated test
 | 7 | Turn your head to your own left, then import | `headY` is positive, and the studio's preview face turns to its own left | Unverified | |
 | 8 | Tilt your head toward your own left shoulder, then import | Write down the sign of `headZ`, and whether the preview face tilts the same way | Unverified | |
 | 9 | Clap once in view of the camera, then compare in the studio | The audio click and the hands meeting are within one frame (17 ms) | Unverified | |
+| 9a | On a take whose manifest names `AVAudioEngine.hostTime` and whose microphone started late, compare a clap and a spoken word in phone review and Mac playback | The clap lands on the same face frame within 17 ms. The start of `speech24k.wav` includes the microphone delay as silence, and any word timing uses the first face frame as zero | Unverified | |
 | 10 | Record on an iPhone without TrueDepth, if one is to hand | The take records, `capabilities` has no `truedepth`, and jaw and lips track noticeably or not: write down which | Unverified | |
 | 11 | Lock the iPhone, then connect it to a Mac and browse the app's Documents | The captures cannot be read while the phone is locked | Unverified | |
 | 12 | Save a take, tap Retake and stop during the countdown | The original still plays in the Library with the same audio and take number | Unverified | |

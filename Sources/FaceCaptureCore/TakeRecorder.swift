@@ -165,7 +165,8 @@ public final class TakeRecorder: @unchecked Sendable {
 
     /// Takes audio. The samples are copied to the writer queue and appended to `audio.wav`.
     public func append(_ chunk: AudioChunk) {
-        guard !chunk.samples.isEmpty, chunk.sampleRate > 0, chunk.time.isFinite else { return }
+        guard !chunk.samples.isEmpty, WAV.sampleRates.contains(chunk.sampleRate),
+              Int(exactly: (chunk.time * Double(chunk.sampleRate)).rounded()) != nil else { return }
         // Enqueue before releasing the lock so stop cannot overtake accepted audio.
         lock.lock(); defer { lock.unlock() }
         guard !closed else { return }
@@ -193,16 +194,27 @@ public final class TakeRecorder: @unchecked Sendable {
             var samples = chunk.samples
             // Keep the file on the capture clock: fill a hole with silence, cut an overlap.
             let expected = audioFirst + Double(audioSamples) / Double(audioRate)
-            let offset = Int(((chunk.time - expected) * Double(audioRate)).rounded())
+            // Bound a single clock discontinuity, not the cumulative take length.
+            // A bad callback cannot shift later audio or consume the whole disk.
+            guard let offset = Int(exactly: ((chunk.time - expected) * Double(audioRate)).rounded()),
+                  offset <= audioRate * 600 else { return }
             let tolerance = audioRate / 200
-            if offset > tolerance {
-                let silence = [Int16](repeating: 0, count: min(offset, audioRate * 10))
-                try silence.withUnsafeBytes { try audio.write(contentsOf: Data($0)) }
-                audioSamples += silence.count
-            } else if offset < -tolerance {
-                samples.removeFirst(min(samples.count, -offset))
+            if offset < -tolerance {
+                guard offset > -samples.count else { return }
+                samples.removeFirst(-offset)
             }
-            guard !samples.isEmpty else { return }
+            var missing = offset > tolerance ? offset : 0
+            let remaining = (CaptureBundle.maximumBytes - WAV.headerBytes) / 2 - audioSamples
+            guard missing <= remaining - samples.count else { return }
+            if missing > 0 {
+                let block = Data(count: min(missing, 32_768) * 2)
+                while missing > 0 {
+                    let count = min(missing, block.count / 2)
+                    try audio.write(contentsOf: block.prefix(count * 2))
+                    audioSamples += count
+                    missing -= count
+                }
+            }
             try samples.withUnsafeBytes { try audio.write(contentsOf: Data($0)) }
             audioSamples += samples.count
         } catch { failure = error }

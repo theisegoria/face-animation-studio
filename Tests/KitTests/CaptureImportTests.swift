@@ -24,6 +24,31 @@ private func rebuilt(_ capture: FaceCapture, frames: [FaceFrame]) throws -> Face
                            studio: studio, frames: frames, audio: nil, speech: nil)
 }
 
+@Test func importedFallbackSpeechAndWordsStayOnTheFaceClock() throws {
+    let folder = try scratch()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let bundle = folder.appendingPathComponent("LateMic.facecapture")
+    var capture = try SyntheticFaceCapture.make(seconds: 2)
+    let start = capture.frames[0].timestamp
+    let samples = [Int16](repeating: 9_000, count: 24_000)
+    capture.studio.audio = .init(sampleRate: 48_000, channels: 1, firstSampleTime: start + 1.25)
+    capture.audio = WAV.encode(samples, sampleRate: 48_000)
+    capture.speech = samples.withUnsafeBufferPointer {
+        FaceCapture.speechCopy(of: $0, sampleRate: 48_000, firstSampleTime: start + 1.25, from: start, to: start + 2)
+    }
+    let word = WordTiming(word: "door", start: 1.25, end: 1.75, confidence: 1)
+    capture.words = [word]
+    try capture.write(to: bundle)
+    let imported = try CaptureImport.read(bundle)
+    #expect(imported.duration == 2 && imported.words == [word])
+    let speech = try #require(imported.speech)
+    let wave = try WAV.decode(speech)
+    #expect(wave.samples.firstIndex(where: { $0 > 1_000 }) == 30_000)
+    let prosody = try Prosody.read(speech, duration: imported.duration)
+    try #require(prosody.count == 100)
+    #expect(prosody[50].energy == 0 && prosody[70].energy > 0.8 && prosody[95].energy == 0)
+}
+
 @Test func importedFixtureMatchesItsSignalAndPassesTheRuntime() throws {
     let capture = try SyntheticFaceCapture.make()
     let (track, report) = try CaptureImport.convert(capture)

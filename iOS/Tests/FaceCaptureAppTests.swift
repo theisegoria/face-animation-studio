@@ -32,6 +32,28 @@ import FaceCaptureCore
     #expect(try FaceCapture.read(bundle) == capture)
 }
 
+@Test func lateMicrophoneKeepsSpeechAndPhoneReviewInSync() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let fixture = try SyntheticFaceCapture.make(seconds: 2, audio: false)
+    let source = ReplayFaceSource(fixture, pace: .immediate)
+    let recorder = try TakeRecorder(.init(directory: folder, name: "Delayed", prompt: fixture.studio.prompt,
+                                          app: fixture.manifest.app, source: source.info))
+    for frame in fixture.frames { recorder.append(frame) }
+    recorder.append(AudioChunk(time: fixture.frames[75].timestamp, sampleRate: 48_000,
+                               samples: [Int16](repeating: 8_000, count: 24_000), path: "AVAudioEngine.hostTime"))
+    let url = try recorder.finish().bundle
+    let library = TakeLibrary(directory: folder)
+    let review = try library.review(library.summary(of: url))
+    #expect(review.audioPosition(at: 1.25) == 0)
+    let saved = try FaceCapture.read(url)
+    #expect(saved.audio == review.audio)
+    let speech = try WAV.decode(try #require(saved.speech))
+    #expect(speech.sampleRate == 24_000 && speech.samples.count == 48_000)
+    #expect(speech.samples.firstIndex(where: { $0 > 1_000 }) == 30_000)
+    #expect(speech.samples.suffix(6_000).allSatisfy { $0 == 0 })
+}
+
 @MainActor @Test func replayTakeIsRecordedAndListed() async throws {
     let suite = "FaceCaptureTests-" + UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: suite))
