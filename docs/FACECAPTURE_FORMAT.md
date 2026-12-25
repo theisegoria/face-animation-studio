@@ -185,6 +185,10 @@ With `--project`, the bundle is copied to `captures/` beside the project file an
 already belongs to another asset, the studio uses the full capture UUID. Importing the same verified copy again
 keeps its existing link and undo history.
 
+The importer claims the finished export's filename before copying or linking a take. If another file arrives
+first, the command leaves that file and project history untouched. If linking fails, the importer removes its
+own unchanged export and preserves any replacement or edited file.
+
 ## Select an excerpt
 
 The capture window opens on the complete take. Use **Playback and export** to choose a contiguous interval, keeping at least two samples. The indices are zero-based on the converted 60 Hz track. Both endpoints are included. The original recording, neutral head reference and saved project stay unchanged.

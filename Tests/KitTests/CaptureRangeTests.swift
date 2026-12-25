@@ -182,6 +182,76 @@ private func rangeScratch() throws -> URL {
     #expect(try CaptureImport.read(fixture).track.encoded() == capture.track.encoded())
 }
 
+@Test func contestedCaptureExportNeverCopiesOrLinksTheTake() throws {
+    let folder = try rangeScratch()
+    let manager = FileManager.default
+    defer { try? manager.removeItem(at: folder) }
+    let project = folder.appendingPathComponent("Scene.faceproject")
+    var history = try HistoryTimeline(data: Project().encoded(), tool: Studio.cli)
+    history.enable()
+    let before = try history.encoded()
+    try before.write(to: project)
+    let clip = try CaptureImport.read(fixture).excerpt(120...297, rejectHolds: true)
+    let other = Data("Already claimed by another export".utf8)
+    let missing = folder.appendingPathComponent("Missing")
+    for symlink in [false, true] {
+        let output = folder.appendingPathComponent(symlink ? "Link.facetrack" : "Claimed.facetrack")
+        var attemptedLink = false
+        #expect(throws: StudioError.self) {
+            try CaptureCommand.publishLinkedExport(to: output) { prepared in
+                try clip.write(to: prepared)
+                // The path was free during validation and is claimed just before publication.
+                if symlink { try manager.createSymbolicLink(at: output, withDestinationURL: missing) }
+                else { try other.write(to: output, options: .withoutOverwriting) }
+            } attach: {
+                attemptedLink = true
+                return try CaptureLink.attach(bundle: fixture, toProject: project)
+            }
+        }
+        #expect(!attemptedLink)
+        #expect(try Data(contentsOf: project) == before)
+        #expect(!manager.fileExists(atPath: folder.appendingPathComponent("captures").path))
+        if symlink {
+            #expect(try manager.destinationOfSymbolicLink(atPath: output.path) == missing.path)
+            #expect(!manager.fileExists(atPath: missing.path))
+        } else { #expect(try Data(contentsOf: output) == other) }
+    }
+    #expect(try manager.contentsOfDirectory(atPath: folder.path).allSatisfy { !$0.hasPrefix(".face-import-") })
+}
+
+@Test func captureLinkRollbackPreservesChangedAndReplacedFiles() throws {
+    let folder = try rangeScratch()
+    let manager = FileManager.default
+    defer { try? manager.removeItem(at: folder) }
+    let original = Data("original".utf8), changed = Data("modified".utf8)
+    let timestamp = Date(timeIntervalSince1970: 1_700_000_000)
+    for change in ["none", "replace", "edit"] {
+        let output = folder.appendingPathComponent(change + ".facetrack")
+        var visible: Data?
+        #expect(throws: StudioError.self) {
+            try CaptureCommand.publishLinkedExport(to: output) { prepared in
+                try original.write(to: prepared)
+                try manager.setAttributes([.modificationDate: timestamp], ofItemAtPath: prepared.path)
+            } attach: {
+                visible = try Data(contentsOf: output)
+                if change == "replace" { try changed.write(to: output, options: .atomic) }
+                if change == "edit" {
+                    let handle = try FileHandle(forWritingTo: output)
+                    try handle.write(contentsOf: changed)
+                    try handle.close()
+                    // Preserve size, timestamp and identity. A digest check must still catch the edit.
+                    try manager.setAttributes([.modificationDate: timestamp], ofItemAtPath: output.path)
+                }
+                throw StudioError("Project link refused.")
+            }
+        }
+        #expect(visible == original)
+        if change == "none" { #expect(!manager.fileExists(atPath: output.path)) }
+        else { #expect(try Data(contentsOf: output) == changed) }
+    }
+    #expect(try manager.contentsOfDirectory(atPath: folder.path).allSatisfy { !$0.hasPrefix(".face-import-") })
+}
+
 @Test func captureRangeInvalidOrHeldSelectionsCannotLinkOrWrite() throws {
     let folder = try rangeScratch()
     defer { try? FileManager.default.removeItem(at:folder) }

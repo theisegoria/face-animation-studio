@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import simd
 import CompanionFormat
 
@@ -341,6 +342,59 @@ public enum CaptureCommand {
         return values
     }
 
+    /// Claim the file before the project can acquire a link. The writer and
+    /// linker are separate so no capture copy or history edit runs on a lost race.
+    static func publishLinkedExport(to output: URL, write: (URL) throws -> Void,
+                                    attach: () throws -> HistoryReference) throws -> HistoryReference {
+        let staging = output.deletingLastPathComponent().appendingPathComponent(".face-import-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        let prepared = staging.appendingPathComponent(output.lastPathComponent)
+        // Never recursively delete a directory that might hold a raced-in file.
+        var published = false
+        defer {
+            if !published { unlink(prepared.path) }
+            rmdir(staging.path)
+        }
+        try write(prepared)
+
+        // Pin the inode until rollback finishes so another file cannot reuse its ID.
+        let handle = try FileHandle(forReadingFrom: prepared)
+        defer { try? handle.close() }
+        var original = stat()
+        guard fstat(handle.fileDescriptor, &original) == 0 else { throw StudioError("Could not inspect the prepared export.") }
+        let digest = try CaptureBundle.sha256(file: prepared).sha256
+        let exclusive = UInt32(RENAME_EXCL)
+        guard renamex_np(prepared.path, output.path, exclusive) == 0 else {
+            throw StudioError("Could not publish the export. Choose a new file in a writable folder.")
+        }
+        published = true
+        do { return try attach() }
+        catch {
+            func unchanged(_ url: URL) -> Bool {
+                var item = stat()
+                return lstat(url.path, &item) == 0 && item.st_dev == original.st_dev && item.st_ino == original.st_ino
+                    && item.st_nlink == 1 && item.st_size == original.st_size
+                    && item.st_mtimespec.tv_sec == original.st_mtimespec.tv_sec
+                    && item.st_mtimespec.tv_nsec == original.st_mtimespec.tv_nsec
+            }
+            guard unchanged(output) else { throw error }
+            // A replacement can arrive even between the identity check and the
+            // rename. Recheck the private copy before deleting anything.
+            let rollback = staging.appendingPathComponent(UUID().uuidString)
+            guard renamex_np(output.path, rollback.path, exclusive) == 0 else {
+                throw StudioError("\(error.localizedDescription) Check the export at \(output.path).")
+            }
+            if unchanged(rollback), (try? CaptureBundle.sha256(file: rollback).sha256) == digest {
+                guard unlink(rollback.path) == 0 else {
+                    throw StudioError("\(error.localizedDescription) The staged export remains at \(rollback.path).")
+                }
+            } else if renamex_np(rollback.path, output.path, exclusive) != 0 {
+                throw StudioError("\(error.localizedDescription) A changed file was preserved at \(rollback.path).")
+            }
+            throw error
+        }
+    }
+
     public static func run(_ arguments: [String]) throws -> String {
         if arguments.first == "compare-capture" { return try CaptureCompare.run(arguments) }
         if arguments.first == "align-capture" { return try CaptureAlignment.run(arguments) }
@@ -377,16 +431,11 @@ public enum CaptureCommand {
                 if values["--project"] != nil { lines.append("Project reference includes the complete source capture.") }
             }
             if let project = values["--project"] {
-                // Finish encoding and staging beside the destination before changing
-                // project history. A failed rig conversion or bad folder leaves no link.
-                let manager = FileManager.default
-                let staging = output.deletingLastPathComponent().appendingPathComponent(".face-import-" + UUID().uuidString)
-                try manager.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-                defer { try? manager.removeItem(at: staging) }
-                let prepared = staging.appendingPathComponent(output.lastPathComponent)
-                try clip.write(to: prepared, rig: rig, fit: fit)
-                let reference = try CaptureLink.attach(bundle: bundle, toProject: URL(fileURLWithPath: project).absoluteURL.standardizedFileURL)
-                try manager.moveItem(at: prepared, to: output)
+                let reference = try publishLinkedExport(to: output) { prepared in
+                    try clip.write(to: prepared, rig: rig, fit: fit)
+                } attach: {
+                    try CaptureLink.attach(bundle: bundle, toProject: URL(fileURLWithPath: project).absoluteURL.standardizedFileURL)
+                }
                 lines.append("Linked in \(URL(fileURLWithPath: project).lastPathComponent) as \(reference.role): \(reference.path)")
             } else { try clip.write(to: output, rig: rig, fit: fit) }
             if let path = values["--rig"] {
