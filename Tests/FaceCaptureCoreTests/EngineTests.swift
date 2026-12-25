@@ -75,6 +75,82 @@ private final class Counter: @unchecked Sendable {
     #expect(throws: CaptureError.self) { try engine.endTake() }
 }
 
+@Test func interruptedReadingCanBeRecoveredAfterTheEngineExits() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let capture = try SyntheticFaceCapture.make(seconds: 2)
+    let first = folder.appendingPathComponent("Take.facecapture")
+    try capture.write(to: first)
+    let saved = try FaceCapture.read(first)
+    let source = ManualSource()
+    let engine = CaptureEngine(source: source)
+    var setup = configuration(folder, source)
+    setup.captureId = UUID()
+    try engine.start()
+    try engine.beginTake(setup)
+    for frame in capture.frames { source.send(.frame(frame)) }
+    let wave = try WAV.decode(try #require(capture.audio))
+    source.send(.audio(AudioChunk(time: capture.frames[0].timestamp, sampleRate: wave.sampleRate,
+                                  samples: wave.samples, path: "test")))
+    engine.stopSource()
+    let words = [WordTiming(word: "door", start: 1.6, end: 1.95, confidence: 0.9)]
+    #expect(throws: CaptureError.self) { try engine.endTake(words: words) }
+    engine.stop()
+    let library = TakeLibrary(directory: folder)
+    let pending = try #require(library.interruptedTakes().first)
+    #expect(pending.captureId == setup.captureId.uuidString && pending.hasAudio && pending.hasWords)
+    #expect(library.takes().map(\.captureId) == [saved.manifest.captureId])
+    let result = try library.recover(pending)
+    let recovered = try FaceCapture.read(result.url)
+    #expect(recovered.manifest.captureId == pending.captureId)
+    #expect(recovered.frames == capture.frames && recovered.audio == capture.audio)
+    #expect(recovered.speech == capture.speech && recovered.words == words)
+    #expect(try FaceCapture.read(first) == saved)
+    #expect(library.takes().count == 2 && library.interruptedTakes().isEmpty)
+    #expect(throws: CaptureError.self) { try library.recover(pending) }
+}
+
+@Test func recoveryRefusesChangedOrUnlistedPayloadsAndContestedNames() throws {
+    let folder = try scratchFolder()
+    let files = FileManager.default
+    defer { try? files.removeItem(at: folder) }
+    let library = TakeLibrary(directory: folder)
+    let capture = try SyntheticFaceCapture.make(seconds: 1, audio: false)
+    let recorder = try TakeRecorder(configuration(folder, ReplayFaceSource(capture)))
+    for frame in capture.frames { recorder.append(frame) }
+    #expect(library.interruptedTakes().isEmpty)
+    _ = try recorder.stop()
+    let pending = try #require(library.interruptedTakes().first)
+    let frames = pending.url.appendingPathComponent(FaceCapture.framesFile)
+    let original = try Data(contentsOf: frames)
+    var damaged = original
+    damaged[damaged.count - 1] ^= 1
+    try damaged.write(to: frames)
+    #expect(throws: CaptureError.self) { try library.recover(pending) }
+    #expect(throws: CaptureError.self) { try recorder.seal() }
+    try original.write(to: frames)
+    let other = pending.url.appendingPathComponent("private.txt")
+    try damaged.write(to: other)
+    #expect(throws: CaptureError.self) { try library.recover(pending) }
+    #expect(throws: CaptureError.self) { try recorder.seal(words: []) }
+    #expect(try Data(contentsOf: other) == damaged)
+    try files.removeItem(at: other)
+    let occupied = folder.appendingPathComponent("Recovered-" + pending.captureId + ".facecapture")
+    try files.createSymbolicLink(at: occupied, withDestinationURL: other)
+    #expect(throws: CaptureError.self) { try library.recover(pending) }
+    #expect(try files.destinationOfSymbolicLink(atPath: occupied.path) == other.path)
+    #expect(library.interruptedTakes() == [pending])
+    try files.removeItem(at: occupied)
+    let saved = try library.recover(pending)
+    #expect(try FaceCapture.read(saved.url).frames == capture.frames)
+    // The recorder may outlive the recovery. A replacement at its old path,
+    // even an identical copy, is no longer its directory to publish or delete.
+    try files.copyItem(at: saved.url, to: pending.url)
+    #expect(throws: CaptureError.self) { try recorder.seal() }
+    recorder.cancel()
+    #expect(try FaceCapture.read(pending.url).frames == capture.frames)
+}
+
 @Test func engineAsksForTheAudioFallbackAfterOneSilentSecond() throws {
     let folder = try scratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }

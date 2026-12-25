@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import CompanionFormat
 
 /// Writes one take to disk as it is captured, then seals it as a `.facecapture` bundle.
@@ -40,6 +41,7 @@ public final class TakeRecorder: @unchecked Sendable {
 
     private let configuration: Configuration
     private let work: URL
+    private let directoryHandle: FileHandle
     private let queue = DispatchQueue(label: "TakeRecorder.writer", qos: .utility)
     private let lock = NSLock()
 
@@ -65,6 +67,10 @@ public final class TakeRecorder: @unchecked Sendable {
     var holdWriter = false
 
     public init(_ configuration: Configuration) throws {
+        guard !configuration.name.isEmpty, !configuration.name.hasPrefix("."),
+              !configuration.name.contains("/"), !configuration.name.contains("\0") else {
+            throw CaptureError("Choose a file name for this take.")
+        }
         self.configuration = configuration
         ring = [FaceFrame?](repeating: nil, count: configuration.ringCapacity)
         let manager = FileManager.default
@@ -72,7 +78,16 @@ public final class TakeRecorder: @unchecked Sendable {
         work = configuration.directory.appendingPathComponent(".recording-" + configuration.captureId.uuidString)
         try manager.createDirectory(at: work, withIntermediateDirectories: false)
         Self.protect(work)
-        frames = try FaceFrameWriter(url: work.appendingPathComponent(FaceCapture.framesFile))
+        // Keep the directory alive even if recovery moves it. A later folder
+        // occupying the same path must never be cancelled by this recorder.
+        let fd = open(work.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        guard fd >= 0 else { throw CaptureError("The recording folder could not be opened.") }
+        directoryHandle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        do { frames = try FaceFrameWriter(url: work.appendingPathComponent(FaceCapture.framesFile)) }
+        catch {
+            try? manager.removeItem(at: work)
+            throw error
+        }
         Self.protect(work.appendingPathComponent(FaceCapture.framesFile))
     }
 
@@ -99,18 +114,18 @@ public final class TakeRecorder: @unchecked Sendable {
         var frame = frame
         lock.lock()
         guard !closed else { lock.unlock(); return }
-        // A file with a bad value is rejected whole, so a bad frame is repaired here and flagged untracked.
-        if frame.values.allSatisfy(\.isFinite) {
+        guard frame.timestamp.isFinite, frame.timestamp > lastAccepted, pending < ring.count else {
+            dropped += 1
+            lock.unlock()
+            return
+        }
+        // Never use a dropped or incomplete row to repair the next frame.
+        if frame.values.count == FaceFrame.floatCount, frame.values.allSatisfy(\.isFinite) {
             for slot in 0..<FaceFrame.coefficientCount { frame.values[slot] = min(1, max(0, frame.values[slot])) }
             lastGood = frame.values
         } else {
             frame.values = lastGood ?? Self.rest
             frame.flags &= ~FaceFrame.trackedFlag
-        }
-        guard frame.timestamp.isFinite, frame.timestamp > lastAccepted, pending < ring.count else {
-            dropped += 1
-            lock.unlock()
-            return
         }
         lastAccepted = frame.timestamp
         ring[(head + pending) % ring.count] = frame
@@ -151,10 +166,9 @@ public final class TakeRecorder: @unchecked Sendable {
     /// Takes audio. The samples are copied to the writer queue and appended to `audio.wav`.
     public func append(_ chunk: AudioChunk) {
         guard !chunk.samples.isEmpty, chunk.sampleRate > 0, chunk.time.isFinite else { return }
-        lock.lock()
-        let open = !closed
-        lock.unlock()
-        guard open else { return }
+        // Enqueue before releasing the lock so stop cannot overtake accepted audio.
+        lock.lock(); defer { lock.unlock() }
+        guard !closed else { return }
         queue.async { [self] in write(chunk) }
     }
 
@@ -206,8 +220,8 @@ public final class TakeRecorder: @unchecked Sendable {
         queue.sync { discard() }
     }
 
-    /// Stops the take and writes its frames and audio, without sealing it. The 24 kHz speech
-    /// copy is then on disk for word recognition. Returns its URL, or nil for a take without audio.
+    /// Finalizes the media and checkpoints a readable take before word recognition.
+    /// Returns the 24 kHz speech copy URL, or nil for a take without audio.
     public func stop() throws -> URL? {
         lock.lock()
         guard !closed else { lock.unlock(); throw CaptureError("This take is already finished.") }
@@ -215,17 +229,19 @@ public final class TakeRecorder: @unchecked Sendable {
         holdWriter = false
         lock.unlock()
         return try queue.sync {
-            do { return try settle() }
+            do { try settle() }
             catch { discard(); throw error }
+            // A full disk while deriving optional data must not destroy the
+            // only copy of the finalized frames and device-rate audio.
+            try writeCheckpoint()
+            return try prepareSpeech()
         }
     }
 
-    /// Seals a stopped take as a bundle. `words` becomes `words.json` when given.
+    /// Seals a stopped take. Publication failures leave the protected checkpoint
+    /// available for another seal attempt or recovery in the Library after relaunch.
     public func seal(words: [WordTiming]? = nil) throws -> Result {
-        try queue.sync {
-            do { return try bundle(words) }
-            catch { discard(); throw error }
-        }
+        try queue.sync { try bundle(words) }
     }
 
     /// Stops and seals in one step.
@@ -238,12 +254,25 @@ public final class TakeRecorder: @unchecked Sendable {
     private var audioInfo: FaceCaptureStudio.Audio?
     private var settled = false
     private var frameCount = 0
+    private var ownsWork = true
+    private var checkpoint: Data?
+    private var attemptedPublication = false
+
+    private var stillOwnsDirectory: Bool {
+        var original = stat(), current = stat()
+        return ownsWork && fstat(directoryHandle.fileDescriptor, &original) == 0
+            && lstat(work.path, &current) == 0
+            && original.st_dev == current.st_dev && original.st_ino == current.st_ino
+    }
 
     private func discard() {
+        guard ownsWork else { return }
+        defer { ownsWork = false }
+        settled = false
         try? frames?.finish()
         try? audio?.close()
         frames = nil; audio = nil
-        try? FileManager.default.removeItem(at: work)
+        if stillOwnsDirectory { try? FileManager.default.removeItem(at: work) }
     }
 
     private func entry(_ name: String, _ role: String) throws {
@@ -253,17 +282,17 @@ public final class TakeRecorder: @unchecked Sendable {
         entries.append(.init(path: name, role: role, bytes: digest.bytes, sha256: digest.sha256))
     }
 
-    private func settle() throws -> URL? {
+    private func settle() throws {
+        guard stillOwnsDirectory else { throw CaptureError("The recording folder changed.") }
         drain()
         if let failure { throw failure }
-        guard let frames, let firstTime, frames.count > 0 else {
+        guard let frames, firstTime != nil, frames.count > 0 else {
             throw CaptureError("The take has no frames. Nothing was saved.")
         }
         try frames.finish()
         frameCount = frames.count
         self.frames = nil
         try entry(FaceCapture.framesFile, FaceCapture.Role.frames)
-        var speechURL: URL?
         if let audio, audioSamples > 0 {
             try audio.seek(toOffset: 0)
             try audio.write(contentsOf: WAV.header(sampleRate: audioRate, sampleCount: audioSamples))
@@ -272,34 +301,47 @@ public final class TakeRecorder: @unchecked Sendable {
             self.audio = nil
             audioInfo = .init(sampleRate: audioRate, channels: 1, firstSampleTime: audioFirst)
             try entry(FaceCapture.audioFile, FaceCapture.Role.audio)
-            // The device-rate file is mapped, not read, so a long take stays small in memory.
-            let mapped = try Data(contentsOf: work.appendingPathComponent(FaceCapture.audioFile), options: .alwaysMapped)
-            let speech = mapped.withUnsafeBytes { bytes -> Data in
-                let samples = UnsafeRawBufferPointer(rebasing: bytes[WAV.headerBytes...]).bindMemory(to: Int16.self)
-                return FaceCapture.speechCopy(of: samples, sampleRate: audioRate, firstSampleTime: audioFirst,
-                                              from: firstTime, to: lastTime)
-            }
-            let url = work.appendingPathComponent(FaceCapture.speechFile)
-            try speech.write(to: url)
-            try entry(FaceCapture.speechFile, FaceCapture.Role.speech)
-            speechURL = url
         } else {
             try? audio?.close()
             self.audio = nil
             try? FileManager.default.removeItem(at: work.appendingPathComponent(FaceCapture.audioFile))
         }
         settled = true
-        return speechURL
     }
 
-    private func bundle(_ words: [WordTiming]?) throws -> Result {
-        guard settled, let firstTime else { throw CaptureError("Stop the take before sealing it.") }
-        settled = false
-        let manager = FileManager.default
-        if let words {
-            try CaptureJSON.encode(words).write(to: work.appendingPathComponent(FaceCapture.wordsFile))
-            try entry(FaceCapture.wordsFile, FaceCapture.Role.words)
+    private func prepareSpeech() throws -> URL? {
+        guard audioInfo != nil, let firstTime else { return nil }
+        let mapped = try Data(contentsOf: work.appendingPathComponent(FaceCapture.audioFile), options: .alwaysMapped)
+        guard mapped.count >= WAV.headerBytes else { throw CaptureError("The recording audio is incomplete.") }
+        let speech = mapped.withUnsafeBytes { bytes -> Data in
+            let samples = UnsafeRawBufferPointer(rebasing: bytes[WAV.headerBytes...]).bindMemory(to: Int16.self)
+            return FaceCapture.speechCopy(of: samples, sampleRate: audioRate, firstSampleTime: audioFirst,
+                                          from: firstTime, to: lastTime)
         }
+        try saveDerived(speech, name: FaceCapture.speechFile, role: FaceCapture.Role.speech)
+        return work.appendingPathComponent(FaceCapture.speechFile)
+    }
+
+    // Store the expected digest first. After either atomic write an interrupted
+    // save can distinguish a complete derivative from an unrelated extra file.
+    static let pendingFileKey = "pendingFaceCaptureFile"
+
+    private func saveDerived(_ bytes: Data, name: String, role: String) throws {
+        guard stillOwnsDirectory, try CaptureBundle.manifestData(at: work) == checkpoint,
+              try !FileManager.default.contentsOfDirectory(atPath: work.path).contains(name) else {
+            throw CaptureError("The recording changed. Check the Library before saving.")
+        }
+        let file = CaptureManifest.File(path: name, role: role, bytes: bytes.count, sha256: CaptureBundle.sha256(bytes))
+        try writeCheckpoint(pending: file)
+        let url = work.appendingPathComponent(name)
+        try bytes.write(to: url, options: .atomic)
+        Self.protect(url)
+        entries.append(file)
+        try writeCheckpoint()
+    }
+
+    private func writeCheckpoint(pending: CaptureManifest.File? = nil) throws {
+        guard let firstTime else { throw CaptureError("There are no frames to save.") }
         let duration = lastTime - firstTime
         let studio = FaceCaptureStudio(
             prompt: configuration.prompt, frameCount: frameCount, durationSeconds: duration,
@@ -314,16 +356,58 @@ public final class TakeRecorder: @unchecked Sendable {
             clock: .init(source: configuration.source.clockSource, unit: "s", audio: audioInfo == nil ? nil : audioPath),
             files: entries, notes: configuration.notes, studio: try JSONValue.wrap(studio))
         let manifestURL = work.appendingPathComponent(CaptureBundle.manifestName)
-        try CaptureJSON.encode(manifest).write(to: manifestURL)
+        let data = try Self.checkpointBytes(manifest, pending: pending)
+        try data.write(to: manifestURL, options: .atomic)
         Self.protect(manifestURL)
+        checkpoint = data
+    }
+
+    /// The temporary journal and the final manifest must each fit the format.
+    /// Otherwise leave the earlier, readable recording intact.
+    static func checkpointBytes(_ manifest: CaptureManifest, pending: CaptureManifest.File?) throws -> Data {
+        func checked(_ value: CaptureManifest) throws -> Data {
+            let data = try CaptureJSON.encode(value)
+            _ = try CaptureBundle.manifest(data, format: FaceCapture.format, maximumVersion: FaceCapture.formatVersion)
+            return data
+        }
+        guard let pending else { return try checked(manifest) }
+        var final = manifest
+        final.files.append(pending)
+        _ = try checked(final)
+        var draft = manifest
+        draft.unknown[pendingFileKey] = try JSONValue.wrap(pending)
+        return try checked(draft)
+    }
+
+    private func bundle(_ words: [WordTiming]?) throws -> Result {
+        guard settled, stillOwnsDirectory, let firstTime else { throw CaptureError("The stopped take is no longer available.") }
+        if checkpoint == nil { try writeCheckpoint() }
+        guard try CaptureBundle.manifestData(at: work) == checkpoint else {
+            throw CaptureError("The stopped recording changed. Check the Library before saving.")
+        }
+        // Recognition can take time. Verify the exact files before sharing,
+        // even on the first attempt. The writer already checked the frame stream.
+        _ = try TakeLibrary.validateCheckpoint(at: work, id: configuration.captureId, recovering: false)
+        if !attemptedPublication, let words {
+            try saveDerived(CaptureJSON.encode(words), name: FaceCapture.wordsFile, role: FaceCapture.Role.words)
+        }
+        attemptedPublication = true
         let bundle = configuration.directory.appendingPathComponent(configuration.name)
             .appendingPathExtension(FaceCapture.fileExtension)
-        guard !manager.fileExists(atPath: bundle.path) else {
-            throw CaptureError("\(bundle.lastPathComponent) already exists.")
-        }
-        try manager.moveItem(at: work, to: bundle)
+        guard stillOwnsDirectory else { throw CaptureError("The recording folder changed.") }
+        try Self.publish(work, to: bundle)
+        ownsWork = false
+        settled = false
+        let duration = lastTime - firstTime
         return Result(bundle: bundle, frameCount: frameCount, droppedFrames: droppedFrames,
                       durationSeconds: duration, audioSeconds: audioInfo == nil ? 0 : Double(audioSamples) / Double(audioRate),
                       audioPath: audioInfo == nil ? nil : audioPath)
+    }
+
+    static func publish(_ folder: URL, to destination: URL) throws {
+        guard renamex_np(folder.path, destination.path, UInt32(RENAME_EXCL)) == 0 else {
+            let issue = errno == EEXIST ? "That file name is taken." : "The recording could not be moved."
+            throw CaptureError("\(issue) Open Library to recover the take.")
+        }
     }
 }

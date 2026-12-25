@@ -8,6 +8,31 @@ struct LibraryView: View {
     var body: some View {
         NavigationStack {
             List {
+                if !model.interrupted.isEmpty {
+                    Section {
+                        ForEach(model.interrupted) { take in
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(take.prompt.text).font(.headline).lineLimit(2)
+                                Text(detail(take)).font(.caption).foregroundStyle(.secondary)
+                                Text(take.createdAt).font(.caption2).foregroundStyle(.secondary)
+                                if model.recoveringID == take.id {
+                                    ProgressView("Checking recording…")
+                                } else {
+                                    Button("Recover take", systemImage: "arrow.clockwise") {
+                                        Task { await model.recover(take) }
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .disabled(!model.canEditScript)
+                                    .accessibilityIdentifier("recoverTake")
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Interrupted saves")
+                    } footer: {
+                        Text("Recovery checks the recording and saves it separately. Your earlier takes stay in the Library.")
+                    }
+                }
                 ForEach(model.takes) { take in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(take.prompt.text).font(.headline).lineLimit(2)
@@ -35,13 +60,18 @@ struct LibraryView: View {
                 if let status = model.link.failure ?? model.link.status, !model.takes.isEmpty {
                     Text(status).font(.caption).foregroundStyle(model.link.failure == nil ? Color.secondary : Color.red)
                 }
-                if model.takes.isEmpty {
+                if model.takes.isEmpty && model.interrupted.isEmpty {
                     ContentUnavailableView("No captures", systemImage: "tray",
                                            description: Text("Takes you record appear here."))
                 }
             }
             .navigationTitle("Library")
             .onAppear { model.refreshTakes() }
+            .alert("Couldn’t recover take", isPresented: Binding(
+                get: { model.recoveryError != nil }, set: { if !$0 { model.recoveryError = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(model.recoveryError ?? "") }
         }
     }
 

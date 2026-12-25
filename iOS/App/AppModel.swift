@@ -23,6 +23,9 @@ import FaceCaptureCore
     var lines: [ScriptLine] { didSet { saveScript() } }
     var lineIndex: Int { didSet { defaults.set(lineIndex, forKey: "lineIndex") } }
     var takes = [TakeSummary]()
+    private(set) var interrupted = [TakeSummary]()
+    private(set) var recoveringID: String?
+    var recoveryError: String?
     private var countsByPrompt: [FaceCaptureStudio.Prompt: Int] = [:]
     var snapshot = CaptureEngine.Snapshot()
     var mode: Mode
@@ -42,6 +45,7 @@ import FaceCaptureCore
     private var poll: Task<Void, Never>?
     /// Keep the prompter, recogniser and saved metadata on the same reading across tab changes.
     private struct Recording: Sendable {
+        let captureId: String
         let line: ScriptLine
         let number: Int
         let lineCount: Int
@@ -105,6 +109,7 @@ import FaceCaptureCore
 
     func refreshTakes() {
         takes = library.takes()
+        interrupted = library.interruptedTakes().filter { $0.captureId != recording?.captureId }
         countsByPrompt = takes.reduce(into: [:]) { $0[$1.prompt, default: 0] += 1 }
         if let lastTake, !takes.contains(lastTake) { self.lastTake = nil }
     }
@@ -172,6 +177,12 @@ import FaceCaptureCore
         return true
     }
 
+    func leaveCapture() {
+        // Immediately after Stop the last metering snapshot may still say
+        // recording. Release the source while the writer finishes its save.
+        if sealing || !isRecording { stopEngine() }
+    }
+
     func stopEngine() {
         poll?.cancel()
         poll = nil
@@ -179,7 +190,9 @@ import FaceCaptureCore
             if let original = recording?.replacing { lastTake = original }
             recording = nil
         }
-        engine?.stop()
+        // Leaving Capture can race the detached save before it claims the
+        // recorder. Release the camera without cancelling that pending save.
+        if sealing { engine?.stopSource() } else { engine?.stop() }
         engine = nil
         liveSource = nil
         snapshot = CaptureEngine.Snapshot()
@@ -214,7 +227,8 @@ import FaceCaptureCore
             take: take, app: app, source: engine.source.info)
         do {
             try engine.beginTake(configuration)
-            recording = Recording(line: line, number: number, lineCount: lines.count, replacing: original)
+            recording = Recording(captureId: configuration.captureId.uuidString, line: line, number: number,
+                                  lineCount: lines.count, replacing: original)
             message = nil
             lastTake = nil
             snapshot = engine.snapshot
@@ -271,6 +285,32 @@ import FaceCaptureCore
                 message = error.localizedDescription
             }
             refreshTakes()
+            if interrupted.contains(where: { $0.captureId == recording.captureId }) {
+                message = "The take is on this iPhone. Open Library to finish saving it."
+            }
+        }
+    }
+
+    func recover(_ take: TakeSummary) async {
+        guard canEditScript, interrupted.contains(take) else { return }
+        sealing = true
+        recoveringID = take.id
+        recoveryError = nil
+        defer {
+            recoveringID = nil
+            sealing = false
+            refreshTakes()
+        }
+        let library = library
+        do {
+            _ = try await Task.detached(priority: .userInitiated) {
+                let saved = try library.recover(take)
+                TakeProtection.apply(to: saved.url)
+                return saved
+            }.value
+            message = nil
+        } catch {
+            recoveryError = error.localizedDescription
         }
     }
 
@@ -281,10 +321,13 @@ import FaceCaptureCore
         refreshTakes()
     }
 
-    func deleteAll() {
+    func deleteAll(reviewed: [TakeSummary]? = nil) {
         guard !isRecording, !sealing else { return }
-        do { try library.deleteAll() } catch { message = error.localizedDescription }
-        lastTake = nil
+        // Settings lists saved captures only. Never sweep hidden recordings
+        // or take ownership of files added after the confirmation opened.
+        do {
+            for take in reviewed ?? takes { try library.delete(take) }
+        } catch { message = error.localizedDescription }
         refreshTakes()
     }
 }

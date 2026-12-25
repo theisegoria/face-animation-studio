@@ -23,7 +23,7 @@ struct CaptureView: View {
             }
         }
         .onAppear { model.startEngine() }
-        .onDisappear { if !model.isRecording { model.stopEngine() } }
+        .onDisappear { model.leaveCapture() }
     }
 
     private var found: Bool { model.snapshot.quality != .noFace }

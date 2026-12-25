@@ -96,6 +96,8 @@ To send an existing asset, substitute its path in `face-animation link send Arc.
 
 ## Capture from iPhone
 
+If saving stops after the audio and frames are closed, open **Library → Interrupted saves → Recover take**. Face Capture verifies the files and saves a separate take. A previous performance stays intact. Interrupted word recognition can leave a recording without word timings. Recovery starts once a complete recording manifest exists. It cannot reconstruct frames that never reached disk.
+
 [Face Capture](iOS) is the iPhone companion app. It records a read line as ARKit face coefficients, head pose, gaze and audio in a `.facecapture` bundle. Open a bundle from Finder or with **File > Import Capture…**, or run `face-animation import-capture Line.facecapture --out line.facetrack`. **Speech > Reference Capture…** shows a take under the bake of the same line and measures the difference, as does `face-animation compare-capture`. **File > Pair iPhone…** receives takes over the local network after you approve each one. The [capture format](docs/FACECAPTURE_FORMAT.md) covers the files, the conversion and the commands. A capture is a recording of a person: keep it under `captures/`, which Git ignores. What still needs an iPhone to check is listed in the [device checks](iOS/docs/DEVICE_CHECKS.md).
 
 Use **Speech → Review Alignment…** after choosing a reference. [Compare timing](docs/FACECAPTURE_FORMAT.md#review-alignment-on-reliable-frames) against the project or a saved track on the same usable frames at every offset. The silent example `face-animation align-capture Examples/Held.facecapture --track Examples/Delayed.facetrack --json` recovers a five-frame delay and shows which mouth channels and timed words differ.

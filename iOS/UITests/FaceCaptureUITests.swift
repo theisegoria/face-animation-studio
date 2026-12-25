@@ -77,7 +77,7 @@ import XCTest
         app.tabBars.buttons["Settings"].tap()
         XCTAssertTrue(app.buttons["deleteAll"].waitForExistence(timeout: 10))
         app.buttons["deleteAll"].tap()
-        app.buttons["Delete 1 captures"].firstMatch.tap()
+        app.buttons["confirmDeleteSaved"].firstMatch.tap()
         app.tabBars.buttons["Library"].tap()
         XCTAssertTrue(app.staticTexts["No captures"].waitForExistence(timeout: 10))
     }

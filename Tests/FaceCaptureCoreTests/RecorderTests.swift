@@ -112,6 +112,54 @@ func record(_ source: FaceSource, into folder: URL, name: String = "Take", sampl
     #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["Take.facecapture"])
 }
 
+@Test func recorderRetainsAStoppedTakeAcrossAContestedSave() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let capture = try SyntheticFaceCapture.make(seconds: 1)
+    let source = ReplayFaceSource(capture, pace: .immediate)
+    let setup = configuration(folder, source)
+    let recorder = try TakeRecorder(setup)
+    let done = DispatchSemaphore(value: 0)
+    try source.start { event in
+        switch event {
+        case .frame(let frame): recorder.append(frame)
+        case .audio(let audio): recorder.append(audio)
+        case .ended, .failed: done.signal()
+        }
+    }
+    try #require(done.wait(timeout: .now() + 10) == .success)
+    _ = try recorder.stop()
+    let pending = folder.appendingPathComponent(".recording-" + setup.captureId.uuidString)
+    let destination = folder.appendingPathComponent("Take.facecapture")
+    let keep = Data("another recording".utf8)
+    try keep.write(to: destination)
+    #expect(throws: CaptureError.self) { try recorder.seal(words: []) }
+    #expect(try Data(contentsOf: destination) == keep)
+    try #require(FileManager.default.fileExists(atPath: pending.path))
+    let staged = try FaceCapture.read(pending)
+    #expect(staged.frames == capture.frames && staged.audio == capture.audio)
+    #expect(staged.speech == capture.speech && staged.words == [])
+    try FileManager.default.removeItem(at: destination)
+    let result = try recorder.seal()
+    #expect(try FaceCapture.read(result.bundle) == staged)
+    #expect(throws: CaptureError.self) { try recorder.seal() }
+    #expect(try FaceCapture.read(result.bundle) == staged)
+}
+
+@Test func recorderCheckpointsFramesBeforeRecognition() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let capture = try SyntheticFaceCapture.make(seconds: 1, audio: false)
+    let setup = configuration(folder, ReplayFaceSource(capture))
+    let recorder = try TakeRecorder(setup)
+    capture.frames.forEach { recorder.append($0) }
+    _ = try recorder.stop()
+    let pending = folder.appendingPathComponent(".recording-" + setup.captureId.uuidString)
+    #expect(try FaceCapture.read(pending).frames == capture.frames)
+    recorder.cancel()
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+}
+
 @Test func recorderWritesWordsAndWorksWithoutAudio() throws {
     let folder = try scratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -222,4 +270,74 @@ private final class Peak: @unchecked Sendable {
     let manifest = try CaptureBundle.manifest(at: result.bundle, format: FaceCapture.format, maximumVersion: 1)
     try CaptureBundle.verifyFiles(of: manifest, at: result.bundle)
     #expect(manifest.files.first { $0.path == "frames.bin" }?.bytes == 16 + 18_030 * 424)
+}
+
+@Test func failedSpeechCopyKeepsFinalizedFramesAndAudio() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let capture = try SyntheticFaceCapture.make(seconds: 1)
+    let setup = configuration(folder, ReplayFaceSource(capture))
+    let recorder = try TakeRecorder(setup)
+    let wave = try WAV.decode(try #require(capture.audio))
+    recorder.append(AudioChunk(time: capture.frames[0].timestamp, sampleRate: wave.sampleRate,
+                               samples: wave.samples, path: "manual"))
+    capture.frames.forEach { recorder.append($0) }
+    let work = folder.appendingPathComponent(".recording-" + setup.captureId.uuidString)
+    let speech = work.appendingPathComponent(FaceCapture.speechFile)
+    let other = Data("occupied".utf8)
+    try other.write(to: speech)
+    #expect(throws: CaptureError.self) { try recorder.stop() }
+    #expect(try Data(contentsOf: speech) == other)
+    let library = TakeLibrary(directory: folder)
+    let stopped = try #require(library.interruptedTakes().first)
+    #expect(throws: CaptureError.self) { try library.recover(stopped) }
+    try FileManager.default.removeItem(at: speech)
+    let saved = try FaceCapture.read(library.recover(stopped).url)
+    #expect(saved.frames == capture.frames && saved.audio == capture.audio && saved.speech == nil)
+}
+
+@Test func optionalFileBudgetIncludesFinalManifestWithoutAllocatingThePayload() throws {
+    var draft = try SyntheticFaceCapture.make(seconds: 1, audio: false).manifest
+    draft.files = draft.files.filter { $0.path == FaceCapture.framesFile }
+    try #require(draft.files.count == 1)
+    draft.files[0].bytes = CaptureBundle.maximumBytes - 32_768
+    let speech = CaptureManifest.File(path: FaceCapture.speechFile, role: FaceCapture.Role.speech,
+                                     bytes: 32_768, sha256: CaptureBundle.sha256(Data()))
+    _ = try TakeRecorder.checkpointBytes(draft, pending: nil)
+    #expect(throws: CaptureError.self) { try TakeRecorder.checkpointBytes(draft, pending: speech) }
+    draft.files[0].bytes -= 32_768
+    _ = try TakeRecorder.checkpointBytes(draft, pending: speech)
+}
+
+@Test func interruptedWordSaveRequiresTheExpectedBytes() throws {
+    for installed in [false, true] {
+        let folder = try scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let capture = try SyntheticFaceCapture.make(seconds: 1, audio: false)
+        let recorder = try TakeRecorder(configuration(folder, ReplayFaceSource(capture)))
+        capture.frames.forEach { recorder.append($0) }
+        _ = try recorder.stop()
+        let library = TakeLibrary(directory: folder)
+        let work = try #require(library.interruptedTakes().first?.url)
+        let words = try CaptureJSON.encode([WordTiming]())
+        let pending = CaptureManifest.File(path: FaceCapture.wordsFile, role: FaceCapture.Role.words,
+                                           bytes: words.count, sha256: CaptureBundle.sha256(words))
+        var draft = try FaceCapture.read(work).manifest
+        draft.unknown[TakeRecorder.pendingFileKey] = try JSONValue.wrap(pending)
+        try CaptureJSON.encode(draft).write(to: work.appendingPathComponent(CaptureBundle.manifestName), options: .atomic)
+        let stopped = try #require(library.interruptedTakes().first)
+        if installed {
+            let url = work.appendingPathComponent(FaceCapture.wordsFile)
+            let wrong = Data(repeating: 0, count: words.count)
+            try wrong.write(to: url)
+            #expect(throws: CaptureError.self) { try library.recover(stopped) }
+            #expect(library.interruptedTakes() == [stopped])
+            #expect(try Data(contentsOf: url) == wrong)
+            try words.write(to: url)
+        }
+        let saved = try FaceCapture.read(library.recover(stopped).url)
+        #expect(saved.frames == capture.frames)
+        #expect(saved.words == (installed ? [] : nil))
+        #expect(saved.manifest.unknown[TakeRecorder.pendingFileKey] == nil)
+    }
 }

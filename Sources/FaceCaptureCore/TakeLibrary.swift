@@ -135,9 +135,89 @@ public struct TakeLibrary: Sendable {
 
     public var bytesUsed: Int { takes().reduce(0) { $0 + $1.bytes } }
 
+    /// List only stopped takes with a readable checkpoint owned by this folder.
+    /// Capture is still streaming if no manifest has been written.
+    public func interruptedTakes() -> [TakeSummary] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return names.compactMap { name -> TakeSummary? in
+            guard name.hasPrefix(".recording-"),
+                  let id = UUID(uuidString: String(name.dropFirst(".recording-".count))),
+                  let take = try? summary(of: directory.appendingPathComponent(name, isDirectory: true)),
+                  take.captureId == id.uuidString, take.frameCount > 0 else { return nil }
+            return take
+        }.sorted { ($0.createdAt, $0.id) > ($1.createdAt, $1.id) }
+    }
+
+    /// Check payloads off the main thread. A recovery must never promote extra
+    /// files in the staging folder to a shareable capture.
+    static func validateCheckpoint(at folder: URL, id: UUID, recovering: Bool) throws -> Data? {
+        var manifest = try CaptureBundle.manifest(at: folder, format: FaceCapture.format,
+                                                  maximumVersion: FaceCapture.formatVersion)
+        let allowed = [FaceCapture.framesFile: FaceCapture.Role.frames, FaceCapture.audioFile: FaceCapture.Role.audio,
+                       FaceCapture.speechFile: FaceCapture.Role.speech, FaceCapture.wordsFile: FaceCapture.Role.words]
+        let files = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        var resolved: Data?
+        if let value = manifest.unknown.removeValue(forKey: TakeRecorder.pendingFileKey) {
+            let pending = try value.unwrap(CaptureManifest.File.self)
+            guard recovering, [FaceCapture.speechFile, FaceCapture.wordsFile].contains(pending.path),
+                  pending.role == allowed[pending.path], !manifest.files.contains(where: { $0.path == pending.path }) else {
+                throw CaptureError("A recording update was interrupted. Check the Library before saving.")
+            }
+            // Either the file was never installed, or it must match the digest
+            // recorded before the write. Never infer ownership from its name.
+            if files.contains(pending.path) { manifest.files.append(pending) }
+            let bytes = try CaptureJSON.encode(manifest)
+            manifest = try CaptureBundle.manifest(bytes, format: FaceCapture.format,
+                                                   maximumVersion: FaceCapture.formatVersion)
+            resolved = bytes
+        }
+        let paths = Set(manifest.files.map(\.path))
+        let studio = try manifest.studio.unwrap(FaceCaptureStudio.self)
+        guard manifest.captureId == id.uuidString, folder.lastPathComponent == ".recording-" + id.uuidString,
+              paths.contains(FaceCapture.framesFile), paths.contains(FaceCapture.audioFile) == (studio.audio != nil),
+              manifest.files.allSatisfy({ allowed[$0.path] == $0.role }),
+              Set(files) == paths.union([CaptureBundle.manifestName]) else {
+            throw CaptureError("The recording folder has unexpected or missing files. It was left in place.")
+        }
+        try CaptureBundle.verifyFiles(of: manifest, at: folder)
+        guard recovering else { return nil }
+        let frames = try Data(contentsOf: folder.appendingPathComponent(FaceCapture.framesFile), options: .alwaysMapped)
+        var count = 0, duration = 0.0, first: Double?
+        try FaceFrameFile.visit(frames) { frame in
+            if first == nil { first = frame.timestamp }
+            duration = frame.timestamp - (first ?? frame.timestamp)
+            count += 1
+        }
+        guard count > 0, count == studio.frameCount, abs(duration - studio.durationSeconds) <= 0.001 else {
+            throw CaptureError("The recording does not match its saved frame count or duration.")
+        }
+        return resolved
+    }
+
+    /// A recovered retake is a separate take. Only the live retake flow can
+    /// authorize replacing the recording the user originally reviewed.
+    public func recover(_ take: TakeSummary) throws -> TakeSummary {
+        guard let id = UUID(uuidString: take.captureId), take.id == ".recording-" + id.uuidString,
+              take.url.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path,
+              try summary(of: take.url) == take else {
+            throw CaptureError("The recording changed. Refresh the Library before recovering it.")
+        }
+        let resolved = try Self.validateCheckpoint(at: take.url, id: id, recovering: true)
+        let target = directory.appendingPathComponent("Recovered-" + id.uuidString)
+            .appendingPathExtension(FaceCapture.fileExtension)
+        guard try summary(of: take.url) == take else { throw CaptureError("The recording changed during recovery.") }
+        if let resolved {
+            let manifest = take.url.appendingPathComponent(CaptureBundle.manifestName)
+            try resolved.write(to: manifest, options: .atomic)
+            TakeRecorder.protect(manifest)
+        }
+        try TakeRecorder.publish(take.url, to: target)
+        return try summary(of: target)
+    }
+
     /// The next take number for a script line, counting what is already on this device.
     public func nextTake(line: Int) -> Int {
-        (takes().filter { $0.prompt.scriptLine == line }.compactMap(\.take).max() ?? 0) + 1
+        ((takes() + interruptedTakes()).filter { $0.prompt.scriptLine == line }.compactMap(\.take).max() ?? 0) + 1
     }
 
     /// A file name for a new take that no existing capture uses.

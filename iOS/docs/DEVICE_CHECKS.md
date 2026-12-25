@@ -38,6 +38,15 @@ Everything that can be checked without hardware is covered by the automated test
 | 13 | Double-click it on the Mac | Face Animation Studio opens it and shows the import report and the moving face | Unverified | |
 | 14 | Send the same take with Save to Files, then copy it by cable | The bundle imports with `face-animation import-capture` | Unverified | |
 
+## Recovery on a phone
+
+| Check | Expected result | Status |
+|---|---|---|
+| Record a second take, then terminate the app while on-device recognition is running after Stop. Reopen Library. | The original remains playable. The second take appears under Interrupted saves. | Unverified |
+| Recover the interrupted take, then send it to the Mac. | The Mac reads the original frame count and audio. An interrupted recognition pass may omit words. The first take remains available. | Unverified |
+| Switch to Library immediately after Stop. | Saving completes once and releases the camera. No duplicate or missing take appears. | Unverified |
+| With a saved take and a pending recovery, select Delete saved captures in Settings. | Only reviewed saved takes are removed. The unfinished save stays available in Library. | Unverified |
+
 ## P1-1 Word timings
 
 | # | Check | Expected | Result | Notes |

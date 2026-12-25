@@ -91,8 +91,14 @@ public final class CaptureEngine: @unchecked Sendable {
     }
 
     public func stop() {
-        source.stop()
+        stopSource()
         cancelTake()
+    }
+
+    /// Release the camera while an already requested save takes ownership of
+    /// the writer. The caller must still finish or cancel the current take.
+    public func stopSource() {
+        source.stop()
         lock.lock(); running = false; lock.unlock()
     }
 
@@ -168,7 +174,7 @@ public final class CaptureEngine: @unchecked Sendable {
         lock.lock()
         let tap = frameTap
         state.quality = !frame.isTracked ? .noFace : frame.isCameraNormal ? .good : .limited
-        if frame.isTracked {
+        if frame.isTracked, frame.values.count == FaceFrame.floatCount {
             for slot in 0..<FaceFrame.coefficientCount {
                 let value = frame.values[slot]
                 activity[slot] = activity[slot] * 0.92 + abs(value - latest[slot]) + value * 0.02
@@ -202,8 +208,8 @@ public final class CaptureEngine: @unchecked Sendable {
                 fallback = true
             }
         }
-        lock.unlock()
         current?.append(frame)
+        lock.unlock()
         tap?(frame)
         beep?()
         if fallback, source.useAudioFallback() {
@@ -225,7 +231,7 @@ public final class CaptureEngine: @unchecked Sendable {
             takeHeardAudio = true
             state.audioPath = chunk.path
         }
-        lock.unlock()
         current?.append(chunk)
+        lock.unlock()
     }
 }

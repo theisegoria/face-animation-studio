@@ -119,6 +119,39 @@ import FaceCaptureCore
     #expect(try FaceCapture.read(saved.url) == before)
     #expect(model.prepareToScanCode())
     #expect(model.engine == nil)
+    // A relaunch finds a stopped take. It remains private until the user
+    // chooses recovery, even across a deletion of the previously shown list.
+    var checkpoint = before
+    checkpoint.manifest.captureId = UUID().uuidString
+    let staging = model.library.directory.appendingPathComponent(".recording-" + checkpoint.manifest.captureId)
+    try checkpoint.write(to: staging)
+    let reopened = AppModel(arguments: ["-replaySynthetic", "-skipFirstRun"], defaults: defaults)
+    let pending = try #require(reopened.interrupted.first)
+    let reviewed = reopened.takes
+    #expect(reviewed.count == 2 && pending.captureId == checkpoint.manifest.captureId)
+    await reopened.recover(pending)
+    #expect(reopened.interrupted.isEmpty && reopened.recoveryError == nil)
+    #expect(reopened.takes.count == 3 && !reopened.sealing)
+    #expect(try FaceCapture.read(saved.url) == before)
+    reopened.deleteAll(reviewed: reviewed)
+    let recovered = try #require(reopened.takes.first)
+    #expect(reopened.takes.count == 1 && recovered.captureId == pending.captureId)
+    #expect(try FaceCapture.read(recovered.url).frames == before.frames)
+    // A tab change between tapping Stop and the asynchronous save must
+    // release the source without losing ownership of the writer.
+    reopened.startEngine()
+    reopened.record()
+    for _ in 0..<100 where reopened.snapshot.frames < 8 { try await Task.sleep(for: .milliseconds(40)) }
+    try #require(reopened.snapshot.frames >= 8)
+    reopened.leaveCapture()
+    #expect(reopened.engine?.isRecording == true)
+    reopened.stopTake()
+    reopened.leaveCapture()
+    #expect(reopened.engine == nil)
+    for _ in 0..<100 where reopened.sealing { try await Task.sleep(for: .milliseconds(50)) }
+    #expect(reopened.takes.count == 2 && reopened.interrupted.isEmpty)
+    #expect(reopened.message == nil && reopened.engine == nil)
+    model.refreshTakes()
 }
 
 @MainActor @Test func pairingTrustsOneMacAndRevokingForgetsIt() throws {
