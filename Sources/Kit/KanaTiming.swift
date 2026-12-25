@@ -296,8 +296,9 @@ public enum KanaTiming {
             }
         }
         guard let timing else { throw StudioError("Choose one of --duration, --mora or --ends.") }
-        let data = try line(kana: text, timing: timing, lead: lead, tail: tail)
         let output = URL(fileURLWithPath: args[args.count-1])
+        guard output.pathExtension.lowercased() == "json" else { throw StudioError("Choose a .json file for speech timing.") }
+        let data = try line(kana: text, timing: timing, lead: lead, tail: tail)
         try data.write(to: output, options: .atomic)
         let list = try units(text)
         let pauses = list.filter(\.isPause).count

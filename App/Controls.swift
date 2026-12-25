@@ -206,9 +206,10 @@ struct Controls: View {
         do {
             if saving {
                 let panel = NSSavePanel()
+                panel.allowedContentTypes = [UTType(filenameExtension: "facestyle") ?? .data]
                 panel.nameFieldStringValue = "Performance.facestyle"
                 guard panel.runModal() == .OK, let url = panel.url else { return }
-                try FaceStyle(project: document.project).encoded().write(to:url,options:.atomic)
+                try FaceStyle(project: document.project).save(to: url)
             } else {
                 let panel = NSOpenPanel()
                 guard panel.runModal() == .OK, let url = panel.url else { return }

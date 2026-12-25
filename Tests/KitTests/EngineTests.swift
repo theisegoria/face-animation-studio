@@ -48,6 +48,36 @@ private func fixture() throws -> Project {
     #expect(poses.count == 12)
 }
 
+@Test func projectExportMatchesEveryEditorFormatAndProtectsOtherDocuments() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let project = try fixture()
+    let original = try project.encoded()
+    let source = folder.appendingPathComponent("Line.faceproject")
+    try original.write(to: source)
+    #expect(throws: StudioError.self) { try Engine.export(project, to: source) }
+    #expect(try Data(contentsOf: source) == original)
+    let expected = try Track(Performer(project))
+    for ext in ["facetrack", "json", "csv", "gltf", "glb"] {
+        let file = folder.appendingPathComponent("Export." + ext.uppercased())
+        let editor = folder.appendingPathComponent("Editor." + ext)
+        try Engine.export(project, to: file)
+        try Engine.export(project, as: ext, to: editor)
+        let bytes = try Data(contentsOf: file)
+        #expect(try bytes == Data(contentsOf: editor))
+        switch ext {
+        case "facetrack": #expect(try Track(bytes).frames == expected.frames)
+        case "json": #expect(try JSONDecoder().decode(Track.self, from: bytes).encoded() == expected.encoded())
+        case "csv":
+            let lines = String(decoding: bytes, as: UTF8.self).split(separator: "\n")
+            #expect(lines.first.map(String.init) == "seconds," + Track.names.joined(separator: ","))
+            #expect(lines.count == 1 + expected.frames.count)
+        default: #expect(try bytes == expected.gltf(binary: ext == "glb"))
+        }
+    }
+}
+
 @Test func trackRuntimeAndCorruption() throws {
     let track = try Track(Performer(fixture()))
     let data = try track.encoded()

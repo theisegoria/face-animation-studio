@@ -101,6 +101,33 @@ public struct FaceStyleHistory: Sendable, Equatable {
     public func encoded() throws -> Data { try history.encoded() }
 }
 
+extension FaceStyle {
+    /// The editor may refresh an existing style after the save panel confirms replacement.
+    /// Keep that file's own history and references, including exact no-op saves.
+    public func save(to url: URL) throws {
+        guard url.isFileURL, url.pathExtension.lowercased() == "facestyle" else {
+            throw StudioError("Choose a .facestyle output file.")
+        }
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            try encoded().write(to: url, options: .withoutOverwriting)
+            return
+        }
+        let original = try HistoryTimeline.file(url)
+        let previous = try FaceStyleHistory(data: original)
+        var timeline = previous.history
+        guard timeline.warnings.isEmpty else {
+            throw StudioError("This style has incomplete history. Save a new copy instead.")
+        }
+        guard previous.style != self else { return }
+        try timeline.record(encoded(), op: "Save Style")
+        let bytes = try timeline.encoded()
+        guard try HistoryTimeline.file(url) == original else {
+            throw StudioError("The style changed while saving. Reopen it and retry.")
+        }
+        try bytes.write(to: url, options: .atomic)
+    }
+}
+
 extension FaceStyleHistory {
     public static let usage = """
     style-edit new --out <base.facestyle>

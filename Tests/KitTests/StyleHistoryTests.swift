@@ -74,6 +74,38 @@ import Testing
     #expect(throws:HistoryError.self) { try FaceStyle.read(JSONSerialization.data(withJSONObject:wrapped)) }
 }
 
+@Test func editorStyleSaveKeepsHistoryAndLinkedAssets() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let output = folder.appendingPathComponent("Style.facestyle")
+    let plain = FaceStyle(project: Project())
+    try plain.save(to: output)
+    #expect(try Data(contentsOf: output) == plain.encoded())
+    var editor = try FaceStyleHistory(data: Data(contentsOf: output))
+    try editor.apply(.language("ja"))
+    let rig = folder.appendingPathComponent("Rig.glb")
+    try Data("mesh".utf8).write(to: rig)
+    let ref = try HistoryReference.make(file: rig, relativeTo: output, kind: "mesh", role: "rig")
+    var history = editor.history
+    try history.link(ref)
+    try history.encoded().write(to: output)
+    try plain.save(to: output)
+    let bytes = try Data(contentsOf: output)
+    var saved = try FaceStyleHistory(data: bytes)
+    #expect(saved.style == plain && saved.history.references == [ref])
+    #expect(saved.history.cursor == history.cursor + 1)
+    try plain.save(to: output)
+    #expect(try Data(contentsOf: output) == bytes)
+    try saved.undo()
+    #expect(saved.style == editor.style && saved.history.references == [ref])
+    let project = folder.appendingPathComponent("Other.faceproject")
+    let original = try Project().encoded()
+    try original.write(to: project)
+    #expect(throws: StudioError.self) { try plain.save(to: project) }
+    #expect(try Data(contentsOf: project) == original)
+}
+
 @Test func styleHistoryCLIAndPlainExport() throws {
     let fm = FileManager.default
     let dir = fm.temporaryDirectory.appendingPathComponent("style-edits-"+UUID().uuidString)

@@ -160,6 +160,20 @@ private final class Counter: @unchecked Sendable {
     let bytes = try Data(contentsOf: output)
     _ = try CaptureCommand.run(["capture-set", captures.path, "--out", output.path])
     #expect(try Data(contentsOf: output) == bytes)
+    let unrelated = folder.appendingPathComponent("Notes.json")
+    try Data("{}".utf8).write(to: unrelated)
+    for original in [unrelated, captures.appendingPathComponent("A.speech-info.json"),
+                     captures.appendingPathComponent("A.facecapture/manifest.json"),
+                     captures.appendingPathComponent("day2/B.facecapture/words.json")] {
+        let before = try Data(contentsOf: original)
+        #expect(throws: StudioError.self) { try CaptureCommand.run(["capture-set", captures.path, "--out", original.path]) }
+        #expect(try Data(contentsOf: original) == before)
+    }
+    for name in ["day2/B.json", "day2/B.speech-info.json", "A.facecapture/Unexpected.json"] {
+        let destination = captures.appendingPathComponent(name)
+        #expect(throws: StudioError.self) { try CaptureCommand.run(["capture-set", captures.path, "--out", destination.path]) }
+        #expect(!FileManager.default.fileExists(atPath: destination.path))
+    }
     #expect(throws: StudioError.self) { try CaptureCommand.run(["capture-set", folder.appendingPathComponent("none").path, "--out", output.path]) }
     #expect(throws: StudioError.self) { try CaptureCommand.run(["capture-set", captures.path, "--out", folder.appendingPathComponent("set.txt").path]) }
 }

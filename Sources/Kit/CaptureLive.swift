@@ -142,12 +142,32 @@ public enum CaptureSet {
     public static func run(_ arguments: [String]) throws -> String {
         guard arguments.count == 4, arguments[0] == "capture-set", arguments[2] == "--out" else { throw StudioError("Usage:\n\(usage)") }
         let output = URL(fileURLWithPath: arguments[3]).absoluteURL.standardizedFileURL
-        guard output.pathExtension == "json" else { throw StudioError("Choose a .json file for the set.") }
+        guard output.pathExtension.lowercased() == "json" else { throw StudioError("Choose a .json file for the set.") }
+        let fm = FileManager.default
+        // A new A.json or A.speech-info.json next to A.facecapture would be
+        // read as speech timing on the next scan and hide the take as invalid.
+        let stem = output.deletingPathExtension()
+        var candidates = [stem]
+        if stem.pathExtension.lowercased() == "speech-info" { candidates.append(stem.deletingPathExtension()) }
+        let parent = output.deletingLastPathComponent().resolvingSymlinksInPath()
+        guard !parent.pathComponents.contains(where: { $0.lowercased().hasSuffix("." + FaceCapture.fileExtension) }),
+              !candidates.contains(where: { fm.fileExists(atPath: $0.appendingPathExtension(FaceCapture.fileExtension).path) }) else {
+            throw StudioError("Choose a set name outside capture bundles and distinct from the takes' speech timing files.")
+        }
+        let refreshing = fm.fileExists(atPath: output.path)
+        if refreshing {
+            let attributes = try output.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            guard attributes.isRegularFile == true, attributes.isSymbolicLink == false,
+                  let prior = try? JSONDecoder().decode(Listing.self, from: Data(contentsOf: output)),
+                  prior.format == format, prior.formatVersion == 1 else {
+                throw StudioError("Choose a new JSON file or an existing capture set to refresh.")
+            }
+        }
         let listing = try list(URL(fileURLWithPath: arguments[1]).absoluteURL.standardizedFileURL, relativeTo: output.deletingLastPathComponent())
         guard !listing.takes.isEmpty || !listing.skipped.isEmpty else { throw StudioError("No .facecapture bundles were found.") }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try (try encoder.encode(listing) + Data([10])).write(to: output, options: .atomic)
+        try (try encoder.encode(listing) + Data([10])).write(to: output, options: refreshing ? .atomic : .withoutOverwriting)
         let seconds = listing.takes.reduce(0) { $0 + $1.durationSeconds }
         var lines = [String(format: "%d takes, %.1f s, %d with speech timing, %d with words → %@", listing.takes.count, seconds,
                             listing.takes.filter { $0.speechInfo != nil }.count, listing.takes.filter { $0.words != nil }.count, output.lastPathComponent)]

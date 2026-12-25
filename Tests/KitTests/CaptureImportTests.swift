@@ -228,6 +228,36 @@ private func rebuilt(_ capture: FaceCapture, frames: [FaceFrame]) throws -> Face
     #expect(try FaceCapture.read(bundle) == capture)
 }
 
+@Test func linkedCapturesKeepDistinctReferencesWhenIDPrefixesMatch() throws {
+    let folder = try scratch()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let project = folder.appendingPathComponent("Clip.faceproject")
+    var history = try HistoryTimeline(data: Project().encoded(), tool: Studio.cli)
+    history.enable()
+    try history.encoded().write(to: project)
+    var take = try SyntheticFaceCapture.make(seconds: 2)
+    let a = folder.appendingPathComponent("A.facecapture")
+    let b = folder.appendingPathComponent("B.facecapture")
+    take.manifest.captureId = "11111111-2222-4333-8444-555555555555"
+    try take.write(to: a)
+    take.manifest.captureId = "11111111-2222-4333-8444-666666666666"
+    try take.write(to: b)
+    let first = try CaptureLink.attach(bundle: a, toProject: project)
+    let second = try CaptureLink.attach(bundle: b, toProject: project)
+    #expect(first.role == "capture-111111112222")
+    #expect(second.role == "capture-" + take.manifest.captureId.lowercased())
+    let after = try Data(contentsOf: project)
+    #expect(try CaptureLink.attach(bundle: b, toProject: project) == second)
+    #expect(try Data(contentsOf: project) == after)
+    var saved = try HistoryTimeline(data: after, tool: Studio.cli)
+    #expect(saved.references == [first, second] && saved.cursor == 2)
+    #expect(saved.references.allSatisfy { $0.status(relativeTo: project) == "current" })
+    try saved.undo()
+    #expect(saved.references == [first])
+    try saved.redo()
+    #expect(saved.references == [first, second])
+}
+
 @Test func capturedRigPreviewAndDirectExportMatchTheTrack() throws {
     let folder = try scratch()
     defer { try? FileManager.default.removeItem(at:folder) }

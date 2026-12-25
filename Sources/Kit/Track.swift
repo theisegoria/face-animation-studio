@@ -123,8 +123,7 @@ struct Track: Codable {
 
 extension Engine {
     public static func export(_ project: Project, to url: URL) throws {
-        let driver = try Performer(project)
-        try Track(driver).encoded().write(to: url, options: .atomic)
+        try export(project, as: url.pathExtension.lowercased(), to: url)
     }
 
     public static func export(_ project: Project, as format: String, to url: URL) throws {

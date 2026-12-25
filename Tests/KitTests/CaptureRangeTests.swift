@@ -192,6 +192,12 @@ private func rangeScratch() throws -> URL {
     try bytes.write(to:project)
     let output = folder.appendingPathComponent("Invalid.facetrack")
     let args = ["import-capture",fixture.path,"--project",project.path,"--out",output.path]
+    let missing = folder.appendingPathComponent("missing/Track.facetrack")
+    #expect(throws: (any Error).self) {
+        try CaptureCommand.run(Array(args.dropLast()) + [missing.path])
+    }
+    #expect(try Data(contentsOf: project) == bytes)
+    #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("captures").path))
     for opts in [["--range","-1:90"],["--range","1:1"],["--range","300:301"],["--range","end"],
                  ["--range","1:5:6"],["--range","words:2:1"],["--range","words:0:12"],
                  ["--holds","sometimes"],["--holds","reject"],["--range","91:120","--holds","reject"],

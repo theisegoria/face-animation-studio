@@ -211,6 +211,9 @@ private func phonemes(_ kana: String) throws -> [String] {
     let track = folder.appendingPathComponent("line.facetrack").path
     #expect(try Engine.run(["bake", line, "--emotion", "happy", "--out", track]) == "Wrote 235 frames to line.facetrack.")
     #expect(try Engine.run(["inspect", track]).hasPrefix("FTRK v1 · 235 frames"))
+    let trackBytes = try Data(contentsOf: URL(fileURLWithPath: track))
+    #expect(throws: StudioError.self) { try Engine.run(["kana", reading, "--mora", "0.15", "--out", track]) }
+    #expect(try Data(contentsOf: URL(fileURLWithPath: track)) == trackBytes)
     let again = folder.appendingPathComponent("again.json").path
     _ = try Engine.run(["kana", reading, "--duration", "3.9", "--lead", "0.1", "--tail", "0.2", "--out", again])
     #expect(try Data(contentsOf: URL(fileURLWithPath: again)) == Data(contentsOf: URL(fileURLWithPath: line)))

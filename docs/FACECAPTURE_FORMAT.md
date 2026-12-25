@@ -181,7 +181,9 @@ A capture longer than 600 s cannot become a track, because the track format stop
 
 With `--project`, the bundle is copied to `captures/` beside the project file and recorded in the project's
 `suite.references` with kind `capture`, role `capture-<first 12 characters of the capture id>` and the SHA-256 of its
-`manifest.json`. The project must have history enabled (`face-animation history init <project>`).
+`manifest.json`. The project must have history enabled (`face-animation history init <project>`). If the short role
+already belongs to another asset, the studio uses the full capture UUID. Importing the same verified copy again
+keeps its existing link and undo history.
 
 ## Select an excerpt
 
@@ -335,6 +337,9 @@ Lists every `.facecapture` under the folder: its path, capture id, manifest hash
 window, device, the 24 kHz audio path, the word timings, and a `<name>.speech-info.json` beside the bundle when one has
 been supplied. Paths are relative to the folder that holds `set.json`. A bundle that fails validation is listed under
 `skipped` with the reason. Keep captures under `captures/`, which Git ignores.
+
+Choose a new JSON file or an existing version 1 set to refresh. Store the set outside individual capture bundles.
+For a take named `A.facecapture`, reserve both `A.json` and `A.speech-info.json` beside it for speech timing.
 
 ## Local link and live preview
 

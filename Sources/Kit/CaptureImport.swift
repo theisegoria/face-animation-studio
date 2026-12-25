@@ -377,10 +377,18 @@ public enum CaptureCommand {
                 if values["--project"] != nil { lines.append("Project reference includes the complete source capture.") }
             }
             if let project = values["--project"] {
+                // Finish encoding and staging beside the destination before changing
+                // project history. A failed rig conversion or bad folder leaves no link.
+                let manager = FileManager.default
+                let staging = output.deletingLastPathComponent().appendingPathComponent(".face-import-" + UUID().uuidString)
+                try manager.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+                defer { try? manager.removeItem(at: staging) }
+                let prepared = staging.appendingPathComponent(output.lastPathComponent)
+                try clip.write(to: prepared, rig: rig, fit: fit)
                 let reference = try CaptureLink.attach(bundle: bundle, toProject: URL(fileURLWithPath: project).absoluteURL.standardizedFileURL)
+                try manager.moveItem(at: prepared, to: output)
                 lines.append("Linked in \(URL(fileURLWithPath: project).lastPathComponent) as \(reference.role): \(reference.path)")
-            }
-            try clip.write(to:output,rig:rig,fit:fit)
+            } else { try clip.write(to: output, rig: rig, fit: fit) }
             if let path = values["--rig"] {
                 lines.append("Mapped 52 channels and head rotation to \(URL(fileURLWithPath:path).lastPathComponent).")
                 if fit.lips { lines.append("Fitted S-11 lip contact.") }
@@ -442,7 +450,7 @@ public enum CaptureLink {
         else { _ = try Project.read(bytes) }
     }
 
-    /// The role a capture takes in a project: unique per capture, stable across imports.
+    /// Preferred short role. If it is already in use, try the complete capture ID.
     public static func role(captureId: String) -> String {
         "capture-" + captureId.lowercased().filter { $0.isLetter || $0.isNumber }.prefix(12)
     }
@@ -490,20 +498,32 @@ public enum CaptureLink {
             }
             copied = true
         }
-        let role = role(captureId: manifest.captureId)
         do {
             let listing = try HistoryCommand.run(["list", project.path], tool: Studio.cli,
                                                  extensions: [Studio.projectExtension], validate: validate)
-            let object = try JSONSerialization.jsonObject(with: Data(listing.utf8)) as? [String: Any]
-            let references = object?["references"] as? [[String: Any]] ?? []
-            let linked = references.contains { $0["role"] as? String == role }
-            _ = try HistoryCommand.run([linked ? "relink" : "link", project.path] + (linked ? [] : ["--kind", kind])
-                                       + ["--role", role, "--file", destination.path],
+            guard let object = try JSONSerialization.jsonObject(with: Data(listing.utf8)) as? [String: Any],
+                  let references = object["references"] as? [[String: String]] else {
+                throw StudioError("Could not read the project's linked captures.")
+            }
+            // Reimporting the same verified bundle is a no-op. A prefix collision
+            // must never replace another capture or a different kind of asset.
+            let names = [role(captureId: manifest.captureId), "capture-" + manifest.captureId.lowercased()]
+            var available: HistoryReference?
+            for name in names {
+                let candidate = try HistoryReference.make(file: destination, relativeTo: project, kind: kind, role: name)
+                if let prior = references.first(where: { $0["role"] == name }) {
+                    if prior["kind"] == kind, prior["path"] == candidate.path, prior["sha256"] == candidate.sha256 {
+                        return candidate
+                    }
+                } else if available == nil { available = candidate }
+            }
+            guard let available else { throw StudioError("Both capture roles are in use. Check the project's linked assets.") }
+            _ = try HistoryCommand.run(["link", project.path, "--kind", kind, "--role", available.role, "--file", destination.path],
                                        tool: Studio.cli, extensions: [Studio.projectExtension], validate: validate)
+            return available
         } catch {
             if copied { try? manager.removeItem(at: destination) }
             throw error
         }
-        return try HistoryReference.make(file: destination, relativeTo: project, kind: kind, role: role)
     }
 }

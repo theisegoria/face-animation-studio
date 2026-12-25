@@ -60,8 +60,11 @@ mkdir -p build
 "$cli" inspect Examples/Sample.faceproject
 "$cli" preview Examples/Sample.faceproject
 "$cli" export Examples/Sample.faceproject --out build/Example.facetrack
+"$cli" export Examples/Sample.faceproject --out build/Example.glb
 "$cli" --help
 ```
+
+`export` uses the editor's writers for `.facetrack`, `.json`, `.csv`, `.gltf` and `.glb`. Choose a path separate from the project and its linked assets. `demo` requires a new `.faceproject` file.
 
 [Engine guide](docs/Engine.md) · [Runtime](Runtime) · [Architecture and roadmap](docs/Roadmap.md) · [Contributing](CONTRIBUTING.md) · [Packaging](docs/Release.md)
 

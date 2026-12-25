@@ -12,6 +12,7 @@ example="$PWD/Examples/Sample.faceproject"
 work="$(mktemp -d "$PWD/build/check.XXXXXXXX")"
 "$cli" demo --out "$work/Sample.faceproject"
 cmp "$example" "$work/Sample.faceproject"
+bash script/check_project_exports.sh "$cli"
 "$cli" inspect "$example"
 ./script/test_history.sh "$cli"
 "$cli" preview "$example"
@@ -19,6 +20,7 @@ cmp "$example" "$work/Sample.faceproject"
 test -s "$work/Baked.facetrack" || test -d "$work/Baked.facetrack"
 ./script/build_and_run.sh --build
 app="$PWD/build/Build/Products/Debug/Face Animation Studio.app"
+bash script/check_project_exports.sh "$app/Contents/MacOS/face-animation"
 # Direct the copied document to this build, including when another build owns the file type.
 # Compare the independent SwiftPM and Xcode products before launching the app.
 "$cli" inspect "$example" > "$work/swiftpm.json"
