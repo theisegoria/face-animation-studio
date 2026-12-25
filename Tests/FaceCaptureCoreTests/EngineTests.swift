@@ -75,6 +75,41 @@ private final class Counter: @unchecked Sendable {
     #expect(throws: CaptureError.self) { try engine.endTake() }
 }
 
+@Test func cameraFailureFreezesTheTakeBeforeResumedFramesAndMicrophoneCallbacks() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let source = ManualSource()
+    let engine = CaptureEngine(source: source)
+    defer { engine.stop() }
+    let live = Counter()
+    engine.onFrame { _ in live.add() }
+    let capture = try SyntheticFaceCapture.make(seconds: 2)
+    let wave = try WAV.decode(try #require(capture.audio))
+    try engine.start()
+    try engine.beginTake(configuration(folder, source))
+    let start = capture.frames[0].timestamp
+    source.send(.audio(AudioChunk(time: start, sampleRate: wave.sampleRate, samples: wave.samples, path: "manual")))
+    for frame in capture.frames { source.send(.frame(frame)) }
+    source.send(.failed("Camera interrupted"))
+    // The UI has not yet polled. A trailing microphone buffer and a resumed
+    // camera callback must not turn two seconds into an unimportable 601 s take.
+    source.send(.audio(AudioChunk(time: start + 2, sampleRate: wave.sampleRate, samples: [777], path: "late")))
+    source.send(.frame(SyntheticFaceCapture.frame(601 * 60)))
+    source.send(.failed("Secondary error"))
+    let frozen = engine.snapshot
+    #expect(frozen.failure == "Camera interrupted" && engine.isRecording && frozen.phase == .reading)
+    #expect(frozen.frames == capture.frames.count && frozen.elapsed == 2 && live.count == capture.frames.count)
+    #expect(frozen.quality == .noFace && !frozen.hasAudio && frozen.level == 0)
+    let saved = try engine.endTake()
+    let read = try FaceCapture.read(saved.bundle)
+    #expect(read.frames == capture.frames && read.audio == capture.audio && read.speech == capture.speech)
+    let library = TakeLibrary(directory: folder)
+    let review = try library.review(library.summary(of: saved.bundle))
+    #expect(review.duration == 2 && review.trackingGaps.isEmpty && review.audio == capture.audio)
+    #expect(throws: CaptureError.self) { try engine.beginTake(configuration(folder, source, name: "Unusable")) }
+    #expect(!engine.isRecording && library.takes().count == 1)
+}
+
 @Test func interruptedReadingCanBeRecoveredAfterTheEngineExits() throws {
     let folder = try scratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }

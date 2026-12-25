@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import AudioToolbox
 import CompanionFormat
 import CompanionFixtures
@@ -19,6 +20,7 @@ import FaceCaptureCore
     let library: TakeLibrary
     private let defaults: UserDefaults
     private let scriptURL: URL
+    private let protectedDataAvailable: @MainActor () -> Bool
 
     var lines: [ScriptLine] { didSet { saveScript() } }
     var lineIndex: Int { didSet { defaults.set(lineIndex, forKey: "lineIndex") } }
@@ -35,6 +37,7 @@ import FaceCaptureCore
     var lastTake: TakeSummary?
     var message: String?
     var sealing = false
+    private(set) var waitingForUnlock = false
     var firstRunDone: Bool { didSet { defaults.set(firstRunDone, forKey: "firstRunDone") } }
     /// 0 keeps the device's own audio rate.
     var preferredRate: Int { didSet { defaults.set(preferredRate, forKey: "preferredRate") } }
@@ -56,10 +59,13 @@ import FaceCaptureCore
     }
     private var recording: Recording?
 
-    init(arguments: [String] = ProcessInfo.processInfo.arguments, defaults: UserDefaults = .standard, link: LinkModel? = nil) {
+    init(arguments: [String] = ProcessInfo.processInfo.arguments, defaults: UserDefaults = .standard,
+         link: LinkModel? = nil, documentsDirectory: URL? = nil,
+         protectedDataAvailable: @escaping @MainActor () -> Bool = { UIApplication.shared.isProtectedDataAvailable }) {
         self.defaults = defaults
+        self.protectedDataAvailable = protectedDataAvailable
         self.link = link ?? LinkModel()
-        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+        let documents = documentsDirectory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         library = TakeLibrary(directory: documents.appendingPathComponent("Captures", isDirectory: true))
         scriptURL = documents.appendingPathComponent("script.json")
@@ -123,6 +129,8 @@ import FaceCaptureCore
     }
 
     func refreshTakes() {
+        // Locked files are not missing takes. Keep the current selection.
+        if recording != nil && !protectedDataAvailable() { return }
         takes = library.takes()
         interrupted = library.interruptedTakes().filter { $0.captureId != recording?.captureId }
         countsByPrompt = takes.reduce(into: [:]) { $0[$1.prompt, default: 0] += 1 }
@@ -163,6 +171,11 @@ import FaceCaptureCore
             }
             source = ReplayFaceSource(capture, pace: .recorded, loops: 360)
         }
+        startEngine(using: source)
+    }
+
+    func startEngine(using source: any FaceSource) {
+        guard engine == nil else { return }
         let next = CaptureEngine(source: source)
         let sender = link.sender
         next.onFrame { sender.push($0) }
@@ -184,6 +197,12 @@ import FaceCaptureCore
         }
     }
 
+    func restartAfterFailure() {
+        guard snapshot.failure != nil, !isRecording, !sealing else { return }
+        stopEngine()
+        startEngine()
+    }
+
     // Pairing takes the camera away from the recorder. Switching tabs does
     // not finish a take, so recheck the engine itself before releasing it.
     func prepareToScanCode() -> Bool {
@@ -199,6 +218,7 @@ import FaceCaptureCore
     }
 
     func stopEngine() {
+        guard !waitingForUnlock else { return }
         poll?.cancel()
         poll = nil
         if !sealing {
@@ -217,7 +237,12 @@ import FaceCaptureCore
         guard let engine else { return }
         let next = engine.snapshot
         if next != snapshot { snapshot = next }
-        if next.ended, engine.isRecording, !sealing { stopTake() }
+        if next.ended || next.failure != nil || waitingForUnlock, engine.isRecording, !sealing { stopTake() }
+        if next.failure != nil && !waitingForUnlock {
+            // The engine is frozen. Only an explicit restart can begin a new stream.
+            poll?.cancel()
+            poll = nil
+        }
     }
 
     func record() { beginRecording(replacing: nil) }
@@ -252,6 +277,14 @@ import FaceCaptureCore
 
     func stopTake() {
         guard let engine, engine.isRecording, let recording, !sealing else { return }
+        // Settling reopens the protected files to hash them. During an interruption
+        // the engine has already frozen both streams. Keep the writer and poll
+        // until iOS permits those reads, even if Stop is pressed a second time.
+        guard protectedDataAvailable() else {
+            waitingForUnlock = true
+            return
+        }
+        waitingForUnlock = false
         let original = recording.replacing
         // Stopping during the countdown cancels a retake. There is no reading yet.
         if let original, case .neutral = engine.snapshot.phase {
@@ -263,7 +296,10 @@ import FaceCaptureCore
         }
         sealing = true
         let language = recording.line.language
-        let wantWords = recogniseWords
+        // Don't start a recognition permission prompt or a minute-long analysis
+        // while the camera is unavailable. Save the partial voice and pose first.
+        let wasInterrupted = engine.snapshot.failure != nil
+        let wantWords = recogniseWords && !wasInterrupted
         // The replay is a tone, not a voice: it is reported as "no speech" without asking the recogniser,
         // so the built-in recording never raises a permission prompt.
         let live = mode == .live
@@ -279,7 +315,9 @@ import FaceCaptureCore
                     TakeProtection.apply(to: result.bundle)
                     let saved = try library.summary(of: result.bundle)
                     if let original {
-                        if let failure = engine.snapshot.failure { throw CaptureError(failure) }
+                        guard engine.snapshot.failure == nil else {
+                            throw CaptureError("The original and the interrupted retake are both in Library.")
+                        }
                         guard await self.stillSelected(recording) else {
                             throw CaptureError("The script changed during the retake. Both recordings are in the Library.")
                         }
@@ -294,7 +332,7 @@ import FaceCaptureCore
             switch outcome {
             case .success(let take):
                 lastTake = take
-                message = nil
+                message = wasInterrupted ? "Saved the partial take in Library." : nil
             case .failure(let error):
                 if let original, takes.contains(original) { lastTake = original }
                 message = error.localizedDescription

@@ -54,6 +54,9 @@ Everything that can be checked without hardware is covered by the automated test
 |---|---|---|
 | Record a second take, then terminate the app while on-device recognition is running after Stop. Reopen Library. | The original remains playable. The second take appears under Interrupted saves. | Unverified |
 | Recover the interrupted take, then send it to the Mac. | The Mac reads the original frame count and audio. An interrupted recognition pass may omit words. The first take remains available. | Unverified |
+| During a reading, interrupt camera access, then return to Face Capture. | The partial take stops at the interruption. Review and Mac import show no extra gap or resumed audio. Word timing is skipped for this save. Restart returns to preview without starting another take. | Unverified |
+| Lock the iPhone during a retake, wait until protected files become unavailable, then unlock and return to Face Capture. | The partial retake saves once after unlock. Library contains the intact original and the partial recording through the interruption. | Unverified |
+| Interrupt the camera while reading a retake, then repeat during the countdown. | The original stays playable in both cases. The interrupted reading is a separate take in Library. The cancelled countdown adds no take. | Unverified |
 | Switch to Library immediately after Stop. | Saving completes once and releases the camera. No duplicate or missing take appears. | Unverified |
 | With a saved take and a pending recovery, select Delete saved captures in Settings. | Only reviewed saved takes are removed. The unfinished save stays available in Library. | Unverified |
 

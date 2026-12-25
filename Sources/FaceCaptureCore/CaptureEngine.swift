@@ -110,12 +110,12 @@ public final class CaptureEngine: @unchecked Sendable {
     /// Starts recording from the next frame.
     public func beginTake(_ configuration: TakeRecorder.Configuration) throws {
         lock.lock()
-        let refusal = recorder != nil ? "A take is already recording." : running ? nil : "The capture source is not running."
+        let refusal = recorder != nil ? "A take is already recording." : running ? state.failure : "The capture source is not running."
         lock.unlock()
         if let refusal { throw CaptureError(refusal) }
         let next = try TakeRecorder(configuration)
         lock.lock()
-        guard recorder == nil, running else {
+        guard recorder == nil, running, state.failure == nil else {
             lock.unlock()
             next.cancel()
             throw CaptureError("The capture source stopped before the take began.")
@@ -162,7 +162,17 @@ public final class CaptureEngine: @unchecked Sendable {
         case .frame(let frame): take(frame)
         case .audio(let chunk): take(chunk)
         case .failed(let message):
-            lock.lock(); state.failure = message; lock.unlock()
+            // A failure is terminal for this source. Preserve the writer for
+            // endTake, but freeze both streams immediately, even if the app
+            // cannot poll the state until the phone returns to the foreground.
+            lock.lock()
+            if running && state.failure == nil {
+                state.failure = message
+                state.quality = .noFace
+                state.hasAudio = false
+                state.level = 0
+            }
+            lock.unlock()
         case .ended:
             lock.lock(); state.ended = true; lock.unlock()
         }
@@ -172,6 +182,7 @@ public final class CaptureEngine: @unchecked Sendable {
         var beep: (@Sendable () -> Void)?
         var fallback = false
         lock.lock()
+        guard running, state.failure == nil else { lock.unlock(); return }
         let tap = frameTap
         state.quality = !frame.isTracked ? .noFace : frame.isCameraNormal ? .good : .limited
         if frame.isTracked, frame.values.count == FaceFrame.floatCount {
@@ -224,6 +235,7 @@ public final class CaptureEngine: @unchecked Sendable {
         let rms = (sum / Double(max(1, chunk.samples.count))).squareRoot() / 32768
         let decibels = 20 * log10(max(rms, 1e-6))
         lock.lock()
+        guard running, state.failure == nil else { lock.unlock(); return }
         state.level = Float(min(1, max(0, (decibels + 60) / 60)))
         state.hasAudio = true
         let current = recorder

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 import CompanionLink
 import ARKit
@@ -52,6 +53,93 @@ import FaceCaptureCore
     #expect(speech.sampleRate == 24_000 && speech.samples.count == 48_000)
     #expect(speech.samples.firstIndex(where: { $0 > 1_000 }) == 30_000)
     #expect(speech.samples.suffix(6_000).allSatisfy { $0 == 0 })
+}
+
+private final class InterruptedSource: FaceSource {
+    let info: FaceSourceInfo
+    private let callback = Mutex<(@Sendable (FaceSourceEvent) -> Void)?>(nil)
+    init(_ fixture: CompanionFormat.FaceCapture) { info = ReplayFaceSource(fixture).info }
+    func start(_ handler: @escaping @Sendable (FaceSourceEvent) -> Void) {
+        callback.withLock { $0 = handler }
+    }
+    func stop() { callback.withLock { $0 = nil } }
+    func send(_ event: FaceSourceEvent) {
+        let handler = callback.withLock { $0 }
+        handler?(event)
+    }
+}
+
+@MainActor private final class TestPhone {
+    var unlocked = true
+}
+
+@MainActor @Test func cameraInterruptionSavesWithoutStopAndKeepsTheOriginalOnRetake() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let suite = "CameraInterruption-" + UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    let phone = TestPhone()
+    let model = AppModel(arguments: ["-replaySynthetic", "-skipFirstRun"], defaults: defaults,
+                         link: LinkModel(store: MemorySecretStore()), documentsDirectory: root,
+                         protectedDataAvailable: { phone.unlocked })
+    defer {
+        model.stopEngine()
+        defaults.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: root)
+    }
+    let fixture = try SyntheticFaceCapture.make(seconds: 2)
+    let wave = try WAV.decode(try #require(fixture.audio))
+    @MainActor func interruptReading(retake: Bool, duringCountdown: Bool = false) async throws {
+        let before = model.takes
+        let source = InterruptedSource(fixture)
+        model.startEngine(using: source)
+        if retake { model.retake() } else { model.record() }
+        try #require(model.isRecording)
+        source.send(.audio(AudioChunk(time: fixture.frames[0].timestamp, sampleRate: wave.sampleRate,
+                                      samples: wave.samples, path: "manual")))
+        for frame in fixture.frames.prefix(duringCountdown ? 3 : fixture.frames.count) { source.send(.frame(frame)) }
+        phone.unlocked = !retake
+        source.send(.failed("Camera interrupted"))
+        source.send(.frame(SyntheticFaceCapture.frame(601 * 60)))
+        if !phone.unlocked {
+            for _ in 0..<120 where !model.waitingForUnlock { try await Task.sleep(for: .milliseconds(40)) }
+            try #require(model.waitingForUnlock && model.isRecording && !model.sealing)
+            model.stopTake()
+            model.leaveCapture()
+            model.refreshTakes()
+            #expect(!model.prepareToScanCode() && !model.canEditScript)
+            #expect(model.takes == before && model.library.takes() == before)
+            #expect(model.engine?.isRecording == true && model.waitingForUnlock && !model.sealing)
+            phone.unlocked = true
+        }
+        for _ in 0..<120 where model.snapshot.failure == nil || model.isRecording || model.sealing {
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        try #require(model.snapshot.failure == "Camera interrupted" && !model.sealing && !model.isRecording)
+        #expect(!model.waitingForUnlock && !model.canRecord && model.interrupted.isEmpty)
+    }
+    try await interruptReading(retake: false)
+    let original = try #require(model.lastTake)
+    let saved = try FaceCapture.read(original.url)
+    #expect(saved.frames == fixture.frames && saved.audio == fixture.audio && saved.speech == fixture.speech)
+    #expect(!original.hasWords && original.durationSeconds == 2 && model.takes == [original])
+    model.restartAfterFailure()
+    #expect(model.canRetake && model.snapshot.failure == nil && !model.isRecording)
+    model.stopEngine()
+
+    try await interruptReading(retake: true)
+    #expect(model.lastTake == original && model.takes.count == 2 && model.takes.contains(original))
+    #expect(try FaceCapture.read(original.url) == saved)
+    let partial = try #require(model.takes.first { $0 != original })
+    let review = try model.library.review(partial)
+    #expect(review.duration == 2 && review.audio == fixture.audio && review.trackingGaps.isEmpty)
+    let snapshot = await model.prepareShare(partial)
+    let copy = try #require(snapshot)
+    #expect(try FaceCapture.read(copy.url).frames == fixture.frames)
+    model.stopEngine()
+    let beforeCountdown = model.takes
+    try await interruptReading(retake: true, duringCountdown: true)
+    #expect(model.lastTake == original && model.library.takes() == beforeCountdown)
+    #expect(try FaceCapture.read(original.url) == saved)
 }
 
 @MainActor @Test func replayTakeIsRecordedAndListed() async throws {

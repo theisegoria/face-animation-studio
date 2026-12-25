@@ -63,6 +63,7 @@ struct CaptureView: View {
     }
 
     private var phaseText: String {
+        if model.waitingForUnlock { return "Unlock to save this take" }
         if model.sealing { return "Saving…" }
         switch model.snapshot.phase {
         case .idle:
@@ -129,15 +130,22 @@ struct CaptureView: View {
                     .accessibilityHint("Keeps the previous recording until this take is saved.")
                     .accessibilityIdentifier("retakeButton")
                 Spacer()
-                Button {
-                    if model.isRecording { model.stopTake() } else { model.record() }
-                } label: {
-                    Label(model.isRecording ? "Stop" : "Record", systemImage: model.isRecording ? "stop.fill" : "record.circle")
-                        .font(.title3.bold()).frame(minWidth: 130)
+                if model.snapshot.failure != nil && !model.sealing && !model.isRecording {
+                    Button("Restart", systemImage: "arrow.clockwise") { model.restartAfterFailure() }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityHint("Restarts the camera without starting a new take.")
+                        .accessibilityIdentifier("restartCamera")
+                } else {
+                    Button {
+                        if model.isRecording { model.stopTake() } else { model.record() }
+                    } label: {
+                        Label(model.isRecording ? "Stop" : "Record", systemImage: model.isRecording ? "stop.fill" : "record.circle")
+                            .font(.title3.bold()).frame(minWidth: 130)
+                    }
+                    .buttonStyle(.borderedProminent).tint(.red)
+                    .disabled(model.waitingForUnlock || model.sealing || (!model.isRecording && !model.canRecord))
+                    .accessibilityIdentifier("recordButton")
                 }
-                .buttonStyle(.borderedProminent).tint(.red)
-                .disabled(model.sealing || (!model.isRecording && !model.canRecord))
-                .accessibilityIdentifier("recordButton")
                 Spacer()
                 VStack(alignment: .trailing) {
                     Text(String(format: "%.1f s", model.snapshot.elapsed)).monospacedDigit()

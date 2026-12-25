@@ -94,11 +94,17 @@ final class LiveFaceSource: NSObject, FaceSource, ARSessionDelegate, @unchecked 
 
     func stop() {
         session.pause()
+        endDelivery()
+    }
+
+    private func endDelivery(failure: String? = nil) {
         lock.lock()
+        let receiver = handler
         handler = nil
         let running = engine
         engine = nil
         lock.unlock()
+        if let failure { receiver?(.failed(failure)) }
         running?.inputNode.removeTap(onBus: 0)
         running?.stop()
     }
@@ -149,17 +155,25 @@ final class LiveFaceSource: NSObject, FaceSource, ARSessionDelegate, @unchecked 
     }
 
     func session(_ session: ARSession, didFailWithError error: Error) {
-        send(.failed(error.localizedDescription))
+        endDelivery(failure: error.localizedDescription)
     }
 
     func sessionWasInterrupted(_ session: ARSession) {
-        send(.failed("The camera was interrupted. Return to the app to continue."))
+        // ARKit is already paused. Release the fallback microphone now, but
+        // keep the interruption-ended notification so we can stop the old session.
+        endDelivery(failure: "Camera interrupted. Restart when the camera is available.")
+    }
+
+    func sessionInterruptionEnded(_ session: ARSession) {
+        lock.lock(); let finished = handler == nil; lock.unlock()
+        if finished { session.pause() }
     }
 
     /// The session sent no audio. Tap the microphone directly and put its host time on the ARKit clock:
     /// both count seconds of the same host clock, so the conversion is a change of unit.
     func useAudioFallback() -> Bool {
-        lock.lock(); let active = engine != nil; lock.unlock()
+        lock.lock(); let active = engine != nil, accepting = handler != nil; lock.unlock()
+        guard accepting else { return false }
         guard !active else { return true }
         let next = AVAudioEngine()
         let input = next.inputNode
@@ -184,7 +198,15 @@ final class LiveFaceSource: NSObject, FaceSource, ARSessionDelegate, @unchecked 
             input.removeTap(onBus: 0)
             return false
         }
-        lock.lock(); engine = next; lock.unlock()
+        lock.lock()
+        guard handler != nil else {
+            lock.unlock()
+            input.removeTap(onBus: 0)
+            next.stop()
+            return false
+        }
+        engine = next
+        lock.unlock()
         return true
     }
 }
