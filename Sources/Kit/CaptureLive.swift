@@ -26,9 +26,10 @@ public struct LivePose: Sendable {
         received += 1
         guard frame.isTracked else { return values }
         let rotation = CaptureImport.rotation(frame.head)
+        let previous: SIMD3<Float> = rest == nil ? .zero : SIMD3(values[52], values[53], values[54])
         let base = rest ?? rotation
         rest = base
-        let angles = CaptureImport.angles(simd_float3x3(base.inverse * rotation))
+        let angles = CaptureImport.angles(simd_float3x3(base.inverse * rotation), near: previous)
         for slot in 0..<52 { values[slot] = min(1, max(0, frame.values[slot])) }
         values[52] = angles.x; values[53] = angles.y; values[54] = angles.z
         for (slot, eye) in [(55, frame.leftEye), (58, frame.rightEye)] {

@@ -70,9 +70,30 @@ public enum CaptureImport {
     }
 
     /// Angles for a rotation the studio builds as Z · Y · X (`Engine.orientation`).
-    static func angles(_ r: simd_float3x3) -> SIMD3<Float> {
+    static func angles(_ r: simd_float3x3, near previous: SIMD3<Float>) -> SIMD3<Float> {
         let sinY = max(-1, min(1, -r[0][2]))
-        return SIMD3(atan2(r[1][2], r[2][2]), asin(sinY), atan2(r[0][1], r[0][0]))
+        var primary = SIMD3(atan2(r[1][2], r[2][2]), asin(sinY), atan2(r[0][1], r[0][0]))
+        if abs(sinY) > 0.999 {
+            // Near profile, asin loses the turn's small distance from ±90°.
+            // At the pole only Z ∓ X is observable. Keep the previous X and
+            // recover Z from the well-conditioned second column of Z · Y · X.
+            let cosY = simd_length(SIMD2(r[0][0], r[0][1]))
+            primary.y = atan2(sinY, cosY)
+            if cosY < 1e-6 { primary.x = previous.x }
+            let z = atan2(-r[1][0], r[1][1]) + atan2(sinY * sin(primary.x), cos(primary.x))
+            primary.z = atan2(sin(z), cos(z))
+        }
+        // The two equivalent Euler triples can be almost π apart on both
+        // X and Z. Follow the nearer one before linear resampling and FTRK
+        // playback. Keep each component in the format's closed ±π range.
+        func halfTurn(_ angle: Float, near prior: Float) -> Float {
+            if angle == 0 { return prior < 0 ? -.pi : .pi }
+            return angle < 0 ? angle + .pi : angle - .pi
+        }
+        let other = SIMD3(halfTurn(primary.x, near: previous.x),
+                          halfTurn(-primary.y, near: previous.y),
+                          halfTurn(primary.z, near: previous.z))
+        return simd_distance_squared(other, previous) < simd_distance_squared(primary, previous) ? other : primary
     }
 
     static func rotation(_ m: simd_float4x4) -> simd_quatf {
@@ -142,10 +163,14 @@ public enum CaptureImport {
         }
         let rest = simd_quatf(vector: simd_normalize(sum)).inverse
 
+        // A take may begin in profile before its neutral window.
+        var previousHead = SIMD3<Float>.zero
         let samples = tracked.map { frame -> Sample in
             let relative = simd_float3x3(rest * rotation(frame.head))
+            let head = angles(relative, near: previousHead)
+            previousHead = head
             let left = frame.leftEye, right = frame.rightEye
-            return Sample(time: frame.timestamp - first, weights: Array(frame.coefficients), head: angles(relative),
+            return Sample(time: frame.timestamp - first, weights: Array(frame.coefficients), head: head,
                           left: SIMD3(left[2][0], left[2][1], left[2][2]), right: SIMD3(right[2][0], right[2][1], right[2][2]))
         }
         clock.visitGaps(in: samples.lazy.map(\.time)) { start, end in

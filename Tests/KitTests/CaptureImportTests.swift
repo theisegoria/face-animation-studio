@@ -275,6 +275,70 @@ private func rebuilt(_ capture: FaceCapture, frames: [FaceFrame]) throws -> Face
     #expect(simd_length(Engine.orientation(pose).vector - turn.vector) < 1e-5)
 }
 
+@Test func profileTurnsStayContinuousInCapturePlaybackAndExport() throws {
+    var source = try SyntheticFaceCapture.make(seconds: 2, audio: false)
+    source.studio.neutral.start = 0.5
+    let degree = Float.pi / 180
+    for sign: Float in [-1, 1] {
+        // A slight pitch and roll make a naïve interpolation through ±90°
+        // yaw turn the face upside down halfway between two tracked poses.
+        func turn(_ yaw: Float, pitch: Float = -3) -> simd_quatf {
+            let x = simd_quatf(angle: pitch * degree, axis: [1,0,0])
+            let y = simd_quatf(angle: sign * yaw * degree, axis: [0,1,0])
+            let z = simd_quatf(angle: sign * 5 * degree, axis: [0,0,1])
+            return z * y * x
+        }
+        var frames = source.frames
+        for i in frames.indices {
+            let yaw: Float = i == 0 || i == 101 || i >= 112 ? 91 : i == 103 ? 90 : 89
+            let head = (2..<97).contains(i) ? matrix_identity_float4x4 : simd_float4x4(turn(yaw, pitch: i == 1 ? 3 : -3))
+            for column in 0..<3 {
+                for row in 0..<3 { frames[i].values[52 + column*4 + row] = head[column][row] }
+            }
+            if i == 100 || (105...111).contains(i) { frames[i].flags = FaceFrame.cameraNormalFlag }
+        }
+        let take = try ImportedCapture(rebuilt(source, frames: frames))
+        #expect(take.report.sampling[100] == .interpolated && take.report.sampling[110] == .held)
+        // First two keys precede the neutral window. Starting on the other
+        // Euler branch would flip the half-frame between them.
+        let first = Engine.orientation(Pose(values: take.pose(at: 0.5 / 60)))
+        #expect(abs(simd_dot(first.vector, turn(90, pitch: 0).vector)) > 0.999999)
+        var live = LivePose()
+        for (i, frame) in frames.enumerated().dropFirst(2) {
+            let row = live.apply(sequence: i, frame)
+            if i >= 97 && frame.isTracked {
+                for slot in 52...54 { #expect(abs(row[slot] - take.track.frames[i][slot]) < 1e-4) }
+            }
+        }
+        live.recenter()
+        let reset = live.apply(sequence: frames.count, frames[112])
+        #expect(reset[52...54].allSatisfy { abs($0) < 1e-5 })
+
+        let samples: [(Double,Float)] = [(99,89), (100,90), (101,91), (101.5,90), (102,89), (103,90), (110,89), (112,91)]
+        let data = try take.track.encoded()
+        try data.withUnsafeBytes { raw in
+            var runtime = face_track()
+            try #require(face_open(&runtime, raw.baseAddress, raw.count) == 1)
+            for (tick, yaw) in samples {
+                let t = tick / 60
+                var row = [Float](repeating: 0, count: 61)
+                try #require(face_eval(&runtime, t, &row) == 1)
+                for values in [row, take.pose(at: t)] {
+                    let actual = Engine.orientation(Pose(values: values))
+                    #expect(abs(simd_dot(actual.vector, turn(yaw).vector)) > 0.999999)
+                }
+            }
+        }
+        let channels = try animatedChannels(take.track.gltf(), node: 0)
+        let q = channels[2]
+        for (tick, yaw) in samples where tick.rounded() == tick {
+            let i = Int(tick) * 4
+            let exported = SIMD4(q[i], q[i+1], q[i+2], q[i+3])
+            #expect(abs(simd_dot(exported, turn(yaw).vector)) > 0.999999)
+        }
+    }
+}
+
 @Test func rejectsCapturesThatCannotBecomeATrack() throws {
     let capture = try SyntheticFaceCapture.make(seconds: 1, audio: false)
     var untracked = capture.frames
