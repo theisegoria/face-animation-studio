@@ -9,6 +9,72 @@ private func delayed(_ track: Track, frames shift: Int) -> Track {
     return Track(captured: rows, durationMicroseconds: track.durationMicroseconds, emotion: track.emotion)
 }
 
+/// The only movement is in the final, possibly shortened, frame interval.
+private func lastExpression(_ microseconds: Int, active: Bool) -> Track {
+    var pose = Pose()
+    pose.values[57] = 1
+    pose.values[60] = 1
+    var rows = Array(repeating:pose.values,count:(microseconds*60+999_999)/1_000_000)
+    if active {
+        pose[.jawOpen] = 1
+        pose[.browInnerUp] = 0.25
+        pose[.eyeBlinkLeft] = 0.75
+        pose.values[52] = 0.5
+        for i in [55,58] {
+            pose.values[i] = 0.6
+            pose.values[i+2] = 0.8
+        }
+    }
+    rows.append(pose.values)
+    return Track(captured:rows,durationMicroseconds:microseconds,emotion:"neutral")
+}
+
+@Test func referenceScoresTheFinalKeyOnceAcrossAllFiveGroups() throws {
+    for micros in [1_000_000,1_000_001,1_005_000,1_016_666] {
+        let still = lastExpression(micros,active:false)
+        let moved = try Track(lastExpression(micros,active:true).encoded())
+        let comparison = try CaptureCompare.compare(capture:still,bake:moved)
+        let n = Double(still.frames.count)
+        #expect(abs(comparison.jawMouth - 1/sqrt(27*n)) < 1e-10)
+        #expect(abs(comparison.brows - 0.25/sqrt(5*n)) < 1e-10)
+        #expect(abs(comparison.eyesLids - 0.75/sqrt(14*n)) < 1e-10)
+        #expect(abs(comparison.head - 0.5/sqrt(3*n)) < 1e-10)
+        let gaze = atan2(0.6,0.8)*180 / Double.pi
+        #expect(abs(comparison.gazeDegrees - gaze/sqrt(n)) < 1e-5)
+    }
+}
+
+@Test func referenceUsesTheRealOverlapForPartialKeysAndQuarterFrameOffsets() throws {
+    let short = lastExpression(1_005_000,active:false)
+    let long = lastExpression(1_010_000,active:true)
+    for (a,b) in [(short,long),(long,short)] {
+        let comparison = try CaptureCompare.compare(capture:a,bake:b)
+        #expect(comparison.compared == 1.005)
+        #expect(abs(comparison.jawMouth - 0.5/sqrt(62.0*27)) < 1e-8)
+    }
+    // At +1/240 s the take's last pose lands 5/6 of the way through
+    // the bake's final 5 ms. Reversing the offset exchanges the two tracks.
+    let one = lastExpression(1_000_000,active:false)
+    let extra = lastExpression(1_005_000,active:true)
+    let target = (5.0/6)/sqrt(61.0*27)
+    let later = CaptureCompare.jawError(one,extra,offset:CaptureCompare.step)
+    let earlier = CaptureCompare.jawError(extra,one,offset:-CaptureCompare.step)
+    #expect(abs(later-target) < 1e-8 && abs(earlier-target) < 1e-8)
+
+    // All offsets tie on still poses. A single shared instant has no duration.
+    let tied = try CaptureCompare.compare(capture:short,bake:one)
+    #expect(tied.offset == 0 && tied.jawMouthAtOffset == 0)
+    let tiny = try Track(lastExpression(1,active:true).encoded())
+    #expect(tiny.frames.count == 2)
+    #expect(tiny.sampled(at:0.0000005)[Shape.jawOpen.rawValue] == 0.5)
+    for sign in [-1.0,1.0] {
+        for magnitude in [0.000001,CaptureCompare.step] {
+            #expect(CaptureCompare.jawError(tiny,tiny,offset:sign*magnitude) == .infinity)
+        }
+        #expect(CaptureCompare.jawError(tiny,tiny,offset:sign*0.0000005).isFinite)
+    }
+}
+
 @Test func aCaptureComparedWithItselfHasNoErrorAndNoOffset() throws {
     let track = try CaptureImport.convert(SyntheticFaceCapture.make()).track
     let result = try CaptureCompare.compare(capture: track, bake: track)

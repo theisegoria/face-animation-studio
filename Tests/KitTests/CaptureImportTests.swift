@@ -171,6 +171,41 @@ private func rebuilt(_ capture: FaceCapture, frames: [FaceFrame]) throws -> Face
     }
 }
 
+@Test func capturedSaccadeMatchesAllRuntimeChannelsInsideTheShortFinalInterval() throws {
+    let source = try SyntheticFaceCapture.make(seconds:1.017,audio:false)
+    var frames = source.frames
+    frames[61].timestamp = frames[0].timestamp + 1.005
+    for i in 60...61 {
+        frames[i].values[slot("jawOpen")] = i == 60 ? 0 : 1
+        for base in [68,84] {
+            let magnitude: Float = base == 68 ? 0.55 : 0.45
+            let yaw = i == 60 ? -magnitude : magnitude
+            let rotation = simd_float4x4(simd_quatf(angle:yaw,axis:[0,1,0]))
+            for column in 0..<3 {
+                for row in 0..<3 { frames[i].values[base+4*column+row] = rotation[column][row] }
+            }
+        }
+    }
+    let take = try ImportedCapture(rebuilt(source,frames:frames))
+    let data = try take.track.encoded()
+    try data.withUnsafeBytes { raw in
+        var runtime = face_track()
+        try #require(face_open(&runtime,raw.baseAddress,raw.count) == 1)
+        for t in [0.0,1.0,1.00125,1.0025,1.00375,take.duration,2.0] {
+            var row = [Float](repeating:0,count:61)
+            try #require(face_eval(&runtime,t,&row) == 1)
+            let native = take.pose(at:t)
+            let worst = zip(row,native).map { abs($0-$1) }.max() ?? 1
+            #expect(worst < 1e-6)
+            for j in [55,58] {
+                let eye = SIMD3(native[j],native[j+1],native[j+2])
+                #expect(abs(simd_length(eye)-1) < 1e-6)
+            }
+        }
+    }
+    #expect(abs(take.pose(at:1.0025)[slot("jawOpen")]-0.5) < 1e-6)
+}
+
 @Test func holdsTheEdgesWhenTrackingStartsLateOrEndsEarly() throws {
     let capture = try SyntheticFaceCapture.make(seconds: 4, audio: false)
     var frames = capture.frames

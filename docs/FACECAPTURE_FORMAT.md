@@ -278,6 +278,12 @@ looks for the time offset within ±200 ms, in steps of a quarter frame, at which
 offset means the bake is late. With `--speech`, the capture's own 24 kHz audio drives the bake's prosody when it has
 the line's length.
 
+The whole-line comparison includes the exact end of the shared recording once. For example, a 1.005 s take has
+62 poses including a final 5 ms interval. At 1.0025 s the viewer and runtime play the midpoint of that interval
+and normalize both gaze directions. If the other track ends later, the comparison samples it at 1.005 s.
+Each offset uses the overlap after shifting the bake. Use **Review Alignment…** below to compare offsets
+on a fixed set of reliable frames.
+
 With `--out`, the seven numbers are appended to a `studio.bench` history as records with gate `capture-compare`
 (`jawMouthRMS`, `browsRMS`, `eyesLidsRMS`, `headRMS`, `gazeRMS`, `absoluteOffset`, `jawMouthRMSAtOffset`), which
 `face-animation bench report` reads. These records carry no installation identifier and no Git commit: they describe

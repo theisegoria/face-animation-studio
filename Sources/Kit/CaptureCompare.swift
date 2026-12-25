@@ -49,26 +49,28 @@ public enum CaptureCompare {
     static let browSlots = slots(["brow"])
     static let eyeSlots = slots(["eye"])
 
-    private static func row(_ track: Track, at seconds: Double) -> [Float] {
-        let last = track.frames.count - 1
-        let x = min(max(seconds * Double(track.framesPerSecond), 0), Double(last))
-        let i = min(Int(x), last), j = min(i + 1, last)
-        let t = Float(x - Double(i))
-        var row = track.frames[i]
-        if t > 0 { for slot in 0..<61 { row[slot] += (track.frames[j][slot] - row[slot]) * t } }
-        return row
-    }
-
-    /// Jaw and mouth RMS with the bake read `offset` seconds later than the capture.
-    private static func jawError(_ capture: Track, _ bake: Track, offset: Double, span: Double) -> Double {
-        let from = max(0, -offset), to = min(span, span - offset)
-        let first = Int((from * 60).rounded(.up)), last = Int((to * 60).rounded(.down))
+    /// Include the actual end of the overlap just once, even between ticks.
+    /// An offset can use real frames beyond the shorter track's original end.
+    static func jawError(_ capture: Track, _ bake: Track, offset: Double) -> Double {
+        let from = max(0, -offset)
+        let to = min(Double(capture.durationMicroseconds)/1e6, Double(bake.durationMicroseconds)/1e6 - offset)
+        guard offset.isFinite, from < to else { return .infinity }
+        let first = Int((from*60 - 1e-10).rounded(.up)), last = Int((to*60 - 1e-10).rounded(.up))
         guard last >= first else { return .infinity }
         var sum = 0.0
         for index in first...last {
-            let t = Double(index) / 60
-            let a = row(capture, at: t), b = row(bake, at: t + offset)
-            for slot in jawMouthSlots { let d = Double(a[slot] - b[slot]); sum += d * d }
+            let t = index == last ? to : capture.time(index)
+            let a = index == last ? capture.sampled(at:t) : capture.frames[index]
+            let (j,mix) = bake.interval(at:t+offset)
+            // The 97-way search only needs the mouth. Don't allocate and
+            // interpolate a complete face for every candidate and every tick.
+            let left = bake.frames[j], right = bake.frames[j+1]
+            let weight = Float(mix)
+            for slot in jawMouthSlots {
+                let value = weight == 1 ? right[slot] : left[slot] + (right[slot]-left[slot])*weight
+                let d = Double(a[slot] - value)
+                sum += d * d
+            }
         }
         return (sum / Double((last - first + 1) * jawMouthSlots.count)).squareRoot()
     }
@@ -81,12 +83,12 @@ public enum CaptureCompare {
         let span = min(result.captureDuration, result.bakeDuration)
         guard span >= 0.5 else { throw StudioError("The capture and the bake share less than 0.5 s, too little to compare.") }
         result.compared = span
-        let count = Int((span * 60).rounded(.down)) + 1
+        let count = min(capture.frames.count,bake.frames.count)
         var sums = [0.0, 0.0, 0.0, 0.0, 0.0]
         for index in 0..<count {
             if index.isMultiple(of:256) { try Task.checkCancellation() }
-            let t = Double(index) / 60
-            let a = row(capture, at: t), b = row(bake, at: t)
+            let t = index == count-1 ? span : Double(index) / 60
+            let a = capture.sampled(at:t), b = bake.sampled(at:t)
             for (group, slots) in [jawMouthSlots, browSlots, eyeSlots, [52, 53, 54]].enumerated() {
                 for slot in slots { let d = Double(a[slot] - b[slot]); sums[group] += d * d }
             }
@@ -106,12 +108,12 @@ public enum CaptureCompare {
         result.gazeDegrees = (sums[4] / (n * 2)).squareRoot()
         // The nearest offset wins a tie, so a line that repeats itself is not moved by a whole period.
         let steps = Int((reach / step).rounded())
-        var best = (error: jawError(capture, bake, offset: 0, span: span), offset: 0.0)
+        var best = (error: result.jawMouth, offset: 0.0)
         for k in 1...steps {
             try Task.checkCancellation()
             for sign in [1.0, -1.0] {
                 let offset = sign * Double(k) * step
-                let error = jawError(capture, bake, offset: offset, span: span)
+                let error = jawError(capture, bake, offset: offset)
                 if error < best.error - 1e-9 { best = (error, offset) }
             }
         }

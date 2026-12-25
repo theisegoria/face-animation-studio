@@ -277,13 +277,7 @@ public struct ImportedCapture: Sendable {
 
     /// The 61 channel values at `seconds`, interpolated the way the runtime does.
     public func pose(at seconds: Double) -> [Float] {
-        let x = min(max(seconds, 0), duration) * 60
-        let i = min(max(0, Int(x)), track.frames.count - 1), j = min(i + 1, track.frames.count - 1)
-        let span = track.time(j) - track.time(i)
-        let t = span > 0 ? Float((min(max(seconds, 0), duration) - track.time(i)) / span) : 0
-        var row = track.frames[i]
-        for slot in 0..<61 { row[slot] += (track.frames[j][slot] - row[slot]) * t }
-        return row
+        track.sampled(at:seconds)
     }
 
     /// One channel on the shared time axis. A shorter bake clips the tail of

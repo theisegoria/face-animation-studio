@@ -174,23 +174,11 @@ public enum CaptureAlignment {
         var prefix = [0.0]
     }
 
-    /// Track.time accounts for the last, possibly partial, 60 Hz interval.
-    /// Indexing by seconds*60 alone would underweight its final sample.
-    private static func interval(_ bake: Track, seconds: Double) -> (Int,Double) {
-        let last = bake.frames.count-1
-        let index = min(last-1,max(0,Int(seconds*60)))
-        let firstTime = bake.time(index), length = bake.time(index+1)-firstTime
-        let mix = (seconds-firstTime)/length
-        if mix < 1e-10 { return (index,0) }
-        if mix > 1-1e-10 { return (index,1) }
-        return (index,mix)
-    }
-
     private static func error(_ capture: Track, _ bake: Track, frames: [Int], offset: Double) throws -> Double {
         var total = 0.0
         for (count,i) in frames.enumerated() {
             if count.isMultiple(of:2048) { try Task.checkCancellation() }
-            let (j,t) = interval(bake,seconds:capture.time(i)+offset)
+            let (j,t) = bake.interval(at:capture.time(i)+offset)
             let source = capture.frames[i], left = bake.frames[j], right = bake.frames[j+1]
             for slot in slots {
                 let a = Double(left[slot]), b = Double(right[slot])
@@ -207,7 +195,7 @@ public enum CaptureAlignment {
         var minB = minA, maxA = Array(repeating:-Double.infinity,count:slots.count), maxB = maxA
         for (count,i) in frames.enumerated() {
             if count.isMultiple(of:2048) { try Task.checkCancellation() }
-            let (j,t) = interval(bake,seconds:capture.time(i)+offset)
+            let (j,t) = bake.interval(at:capture.time(i)+offset)
             let first = bake.frames[j], last = bake.frames[j+1], source = capture.frames[i]
             for (index,slot) in slots.enumerated() {
                 let value = Double(source[slot]), left = Double(first[slot])

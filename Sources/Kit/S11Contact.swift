@@ -217,13 +217,11 @@ struct S11Contact: Sendable {
         if abs(t * 60 - nearest) < 1e-9 { return key(Int(nearest)) }
         let index = Int(t * 60)
         let start = Double(index) / 60, end = min(duration,Double(index+1) / 60)
-        var result = key(index)
+        let result = key(index)
         guard end > start, t > start else { return result }
         let next = key(index+1)
         if t == end { return next }
-        let fraction = Float((t-start) / (end-start))
-        for i in result.indices { result[i] += (next[i]-result[i]) * fraction }
-        return result
+        return Track.interpolate(result,next,fraction:Float((t-start)/(end-start)))
     }
 
 }

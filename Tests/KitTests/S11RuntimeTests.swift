@@ -178,6 +178,7 @@ private struct ProfileFixture {
                         worst = max(worst,abs(expected[i]-output[i]))
                         postFitDifference = max(postFitDifference,abs(lateFit[i]-output[i]))
                     }
+                    for i in 52..<61 { worst = max(worst,abs(expected[i]-output[i])) }
                     checked += 1
                 }
             }

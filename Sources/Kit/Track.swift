@@ -1,5 +1,6 @@
 import Foundation
 import FaceRuntime
+import simd
 
 struct Track: Codable {
     let schemaVersion: Int
@@ -32,6 +33,42 @@ struct Track: Codable {
     }
 
     func time(_ i: Int) -> Double { min(Double(i)/60, Double(durationMicroseconds)/1_000_000) }
+
+    /// The final key can be a fraction of a 60 Hz interval after its predecessor.
+    /// Snap exact keys that picked up rounding error in the playhead or offset.
+    func interval(at seconds: Double) -> (index: Int, mix: Double) {
+        let last = frames.count - 1
+        guard seconds > 0 else { return (0,0) }
+        guard seconds < time(last) else { return (last-1,1) }
+        let index = min(last-1,Int(seconds*60))
+        let start = time(index)
+        let mix = (seconds-start)/(time(index+1)-start)
+        if mix < 1e-10 { return (index,0) }
+        if mix > 1-1e-10 { return (index,1) }
+        return (index,mix)
+    }
+
+    /// Match face_eval, including the unit-length gaze directions between keys.
+    func sampled(at seconds: Double) -> [Float] {
+        let (i,fraction) = interval(at:seconds)
+        return Self.interpolate(frames[i],frames[i+1],fraction:Float(fraction))
+    }
+
+    static func interpolate(_ left: [Float], _ right: [Float], fraction: Float) -> [Float] {
+        var row = fraction == 1 ? right : left
+        if fraction > 0 && fraction < 1 {
+            for j in row.indices { row[j] += (right[j]-row[j])*fraction }
+        }
+        for j in [55,58] {
+            let length = simd_length(SIMD3(row[j],row[j+1],row[j+2]))
+            if length > 0 {
+                row[j] /= length
+                row[j+1] /= length
+                row[j+2] /= length
+            }
+        }
+        return row
+    }
 
     func encoded() throws -> Data {
         let bits = reactionKinds?.reduce(UInt32(0)) { $0 | $1.bit } ?? 0
