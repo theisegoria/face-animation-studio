@@ -37,7 +37,7 @@ import FaceCaptureCore
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let model = AppModel(arguments: ["-replaySynthetic", "-resetState", "-skipFirstRun"], defaults: defaults)
-    defer { model.stopEngine(); model.deleteAll() }
+    defer { model.stopEngine(); _ = try? model.library.deleteAll() }
     #expect(model.mode == .replay && model.takes.isEmpty && model.lines.count == 3 && model.firstRunDone)
     model.startEngine()
     #expect(model.engine != nil)
@@ -133,7 +133,13 @@ import FaceCaptureCore
     #expect(reopened.interrupted.isEmpty && reopened.recoveryError == nil)
     #expect(reopened.takes.count == 3 && !reopened.sealing)
     #expect(try FaceCapture.read(saved.url) == before)
-    reopened.deleteAll(reviewed: reviewed)
+    let copy = await reopened.prepareShare(saved)
+    let shared = try #require(copy)
+    #expect(shared.url != saved.url && reopened.preparingID == nil)
+    #expect(try FaceCapture.read(shared.url) == before)
+    await reopened.delete(reviewed)
+    #expect(!reopened.deleting && reopened.libraryError == nil)
+    #expect(try FaceCapture.read(shared.url) == before)
     let recovered = try #require(reopened.takes.first)
     #expect(reopened.takes.count == 1 && recovered.captureId == pending.captureId)
     #expect(try FaceCapture.read(recovered.url).frames == before.frames)

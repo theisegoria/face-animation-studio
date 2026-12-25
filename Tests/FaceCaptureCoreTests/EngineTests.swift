@@ -223,8 +223,8 @@ private final class Counter: @unchecked Sendable {
     #expect(name == "Face-20261213-000000-L1-T3")
     try library.delete(takes[1])
     #expect(library.takes().count == 1)
-    #expect(try library.deleteAll() == 2)
-    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    #expect(try library.deleteAll() == 1)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["Broken.facecapture"])
 }
 
 @Test func retakeOnlyReplacesItsOwnRecordingAfterValidation() throws {
@@ -348,4 +348,111 @@ private final class Counter: @unchecked Sendable {
     #expect(json.map(\.emotion) == ["fear", nil, nil] && json[1].language == "ja")
     #expect(throws: CaptureError.self) { try Script.lines(from: Data(#"{"visemes":[]}"#.utf8)) }
     #expect(Script.locale(for: "ja") == "ja-JP" && Script.locale(for: "en") == "en-US")
+}
+
+@Test func deletionMustNotSweepUncheckedPayloadsAndPendingFolders() throws {
+    let root = try scratchFolder()
+    let fm = FileManager.default
+    defer { try? fm.removeItem(at: root) }
+    let library = TakeLibrary(directory: root)
+    let capture = try SyntheticFaceCapture.make(seconds: 2)
+    let saved = root.appendingPathComponent("A.facecapture")
+    try capture.write(to: saved)
+    let take = try library.summary(of: saved)
+    let note = saved.appendingPathComponent("notes.txt")
+    let bytes = Data("private".utf8)
+    try bytes.write(to: note)
+    #expect(throws: CaptureError.self) { try library.delete(take) }
+    #expect((try? Data(contentsOf: note)) == bytes)
+    let pending = root.appendingPathComponent(".recording-" + UUID().uuidString)
+    try fm.createDirectory(at: pending, withIntermediateDirectories: false)
+    try bytes.write(to: pending.appendingPathComponent("frames.bin"))
+    _ = try? library.deleteAll()
+    #expect((try? Data(contentsOf: pending.appendingPathComponent("frames.bin"))) == bytes)
+}
+
+@Test func deletionMustRefuseReplacedMediaUnderTheSameManifest() throws {
+    let root = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let library = TakeLibrary(directory: root)
+    let capture = try SyntheticFaceCapture.make(seconds: 2)
+    let saved = root.appendingPathComponent("B.facecapture")
+    try capture.write(to: saved)
+    let take = try library.summary(of: saved)
+    let audio = saved.appendingPathComponent(FaceCapture.audioFile)
+    var changed = try Data(contentsOf: audio)
+    changed[changed.count - 1] ^= 1
+    try changed.write(to: audio)
+    #expect(throws: CaptureError.self) { try library.delete(take) }
+    #expect((try? Data(contentsOf: audio)) == changed)
+}
+
+@Test func reviewUsesCaptureClockAndKeepsShortExpressionsAndTroubleSpots() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let library = TakeLibrary(directory: folder)
+    var capture = try SyntheticFaceCapture.make(seconds: 8)
+    capture.studio.audio?.firstSampleTime += 0.25
+    capture.frames[105].flags &= ~FaceFrame.trackedFlag
+    capture.frames[106].flags &= ~FaceFrame.cameraNormalFlag
+    capture.frames[190].flags &= ~FaceFrame.cameraNormalFlag
+    capture.frames[120].timestamp += 0.005
+    capture.words = [.init(word: "声", start: 1.9, end: 2.1, confidence: 1)]
+    let url = folder.appendingPathComponent("Clock.facecapture")
+    try capture.write(to: url)
+    let take = try library.summary(of: url)
+    let review = try library.review(take)
+    #expect(review.reliableCount == capture.frames.count - 3)
+    #expect(review.unreliableStarts == [105, 190])
+    #expect(review.samples.count == capture.frames.count)
+    #expect(review.frameIndex(at: -1) == 0)
+    #expect(review.frameIndex(at: 2.001) == 119)
+    #expect(review.frameIndex(at: 2.006) == 120)
+    #expect(review.frameIndex(at: 100) == capture.frames.count - 1)
+    #expect(review.audioPosition(at: 0) == -0.25)
+    #expect(review.audioPosition(at: 1.5) == 1.25)
+    #expect(review.audio == capture.audio)
+    #expect(review.envelope.count == 360)
+    #expect(review.envelope.map(\.blink).max() == review.samples.map(\.blink).max())
+    #expect(review.envelope.contains { $0.warning })
+    #expect(review.word(at: 2) == "声" && review.word(at: 2.1) == nil)
+    #expect(review.neutralEnd == 1.5 && review.duration == 8)
+    capture.studio.audio?.firstSampleTime -= 0.75
+    let early = folder.appendingPathComponent("Early.facecapture")
+    try capture.write(to: early)
+    #expect(try library.review(library.summary(of: early)).audioPosition(at: 1) == 1.5)
+}
+
+@Test func snapshotCopiesOnlyReviewedPayloadsAndIsReleasedWithTheRecipient() throws {
+    let root = try scratchFolder()
+    let fm = FileManager.default
+    defer { try? fm.removeItem(at: root) }
+    let library = TakeLibrary(directory: root)
+    let capture = try SyntheticFaceCapture.make(seconds: 2, audio: false)
+    let source = root.appendingPathComponent("Review.facecapture")
+    try capture.write(to: source)
+    let original = try library.summary(of: source)
+    let second = root.appendingPathComponent("Later.facecapture")
+    try capture.write(to: second)
+    let later = try library.summary(of: second)
+    let note = second.appendingPathComponent("notes.txt")
+    try Data("private".utf8).write(to: note)
+    #expect(throws: CaptureError.self) { try library.delete([original, later]) }
+    #expect(try library.summary(of: source) == original)
+    let review = try library.review(later)
+    #expect(review.audio == nil && review.audioPosition(at: 0) == nil && review.words.isEmpty)
+    var snapshot: TakeSnapshot? = try library.snapshot(later)
+    let url = try #require(snapshot?.url)
+    #expect(url.lastPathComponent == later.id && url != second)
+    #expect(!fm.fileExists(atPath: url.appendingPathComponent("notes.txt").path))
+    try fm.removeItem(at: note)
+    try library.delete(later)
+    var next = capture
+    next.manifest.captureId = UUID().uuidString
+    try next.write(to: second)
+    #expect(throws: CaptureError.self) { try library.snapshot(later) }
+    #expect(throws: CaptureError.self) { try library.review(later) }
+    #expect(try FaceCapture.read(url).manifest.captureId == later.captureId)
+    snapshot = nil
+    #expect(!fm.fileExists(atPath: url.deletingLastPathComponent().path))
 }

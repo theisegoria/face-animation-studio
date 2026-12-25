@@ -16,6 +16,7 @@
 		2F1282CE148529FA275680B4 /* CompanionLink in Frameworks */ = {isa = PBXBuildFile; productRef = 071F00D46137DDEA62536681 /* CompanionLink */; };
 		32E65FF0567163DA4C8387BA /* FaceCaptureCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0550DED1BC376328AF0E30E1 /* FaceCaptureCore */; };
 		4DA570D917EC620707CA24FF /* MacsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44B435E871223B68937C46D3 /* MacsView.swift */; };
+		501D396C57524AADD6521D5D /* TakeReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B82470EEB7E4BC55D1C682E7 /* TakeReviewView.swift */; };
 		8E4A7731A12C5CE7C2885DBF /* FaceCaptureApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAF94D100C29359E6DF6F4E6 /* FaceCaptureApp.swift */; };
 		8E9E0A91E37685F3DFB1057C /* ScriptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45C016920EDD5CE88CCE5B69 /* ScriptView.swift */; };
 		9B0264342D21ACC6D89D714D /* FirstRunView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EDAE5B2641901E76C181D03 /* FirstRunView.swift */; };
@@ -62,6 +63,7 @@
 		8B3896383EF3F2A3CC4B0E27 /* CaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureView.swift; sourceTree = "<group>"; };
 		A6BC885A20C9250B81056072 /* DEVICE_CHECKS.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = DEVICE_CHECKS.md; sourceTree = "<group>"; };
 		B261EA4173E029FDE851FCB2 /* FaceCaptureUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FaceCaptureUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B82470EEB7E4BC55D1C682E7 /* TakeReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakeReviewView.swift; sourceTree = "<group>"; };
 		C89B397FCB486A4FD802B8EC /* LiveFaceSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveFaceSource.swift; sourceTree = "<group>"; };
 		CA7FC4F0732AE4A57B74A275 /* project.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = project.yml; sourceTree = "<group>"; };
 		CAA0F91D6A038B7E67375D48 /* FaceCaptureTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FaceCaptureTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -165,6 +167,7 @@
 				44B435E871223B68937C46D3 /* MacsView.swift */,
 				45C016920EDD5CE88CCE5B69 /* ScriptView.swift */,
 				66C1A5ADCACE4317277B1689 /* SettingsView.swift */,
+				B82470EEB7E4BC55D1C682E7 /* TakeReviewView.swift */,
 				65CDAF16A6C66211E8CA3F26 /* WordRecogniser.swift */,
 			);
 			path = App;
@@ -312,6 +315,7 @@
 				4DA570D917EC620707CA24FF /* MacsView.swift in Sources */,
 				8E9E0A91E37685F3DFB1057C /* ScriptView.swift in Sources */,
 				A1725EA530A8E58E06E766B7 /* SettingsView.swift in Sources */,
+				501D396C57524AADD6521D5D /* TakeReviewView.swift in Sources */,
 				DE6D5EAD333E3A4E83A211C6 /* WordRecogniser.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

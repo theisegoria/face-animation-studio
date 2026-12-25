@@ -42,8 +42,12 @@ struct SettingsView: View {
                         reviewed = model.takes
                         confirming = true
                     }
-                        .disabled(model.takes.isEmpty || model.isRecording || model.sealing)
+                        .disabled(model.takes.isEmpty || !model.canManageTakes)
                         .accessibilityIdentifier("deleteAll")
+                }
+                if model.deleting { ProgressView("Deleting saved captures…") }
+                if let error = model.libraryError {
+                    Text(error).foregroundStyle(.red).font(.footnote)
                 }
                 Section("This iPhone") { CapabilityRows() }
                 Section {
@@ -57,7 +61,8 @@ struct SettingsView: View {
             .confirmationDialog("Delete the saved captures? This cannot be undone.", isPresented: $confirming,
                                 titleVisibility: .visible) {
                 Button(role: .destructive) {
-                    model.deleteAll(reviewed: reviewed)
+                    let selection = reviewed
+                    Task { await model.delete(selection) }
                 } label: {
                     if reviewed.count == 1 { Text("Delete 1 capture") }
                     else { Text("Delete \(reviewed.count) captures") }

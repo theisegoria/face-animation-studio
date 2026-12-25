@@ -128,7 +128,7 @@ public struct TakeLibrary: Sendable {
     /// Captures on this device, newest first. A folder that is not a valid capture is skipped.
     public func takes() -> [TakeSummary] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        return names.filter { $0.hasSuffix("." + FaceCapture.fileExtension) }
+        return names.filter { !$0.hasPrefix(".") && $0.hasSuffix("." + FaceCapture.fileExtension) }
             .compactMap { try? summary(of: directory.appendingPathComponent($0)) }
             .sorted { ($0.createdAt, $0.id) > ($1.createdAt, $1.id) }
     }
@@ -148,19 +148,22 @@ public struct TakeLibrary: Sendable {
         }.sorted { ($0.createdAt, $0.id) > ($1.createdAt, $1.id) }
     }
 
+    private static let allowed = [
+        FaceCapture.framesFile: FaceCapture.Role.frames, FaceCapture.audioFile: FaceCapture.Role.audio,
+        FaceCapture.speechFile: FaceCapture.Role.speech, FaceCapture.wordsFile: FaceCapture.Role.words
+    ]
+
     /// Check payloads off the main thread. A recovery must never promote extra
     /// files in the staging folder to a shareable capture.
     static func validateCheckpoint(at folder: URL, id: UUID, recovering: Bool) throws -> Data? {
         var manifest = try CaptureBundle.manifest(at: folder, format: FaceCapture.format,
                                                   maximumVersion: FaceCapture.formatVersion)
-        let allowed = [FaceCapture.framesFile: FaceCapture.Role.frames, FaceCapture.audioFile: FaceCapture.Role.audio,
-                       FaceCapture.speechFile: FaceCapture.Role.speech, FaceCapture.wordsFile: FaceCapture.Role.words]
         let files = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         var resolved: Data?
         if let value = manifest.unknown.removeValue(forKey: TakeRecorder.pendingFileKey) {
             let pending = try value.unwrap(CaptureManifest.File.self)
             guard recovering, [FaceCapture.speechFile, FaceCapture.wordsFile].contains(pending.path),
-                  pending.role == allowed[pending.path], !manifest.files.contains(where: { $0.path == pending.path }) else {
+                  pending.role == Self.allowed[pending.path], !manifest.files.contains(where: { $0.path == pending.path }) else {
                 throw CaptureError("A recording update was interrupted. Check the Library before saving.")
             }
             // Either the file was never installed, or it must match the digest
@@ -175,7 +178,7 @@ public struct TakeLibrary: Sendable {
         let studio = try manifest.studio.unwrap(FaceCaptureStudio.self)
         guard manifest.captureId == id.uuidString, folder.lastPathComponent == ".recording-" + id.uuidString,
               paths.contains(FaceCapture.framesFile), paths.contains(FaceCapture.audioFile) == (studio.audio != nil),
-              manifest.files.allSatisfy({ allowed[$0.path] == $0.role }),
+              manifest.files.allSatisfy({ Self.allowed[$0.path] == $0.role }),
               Set(files) == paths.union([CaptureBundle.manifestName]) else {
             throw CaptureError("The recording folder has unexpected or missing files. It was left in place.")
         }
@@ -235,13 +238,95 @@ public struct TakeLibrary: Sendable {
         return name
     }
 
-    public func delete(_ take: TakeSummary) throws {
+    /// Verify the revision selected by the user. The importer understands
+    /// additional roles, but the phone must never share or delete an unknown file.
+    private func checked(_ take: TakeSummary, deleting: Bool = false) throws -> CaptureManifest {
+        let fm = FileManager.default
         guard take.url.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path,
-              take.url.pathExtension == FaceCapture.fileExtension,
-              try summary(of: take.url) == take else {
-            throw CaptureError("The recording changed. Refresh the Library before deleting it.")
+              take.url.pathExtension == FaceCapture.fileExtension, !take.id.hasPrefix("."),
+              try fm.attributesOfItem(atPath: directory.path)[.type] as? FileAttributeType == .typeDirectory else {
+            throw CaptureError("This take is not in the recording library.")
         }
-        try FileManager.default.removeItem(at: take.url)
+        let bytes = try CaptureBundle.manifestData(at: take.url)
+        guard CaptureBundle.sha256(bytes) == take.manifestDigest else {
+            throw CaptureError("The recording changed. Reopen it from Library.")
+        }
+        let manifest = try CaptureBundle.manifest(bytes, format: FaceCapture.format, maximumVersion: FaceCapture.formatVersion)
+        let paths = Set(manifest.files.map(\.path))
+        let studio = try manifest.studio.unwrap(FaceCaptureStudio.self)
+        guard paths.contains(FaceCapture.framesFile), paths.contains(FaceCapture.audioFile) == (studio.audio != nil),
+              manifest.files.allSatisfy({ Self.allowed[$0.path] == $0.role }) else {
+            throw CaptureError("This recording has missing or unsupported files. Inspect it in Files.")
+        }
+        try Task.checkCancellation()
+        try CaptureBundle.verifyFiles(of: manifest, at: take.url)
+        guard try summary(of: take.url) == take else { throw CaptureError("The recording changed. Reopen it from Library.") }
+        if deleting {
+            let contents = try fm.contentsOfDirectory(atPath: take.url.path)
+            guard Set(contents) == paths.union([CaptureBundle.manifestName]) else {
+                throw CaptureError("The take contains other files. Move them out in Files before deleting the take.")
+            }
+        }
+        return manifest
+    }
+
+    public func review(_ take: TakeSummary) throws -> TakeReview {
+        // A recording in Files can be shortened or replaced while the player is
+        // using it. Only map private, verified bytes for the lifetime of review.
+        let copy = try snapshot(take)
+        defer { withExtendedLifetime(copy) {} }
+        let manifest = try CaptureBundle.manifest(at: copy.url, format: FaceCapture.format,
+                                                  maximumVersion: FaceCapture.formatVersion)
+        return try TakeReview(folder: copy.url, manifest: manifest)
+    }
+
+    /// A short-lived, protected copy of only the approved payloads. Never
+    /// hand the mutable Documents folder directly to an external recipient.
+    public func snapshot(_ take: TakeSummary) throws -> TakeSnapshot {
+        let manifest = try checked(take)
+        let snapshot = try TakeSnapshot(name: take.id)
+        for name in [CaptureBundle.manifestName] + manifest.files.map(\.path) {
+            try Task.checkCancellation()
+            let file = snapshot.url.appendingPathComponent(name)
+            try FileManager.default.copyItem(at: take.url.appendingPathComponent(name), to: file)
+            let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+            guard attributes[.type] as? FileAttributeType == .typeRegular else {
+                throw CaptureError("The recording changed while preparing the copy.")
+            }
+            TakeRecorder.protect(file)
+        }
+        guard try CaptureBundle.sha256(CaptureBundle.manifestData(at: snapshot.url)) == take.manifestDigest else {
+            throw CaptureError("The recording changed while preparing the copy.")
+        }
+        try CaptureBundle.verifyFiles(of: manifest, at: snapshot.url)
+        return snapshot
+    }
+
+    public func delete(_ take: TakeSummary) throws { try delete([take]) }
+
+    public func delete(_ selection: [TakeSummary]) throws {
+        guard Set(selection.map(\.id)).count == selection.count else {
+            throw CaptureError("The same take was selected twice.")
+        }
+        if selection.count > 1 {
+            for take in selection { _ = try checked(take, deleting: true) }
+        }
+        for take in selection {
+            var coordinationError: NSError?
+            var result: Result<Void, Error>?
+            NSFileCoordinator().coordinate(writingItemAt: take.url, options: .forDeleting, error: &coordinationError) { url in
+                result = Result {
+                    guard url.standardizedFileURL.path == take.url.standardizedFileURL.path else {
+                        throw CaptureError("The recording moved. Reopen Library.")
+                    }
+                    _ = try checked(take, deleting: true)
+                    try FileManager.default.removeItem(at: take.url)
+                }
+            }
+            if let coordinationError { throw coordinationError }
+            guard let result else { throw CaptureError("The recording could not be deleted.") }
+            try result.get()
+        }
     }
 
     /// The recorder writes a retake under a fresh name. Keep the old bundle until
@@ -284,14 +369,32 @@ public struct TakeLibrary: Sendable {
         try delete(original)
     }
 
-    /// Deletes every capture and any recording left unfinished. Returns how many captures went.
+    /// Delete saved recordings only. Never remove pending, unreadable or unrelated entries.
     @discardableResult public func deleteAll() throws -> Int {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        var count = 0
-        for name in names where name.hasSuffix("." + FaceCapture.fileExtension) || name.hasPrefix(".recording-") {
-            try FileManager.default.removeItem(at: directory.appendingPathComponent(name))
-            if !name.hasPrefix(".") { count += 1 }
-        }
-        return count
+        let selection = takes()
+        try delete(selection)
+        return selection.count
     }
+}
+
+/// Hold this object until the share sheet or paired transfer completes.
+public final class TakeSnapshot: Sendable, Identifiable {
+    public let id = UUID()
+    public let url: URL
+    private let root: URL
+
+    fileprivate init(name: String) throws {
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent("FaceShare-" + id.uuidString, isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        TakeRecorder.protect(folder)
+        let destination = folder.appendingPathComponent(name, isDirectory: true)
+        do { try fm.createDirectory(at: destination, withIntermediateDirectories: false) }
+        catch { try? fm.removeItem(at: folder); throw error }
+        TakeRecorder.protect(destination)
+        root = folder
+        url = destination
+    }
+
+    deinit { try? FileManager.default.removeItem(at: root) }
 }

@@ -63,6 +63,35 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Hold the door."].exists)
         XCTAssertTrue(app.buttons["sendTake"].exists)
 
+        app.buttons["reviewTake"].tap()
+        let frame = app.staticTexts["reviewFrame"]
+        XCTAssertTrue(frame.waitForExistence(timeout: 12))
+        let initial = frame.label
+        XCTAssertTrue(initial.hasPrefix("Frame 1 of "), initial)
+        XCTAssertFalse(app.buttons["reviewPrevious"].isEnabled)
+        app.buttons["reviewNext"].tap()
+        XCTAssertTrue(frame.label.hasPrefix("Frame 2 of "), frame.label)
+        app.buttons["reviewPrevious"].tap()
+        XCTAssertEqual(frame.label, initial)
+        app.buttons["reviewReading"].tap()
+        XCTAssertNotEqual(frame.label, initial)
+        let slider = app.sliders["reviewScrub"]
+        XCTAssertTrue(slider.exists)
+        slider.adjust(toNormalizedSliderPosition: 0.75)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Take review"
+        shot.lifetime = .keepAlways
+        add(shot)
+        slider.adjust(toNormalizedSliderPosition: 0.05)
+        let start = frame.label
+        app.buttons["reviewMute"].tap()
+        let play = app.buttons["reviewPlay"]
+        play.tap()
+        wait(for: [expectation(for: NSPredicate(format: "label != %@", start), evaluatedWith: frame)], timeout: 6)
+        if play.label == "Pause" { play.tap() }
+        app.buttons["reviewDone"].tap()
+        XCTAssertTrue(detail.waitForExistence(timeout: 8))
+
         // No Mac is paired, so the take offers the share sheet only, and Macs explains how to pair.
         XCTAssertFalse(app.buttons["sendToMac"].exists)
         app.tabBars.buttons["Macs"].tap()

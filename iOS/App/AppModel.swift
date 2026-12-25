@@ -26,6 +26,9 @@ import FaceCaptureCore
     private(set) var interrupted = [TakeSummary]()
     private(set) var recoveringID: String?
     var recoveryError: String?
+    var libraryError: String?
+    private(set) var deleting = false
+    private(set) var preparingID: String?
     private var countsByPrompt: [FaceCaptureStudio.Prompt: Int] = [:]
     var snapshot = CaptureEngine.Snapshot()
     var mode: Mode
@@ -90,7 +93,8 @@ import FaceCaptureCore
     var currentLineNumber: Int { recording?.number ?? (selectedLine == nil ? 0 : lineIndex + 1) }
     var currentLineCount: Int { recording?.lineCount ?? lines.count }
     var isRecording: Bool { snapshot.phase != .idle }
-    var canEditScript: Bool { !isRecording && !sealing }
+    var canEditScript: Bool { !isRecording && !sealing && !deleting && preparingID == nil }
+    var canManageTakes: Bool { canEditScript && !link.sending }
     var canRecord: Bool { engine != nil && canEditScript && selectedLine != nil && snapshot.failure == nil && !snapshot.ended }
     var reviewedTake: TakeSummary? {
         guard let lastTake, lastTake.prompt == currentLine?.prompt(at: currentLineNumber) else { return nil }
@@ -314,21 +318,39 @@ import FaceCaptureCore
         }
     }
 
-    func delete(_ take: TakeSummary) {
-        guard !sealing, !isRecording else { return }
-        do { try library.delete(take) } catch { message = error.localizedDescription }
-        if lastTake == take { lastTake = nil }
-        refreshTakes()
+    func prepareShare(_ take: TakeSummary) async -> TakeSnapshot? {
+        guard canManageTakes else { return nil }
+        preparingID = take.id
+        libraryError = nil
+        defer { preparingID = nil }
+        let library = library
+        do {
+            let job = Task.detached(priority: .userInitiated) { try library.snapshot(take) }
+            return try await withTaskCancellationHandler {
+                try await job.value
+            } onCancel: { job.cancel() }
+        } catch {
+            if !Task.isCancelled { libraryError = error.localizedDescription }
+            refreshTakes()
+            return nil
+        }
     }
 
-    func deleteAll(reviewed: [TakeSummary]? = nil) {
-        guard !isRecording, !sealing else { return }
-        // Settings lists saved captures only. Never sweep hidden recordings
-        // or take ownership of files added after the confirmation opened.
+    /// Only remove the list the user saw when they opened the confirmation.
+    func delete(_ selection: [TakeSummary]) async {
+        guard canManageTakes, !selection.isEmpty else { return }
+        deleting = true
+        libraryError = nil
+        defer {
+            deleting = false
+            refreshTakes()
+        }
+        let library = library
         do {
-            for take in reviewed ?? takes { try library.delete(take) }
-        } catch { message = error.localizedDescription }
-        refreshTakes()
+            try await Task.detached(priority: .userInitiated) { try library.delete(selection) }.value
+        } catch {
+            libraryError = error.localizedDescription
+        }
     }
 }
 
