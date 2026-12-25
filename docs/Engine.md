@@ -148,6 +148,7 @@ Processing time is the only measured delay. Audio device latency, display schedu
 - JSON stores the same metadata and samples. Converting a generated track through JSON preserves its bytes. CSV supplies seconds and all 61 named columns.
 - glTF 2.0 embeds the procedural mask, 52 linear morph targets, timed weight animation and quaternion head rotation. Target names are in `mesh.extras.targetNames`. Gaze motion is conveyed by the eye-look weights. Use FTRK or JSON for the explicit unit vectors. Linear morph addition can differ slightly from the procedural mask where controls interact.
 - The optional `--rig` argument to `bake` and `convert` writes those channels in the supplied rig’s target order. The [rig guide](Rigs.md) describes its supported geometry and matching C runtime binding.
+- glTF and GLB store key times as 32-bit floats. If the final pose and the preceding 60 Hz sample round to the same time, the exporter keeps both poses and advances only the endpoint by one representable step. This prevents the last expression or head turn from starting a frame early. FTRK retains the exact duration in microseconds.
 
 | Offset | Type | Meaning |
 | ---: | --- | --- |

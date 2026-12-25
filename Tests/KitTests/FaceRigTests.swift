@@ -65,6 +65,61 @@ func animatedChannels(_ data: Data,node: Int = 1) throws -> [[Float]] {
     }
 }
 
+@Test func morphExportPreservesBothPosesWhenFinalTimesRoundTogether() throws {
+    var pose = Pose()
+    pose.values[57] = 1
+    pose.values[60] = 1
+    var rows = Array(repeating:pose.values,count:1921)
+    pose[.jawOpen] = 1
+    pose.values[52] = 0.5
+    rows.append(pose.values)
+    let source = Track(captured:rows,durationMicroseconds:32_000_001,emotion:"neutral")
+    let track = try Track(source.encoded())
+    let n = track.frames.count
+    let jaw = Shape.jawOpen.rawValue
+    #expect(track.sampled(at:32)[jaw] == 0)
+    #expect(track.sampled(at:32.000001)[jaw] == 1)
+    #expect(Float(track.time(n-2)) == Float(track.time(n-1)))
+
+    func check(_ json: Data, _ binary: Data, node: Int, width: Int, slot: Int) throws {
+        let channels = try animatedChannels(json,node:node)
+        let counts = channels.map(\.count)
+        try #require(counts == [n,n*width,n*4])
+        let times = channels[0], weights = channels[1], rotations = channels[2]
+        #expect(times.indices.dropFirst().allSatisfy { times[$0-1] < times[$0] })
+        #expect(Array(times.suffix(2)) == [32,Float(32).nextUp])
+        #expect(weights[(n-2)*width+slot] == 0)
+        #expect(weights[(n-1)*width+slot] == 1)
+        #expect(Array(rotations.suffix(8).prefix(4)) == [0,0,0,1])
+        let final = SIMD4<Float>(Array(rotations.suffix(4)))
+        let expected = SIMD4<Float>(sin(Float(0.25)),0,0,cos(Float(0.25)))
+        #expect(simd_distance(final,expected) < 1e-6)
+        // The binary writer appends the same animation bytes to buffer zero.
+        let text = try RigFile(json), glb = try RigFile(binary)
+        let payload = try #require(text.buffers.last)
+        #expect(glb.buffers[0].suffix(payload.count) == payload)
+    }
+    try check(track.gltf(),track.gltf(binary:true),node:0,width:52,slot:jaw)
+    let rig = try FaceRig(data:grid())
+    try check(rig.animated(track),rig.animated(track,binary:true),node:1,width:53,slot:51-jaw)
+}
+
+@Test func morphKeyTimesMoveOnlyACollidingEndpoint() {
+    var still = Pose()
+    still.values[57] = 1
+    still.values[60] = 1
+    for duration in [1,1_000_001,32_000_000,32_000_003,599_016_667,600_000_000] {
+        let count = 1+(duration*60+999_999)/1_000_000
+        let track = Track(captured:Array(repeating:still.values,count:count),
+                          durationMicroseconds:duration,emotion:"neutral")
+        let times = track.morphKeyTimes()
+        #expect(times.count == count)
+        #expect(times.indices.dropLast().allSatisfy { times[$0] == Float(Double($0)/60) })
+        let end = Float(Double(duration)/1_000_000)
+        #expect(times.last == (duration == 599_016_667 ? end.nextUp : end))
+    }
+}
+
 @Test func importedRigSparsePositionsAndTransforms() throws {
     let original = try grid()
     let rig = try FaceRig(data:original)

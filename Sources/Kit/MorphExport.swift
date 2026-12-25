@@ -55,6 +55,18 @@ private struct Geometry {
 }
 
 extension Track {
+    /// Full 60 Hz ticks stay distinct in Float32 throughout a ten-minute track.
+    /// Only the partial last interval can round away. Keep its two poses and
+    /// move the endpoint to the first representable time after the full tick.
+    func morphKeyTimes() -> [Float] {
+        var times = frames.indices.map { Float(time($0)) }
+        let last = times.count - 1
+        if last > 0, times[last] == times[last - 1] {
+            times[last] = times[last - 1].nextUp
+        }
+        return times
+    }
+
     func gltf(binary: Bool = false) throws -> Data {
         var geometry = Geometry()
         let base = Mask(Pose())
@@ -69,18 +81,12 @@ extension Track {
             let deltas = zip(target.points, base.points).map { $0 - $1 }
             targets.append(["POSITION": geometry.append(deltas, position: true)])
         }
-        // Times must increase strictly even when a sub-frame endpoint rounds to the same Float32 time.
-        var indices = [Int](), times = [Float]()
-        for i in frames.indices {
-            let stamp = Float(time(i))
-            if times.last == stamp { indices[indices.count - 1] = i }
-            else { indices.append(i); times.append(stamp) }
-        }
-        let input = geometry.append(times, width: 1, position: true)
-        let weights = geometry.append(indices.flatMap { Array(frames[$0].prefix(52)) }, width: 1)
+        let input = geometry.append(morphKeyTimes(), width: 1, position: true)
+        let weights = geometry.append(frames.flatMap { $0.prefix(52) }, width: 1)
         var rotations = [Float]()
-        for i in indices {
-            let q = Engine.orientation(Pose(values: frames[i])).vector
+        rotations.reserveCapacity(frames.count * 4)
+        for row in frames {
+            let q = Engine.orientation(Pose(values: row)).vector
             rotations.append(contentsOf: [q.x, q.y, q.z, q.w])
         }
         let rotation = geometry.append(rotations, width: 4)
@@ -121,17 +127,11 @@ extension FaceRig {
             clips = existing
         }
         let prefix = "data:application/octet-stream;base64,"
-        var times = [Float](), indices = [Int]()
-        for i in track.frames.indices {
-            let timestamp = Float(track.time(i))
-            if times.last == timestamp { indices[indices.count-1] = i }
-            else { indices.append(i); times.append(timestamp) }
-        }
         var values = [Float](), rotations = [Float]()
-        values.reserveCapacity(indices.count*defaults.count)
-        rotations.reserveCapacity(indices.count*4)
+        values.reserveCapacity(track.frames.count*defaults.count)
+        rotations.reserveCapacity(track.frames.count*4)
         var last: SIMD4<Float>?
-        for i in indices {
+        for i in track.frames.indices {
             if i.isMultiple(of:128) { try Task.checkCancellation() }
             let row = track.frames[i]
             values += weights(calibration?.fit(row,using:fit) ?? row)
@@ -141,7 +141,7 @@ extension FaceRig {
             last = q
         }
         var additions = Geometry()
-        let time = accessors.count+additions.append(times,width:1,position:true)
+        let time = accessors.count+additions.append(track.morphKeyTimes(),width:1,position:true)
         let weight = accessors.count+additions.append(values,width:1)
         let rotation = accessors.count+additions.append(rotations,width:4)
         for (i,var accessor) in additions.accessors.enumerated() {
