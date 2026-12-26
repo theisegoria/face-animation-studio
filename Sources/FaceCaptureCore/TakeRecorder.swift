@@ -191,19 +191,14 @@ public final class TakeRecorder: @unchecked Sendable {
                 audioPath = chunk.path
             }
             guard chunk.sampleRate == audioRate, let audio else { return }
-            var samples = chunk.samples
-            // Keep the file on the capture clock: fill a hole with silence, cut an overlap.
-            let expected = audioFirst + Double(audioSamples) / Double(audioRate)
-            // Bound a single clock discontinuity, not the cumulative take length.
-            // A bad callback cannot shift later audio or consume the whole disk.
-            guard let offset = Int(exactly: ((chunk.time - expected) * Double(audioRate)).rounded()),
-                  offset <= audioRate * 600 else { return }
-            let tolerance = audioRate / 200
-            if offset < -tolerance {
-                guard offset > -samples.count else { return }
-                samples.removeFirst(-offset)
-            }
-            var missing = offset > tolerance ? offset : 0
+            // Round every callback against the same sample-zero timestamp. Even a
+            // whole 128-sample buffer fits inside 5 ms at common microphone rates.
+            // Reject stale or implausibly distant starts before subtracting indices.
+            guard let start = Int(exactly: ((chunk.time - audioFirst) * Double(audioRate)).rounded()),
+                  start > audioSamples - chunk.samples.count,
+                  start <= audioSamples + audioRate * 600 else { return }
+            let samples = chunk.samples.dropFirst(max(0, audioSamples - start))
+            var missing = max(0, start - audioSamples)
             let remaining = (CaptureBundle.maximumBytes - WAV.headerBytes) / 2 - audioSamples
             guard missing <= remaining - samples.count else { return }
             if missing > 0 {
@@ -215,7 +210,7 @@ public final class TakeRecorder: @unchecked Sendable {
                     missing -= count
                 }
             }
-            try samples.withUnsafeBytes { try audio.write(contentsOf: Data($0)) }
+            try samples.withUnsafeBytes { try audio.write(contentsOf: $0) }
             audioSamples += samples.count
         } catch { failure = error }
     }

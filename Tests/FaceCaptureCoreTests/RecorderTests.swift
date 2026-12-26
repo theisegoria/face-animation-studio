@@ -243,6 +243,50 @@ func record(_ source: FaceSource, into folder: URL, name: String = "Take", sampl
     #expect(wave.samples[14_400] == 300)
 }
 
+@Test(arguments: [44_100, 48_000])
+func recorderPlacesShortMicrophoneCallbacksOnTheFaceClock(rate: Int) throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let capture = try SyntheticFaceCapture.make(seconds: 0.25, audio: false)
+    let recorder = try TakeRecorder(configuration(folder, ReplayFaceSource(capture)))
+    capture.frames.forEach { recorder.append($0) }
+    let start = SyntheticFaceCapture.firstTimestamp + 0.025
+    func send(_ position: Double, _ samples: [Int16]) {
+        recorder.append(AudioChunk(time: start + position / Double(rate), sampleRate: rate,
+                                   samples: samples, path: "mic"))
+    }
+    let first = [Int16](repeating: 1_000, count: 128)
+    let second = [Int16](repeating: 2_000, count: 128)
+    let overlap = (0..<128).map { Int16(3_000 + $0) }
+    let tail = [Int16](repeating: 4_000, count: 63)
+    send(0, first)
+    send(0, first) // Duplicate callback. Samples 128..<256 are still missing.
+    send(256, second)
+    send(320, overlap) // Only the final 64 samples are new.
+    send(449, tail) // One missing sample at 448.
+    send(512.24, first) // Sub-sample clock noise should not insert silence.
+
+    let saved = try recorder.finish()
+    let read = try FaceCapture.read(saved.bundle)
+    var expected = first
+    expected += [Int16](repeating: 0, count: 128)
+    expected += second
+    expected += overlap.suffix(64)
+    expected.append(0)
+    expected += tail
+    expected += first
+    #expect(saved.audioSeconds == Double(expected.count) / Double(rate))
+    #expect(read.studio.audio?.firstSampleTime == start)
+    #expect(read.audio == WAV.encode(expected, sampleRate: rate))
+
+    // The studio reads the speech copy from the first face timestamp. The
+    // microphone started 25 ms (600 speech samples) later.
+    var speech = [Int16](repeating: 0, count: 600)
+    speech += WAV.resample(expected, from: Double(rate), to: 24_000)
+    speech += [Int16](repeating: 0, count: 6_000 - speech.count)
+    #expect(read.speech == WAV.encode(speech, sampleRate: 24_000))
+}
+
 @Test func recorderKeepsASignalAfterATwelveSecondInterruptionOnTime() throws {
     let folder = try scratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }

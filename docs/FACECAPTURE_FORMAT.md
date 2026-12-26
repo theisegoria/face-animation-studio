@@ -109,8 +109,9 @@ timeline has no holes.
 
 ## Audio
 
-- `audio.wav`: mono 16-bit PCM at the device's rate, usually 48 kHz, with the canonical 44-byte header. A hole in the
-  microphone's delivery is filled with silence in blocks of at most 64 KiB so that sample *n* stays at
+- `audio.wav`: mono 16-bit PCM at the device's rate, usually 48 kHz, with the canonical 44-byte header. The recorder
+  rounds each callback's start to the nearest sample relative to `firstSampleTime`. It skips already recorded
+  samples and fills gaps as short as one sample with silence in blocks of at most 64 KiB. Sample *n* stays at
   `firstSampleTime + n / sampleRate`. The recorder ignores an individual clock jump larger than ten minutes
   or a callback that would exceed the capture byte limit. Later valid audio can still be recorded.
 - `speech24k.wav`: mono 24 kHz 16-bit PCM. Sample zero is the first face frame. For a take within the studio's
