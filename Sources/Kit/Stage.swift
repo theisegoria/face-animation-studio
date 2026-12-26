@@ -208,17 +208,22 @@ extension Engine {
         public var emotionArc: [EmotionSegment] { driver.emotionArc ?? [] }
         public func attendedTarget(at progress: Double) -> UInt32? {
             guard (0...1).contains(progress) else { return nil }
-            return driver.gazeReplay.attendedID(at: progress*duration)
+            return driver.gazeReplay.attendedID(at:frameClock.playhead(progress))
         }
-        public func pose(at progress: Double) -> [Float] { driver.pose(at: progress*duration).values }
+        public func pose(at progress: Double) -> [Float] {
+            let clock = frameClock
+            return clock.sample(at:clock.playhead(progress)) { index in
+                driver.pose(at:clock.seconds(at:index)).values
+            }
+        }
         func rigPose(_ calibration: S11Contact,at progress: Double,fit: S11Fit) -> [Float] {
-            let end = Double(driver.microseconds) / 1_000_000
-            return calibration.sample(seconds:progress*end,duration:end,fit:fit) { index in
-                driver.pose(at:min(Double(index)/60,end)).values
+            let clock = frameClock
+            return clock.sample(at:clock.playhead(progress)) { index in
+                calibration.fit(driver.pose(at:clock.seconds(at:index)).values,using:fit)
             }
         }
         public func description(at progress: Double) -> String {
-            let seconds = floor(progress*duration*4)/4
+            let seconds = floor(frameClock.playhead(progress)*4)/4
             let sample = driver.pose(at: seconds)
             let speaking = visemes.speakingAtTick(seconds)
             let gaze = sample.values[55]
@@ -242,8 +247,21 @@ extension Engine {
             }
             var curves = [[Float]](repeating: [], count: 3)
             let count = min(driver.count, 360)
+            let clock = FaceFrameClock(durationMicroseconds:driver.microseconds)
+            // The graph is evenly spaced in screen time, even when the final
+            // interval is short. Reuse a shared key between adjacent samples.
+            var cachedIndex = -1
+            var cached = [Float]()
             for i in 0..<count {
-                let sample = driver.pose(at: Double(i) * driver.speech.duration / Double(count-1))
+                let seconds = clock.playhead(Double(i) / Double(count-1))
+                let values = clock.sample(at:seconds) { index in
+                    if cachedIndex != index {
+                        cached = driver.pose(at:clock.seconds(at:index)).values
+                        cachedIndex = index
+                    }
+                    return cached
+                }
+                let sample = Pose(values:values)
                 curves[0].append(sample[.jawOpen])
                 curves[1].append(sample[.mouthFunnel])
                 curves[2].append(sample[.eyeBlinkLeft])
@@ -252,8 +270,8 @@ extension Engine {
         }
 
         public func preview(mode: Int, time: Double) -> Preview {
-            let seconds = min(1,max(0,time)) * driver.speech.duration
-            var pose = driver.pose(at: seconds)
+            let seconds = frameClock.playhead(time)
+            var pose = Pose(values:self.pose(at:time))
             let active = visemes.active(at: seconds)
             var mesh = Mesh()
             if mode == 2 {

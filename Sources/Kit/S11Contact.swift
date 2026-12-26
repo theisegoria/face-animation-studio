@@ -207,21 +207,10 @@ struct S11Contact: Sendable {
     /// Fit the keys before interpolation, just like the exported glTF
     /// LINEAR sampler. A final partial interval ends at the exact take time.
     func sample(seconds: Double, duration: Double, fit options: S11Fit, frame: (Int) -> [Float]) -> [Float] {
-        func key(_ index: Int) -> [Float] {
+        let clock = FaceFrameClock(durationMicroseconds:Int((duration*1_000_000).rounded()))
+        return clock.sample(at:seconds) { index in
             fit(frame(index),using:options)
         }
-        let t = min(duration,max(0,seconds))
-        // The normalized scrub position can put 0.25 s just below a
-        // phoneme boundary. Use the same exact key in both comparison modes.
-        let nearest = (t * 60).rounded()
-        if abs(t * 60 - nearest) < 1e-9 { return key(Int(nearest)) }
-        let index = Int(t * 60)
-        let start = Double(index) / 60, end = min(duration,Double(index+1) / 60)
-        let result = key(index)
-        guard end > start, t > start else { return result }
-        let next = key(index+1)
-        if t == end { return next }
-        return Track.interpolate(result,next,fraction:Float((t-start)/(end-start)))
     }
 
 }

@@ -308,7 +308,10 @@ struct Performer {
         var strength = Float(project["intensity"]) * (0.97 + 0.03 * breath)
         if let emotionArc { strength *= EmotionSegment.gain(emotionArc,at:t) }
         expression(&pose, intensity: strength)
-        let reaction = reactions.sample(at: t)
+        // The quantized track can extend a fraction of a microsecond past
+        // raw speech. Keep its terminal overlay distinct from the prior tick.
+        let overlayTime = max(0,seconds)
+        let reaction = reactions.sample(at:overlayTime)
         if let reaction {
             for i in 0..<52 { pose.values[i] = max(pose.values[i], reaction.values[i]) }
         }
@@ -401,7 +404,7 @@ struct Performer {
             let norm = sqrt(1 + dx*dx + dy*dy)
             pose.values[i] = dx/norm; pose.values[i+1] = dy/norm; pose.values[i+2] = 1/norm
         }
-        gazeReplay.apply(at: t, to: &pose)
+        gazeReplay.apply(at:overlayTime, to:&pose)
         if let reaction, reaction.values[52] > 0 {
             pose.values[52] = min(.pi, pose.values[52]+reaction.values[52])
         }

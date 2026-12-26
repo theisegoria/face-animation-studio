@@ -158,7 +158,7 @@ struct ReactionReplay: Sendable {
     /// Empty until a cue with a nonzero intensity starts inside the line.
     var frames: [Frame] { active ? cache : [] }
     private(set) var kinds: [ReactionKind] = []
-    private(set) var duration = 0.0
+    private var clock = FaceFrameClock(durationMicroseconds:0)
     private let cues: [ReactionCue]
     private var controller: ReactionController
     private var cache = [Frame](), active = false, next = 0, last = 0.0, blink = 0.0, gaze = 0.0
@@ -178,12 +178,12 @@ struct ReactionReplay: Sendable {
     /// Add the samples up to `lineDuration`. Only a final call adds the sample at a line end
     /// that lies between two ticks.
     mutating func extend(to lineDuration: Double, final: Bool) throws {
-        duration = lineDuration
         let used = Set(cues.filter { $0.intensity > 0 && $0.time < lineDuration }.map(\.kind))
         kinds = ReactionKind.allCases.filter { used.contains($0) }
         active = !used.isEmpty
         guard active else { return }
         let us = Int((lineDuration*1_000_000).rounded())
+        clock = FaceFrameClock(durationMicroseconds:us)
         let count = 1 + (us*60+999_999)/1_000_000
         while cache.count < count {
             let tick = Double(cache.count)/60
@@ -203,8 +203,7 @@ struct ReactionReplay: Sendable {
     }
     func sample(at t: Double) -> Frame? {
         guard active, !cache.isEmpty else { return nil }
-        let i = t >= duration-0.0000005 ? cache.count-1 : Int((t*60).rounded())
-        return cache[min(i,cache.count-1)]
+        return cache[min(clock.nearestFrame(to:t),cache.count-1)]
     }
     /// Map a line time onto the idle blink clock, which runs ahead while fear is sustained.
     func blinkClock(_ seconds: Double) -> Double {

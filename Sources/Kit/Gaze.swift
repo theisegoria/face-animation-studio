@@ -121,7 +121,7 @@ struct GazeReplay: Sendable {
     private(set) var frames: [[Float]?] = []
     /// Cache the scheduler's ID alongside each pose. Zero means authored idle.
     private var attended: [UInt32] = []
-    private(set) var duration = 0.0
+    private var clock = FaceFrameClock(durationMicroseconds:0)
     private let snapshots: [GazeSnapshot]
     private var controller: GazeController?
     private var index = 0, last = 0.0
@@ -147,14 +147,14 @@ struct GazeReplay: Sendable {
     /// Add the samples up to `duration` microseconds. Only a final call adds the sample at
     /// a line end that lies between two ticks.
     mutating func extend(to duration: Int, final: Bool) throws {
-        self.duration = Double(duration)/1e6
+        clock = FaceFrameClock(durationMicroseconds:duration)
         guard var controller else { return }
         defer { self.controller = controller }
         let count = 1 + (duration*60 + 999_999)/1_000_000
         while frames.count < count {
             let tick = Double(frames.count)/60
-            guard final || tick <= self.duration else { break }
-            let t = min(tick, self.duration)
+            guard final || tick <= clock.duration else { break }
+            let t = min(tick, clock.duration)
             while index < snapshots.count && snapshots[index].time <= t { index += 1 }
             if index > 0 {
                 let event = snapshots[index-1]
@@ -169,8 +169,8 @@ struct GazeReplay: Sendable {
     }
     private func sampleIndex(at seconds: Double) -> Int? {
         guard !frames.isEmpty, seconds.isFinite, seconds >= 0 else { return nil }
-        let tick = seconds >= duration - 0.0000005 ? frames.count-1 : Int((seconds*60).rounded())
-        return min(frames.count-1,tick)
+        // A streaming prefix may not have the terminal key yet.
+        return min(frames.count-1,clock.nearestFrame(to:seconds))
     }
     func attendedID(at seconds: Double) -> UInt32? {
         guard let i = sampleIndex(at:seconds), attended[i] != 0 else { return nil }

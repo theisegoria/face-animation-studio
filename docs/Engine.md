@@ -12,6 +12,10 @@ The default schematic uses live jaw, lip, eye and brow values. Choose **3D Mask*
 
 Focus the speech timeline or playback slider and use the left and right arrows to visit the previous or next exported frame. After scrubbing between frames, each arrow lands on the first key in that direction. Stepping back from the end visits the last full 60 Hz key even when the final interval is very short. VoiceOver adjustments follow the same keys and report the zero-based frame number.
 
+The schematic, channel meters and 3D mask show the exported pose at each key. Between keys they blend the two poses and normalize the gaze directions. The viseme label follows the source timing, so a lip closure can begin blending just before the label changes. A target released on the last key stays active on the preceding frame.
+
+The jaw, funnel and blink graphs sample that same animation at up to 360 evenly spaced points. Use frame stepping to inspect details between plotted points on longer takes.
+
 Choose **Morph Rig → Open Morph Rig…** to inspect a [local glTF or GLB](Rigs.md) against the same playhead. The rig stays in the current window. Use **Export → Animated Rig (glTF)…** or **Animated Rig (GLB)…** to preserve the selected mesh and append a clip. The `bake` and `convert` commands also accept either `.gltf` or `.glb` with or without a rig.
 
 Open **Pose tables** in the inspector to adjust individual channel weights for a viseme. Closure constraints still apply. **Save Style** writes `.facestyle` JSON with the language label, expression and behavior controls, and edited viseme weights. Reusing the style leaves the new line and any embedded speech intact. The language setting records the voice language for the style. Both languages use the same timed viseme vocabulary.

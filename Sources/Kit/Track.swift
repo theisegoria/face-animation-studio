@@ -20,6 +20,28 @@ public struct FaceFrameClock: Sendable {
         return seconds-self.seconds(at:lower) < self.seconds(at:lower+1)-seconds ? lower : lower+1
     }
 
+    /// Recover a stepped key exactly without moving an arbitrary scrub across
+    /// a half-open speech boundary. For example, 0.25 / 1.58 * 1.58 is < 0.25.
+    func playhead(_ progress: Double) -> Double {
+        let position = progress.isFinite ? min(1,max(0,progress)) : 0
+        let t = position * duration
+        let key = seconds(at:nearestFrame(to:t))
+        return position == key / duration ? key : t
+    }
+
+    /// Evaluate only the bracketing keys. A rig can fit each key before
+    /// interpolation, matching its exported glTF LINEAR sampler.
+    func sample(at seconds: Double, frame: (Int) -> [Float]) -> [Float] {
+        let t = min(duration,max(0,seconds))
+        let tick = t * 60
+        let nearest = tick.rounded()
+        if abs(tick-nearest) < 1e-9 { return frame(Int(nearest)) }
+        if t == duration { return frame(last) }
+        let index = Int(tick)
+        let start = self.seconds(at:index), end = self.seconds(at:index+1)
+        return Track.interpolate(frame(index),frame(index+1),fraction:Float((t-start)/(end-start)))
+    }
+
     /// Seek to the first real key in the requested direction after a scrub.
     /// Snap roundoff from converting a key to normalized slider progress and back.
     public func step(from progress: Double, forward: Bool) -> Double {

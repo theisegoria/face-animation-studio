@@ -48,6 +48,71 @@ private func fixture() throws -> Project {
     #expect(long.step(from:penultimate.nextUp,forward:false) == (35_998.0 / 60) / long.duration)
 }
 
+@Test func speechPreviewFollowsExportedKeysAndInterpolatesThroughContacts() throws {
+    let speech = Speech(duration:1.58,visemes:[
+        Segment(viseme:"aa",start:0,end:0.25,weight:1),
+        Segment(viseme:"PP",start:0.25,end:0.5,weight:1)
+    ],phonemeTrack:[])
+    var project = Project()
+    project.input = try JSONEncoder().encode(speech)
+    project.gazeTargets = GazeSnapshot.demo
+    let session = try Engine.Session(project)
+    let track = try Track(Track(Performer(project)).encoded())
+    let clock = session.frameClock
+    // The normalized position for frame 15 multiplies back to 0.25.nextDown.
+    let start = clock.step(from:track.time(14)/clock.duration,forward:true)
+    let end = clock.step(from:track.time(31)/clock.duration,forward:false)
+    let contact = Pose(values:session.pose(at:start))
+    #expect(contact[.jawOpen] == 0 && contact[.mouthClose] == 1)
+    #expect(session.preview(mode:2,time:start).metrics.first { $0.0 == "Viseme" }?.1 == "PP")
+    #expect(session.description(at:end).hasPrefix("Paused,"))
+    let plotted: [Shape] = [.jawOpen, .mouthFunnel, .eyeBlinkLeft]
+    try #require(session.curves.count == plotted.count)
+    for (shape, curve) in zip(plotted, session.curves) {
+        try #require(curve.count == track.frames.count)
+        for (i, value) in curve.enumerated() {
+            let t = Double(i) / Double(curve.count - 1) * clock.duration
+            #expect(abs(value - track.sampled(at:t)[shape.rawValue]) < 1e-6)
+        }
+    }
+    for i in track.frames.indices.reversed() {
+        #expect(session.pose(at:track.time(i)/clock.duration) == track.frames[i])
+        guard i > 0 else { continue }
+        let t = (track.time(i-1)+track.time(i))/2
+        let actual = session.pose(at:t/clock.duration)
+        let expected = track.sampled(at:t)
+        #expect(zip(actual,expected).allSatisfy { abs($0-$1) < 1e-6 })
+    }
+}
+
+@Test func finalGazeReleaseAndReactionDoNotReplaceThePreviousKey() throws {
+    // The last full tick and terminal key are only a third of a microsecond apart.
+    let duration = 0.166667
+    var project = Project()
+    let input = try JSONEncoder().encode(Speech(duration:duration,visemes:[],phonemeTrack:[]))
+    project.input = input
+    project.gazeTargets = [.init(time:0,targets:[.init(id:7,position:[1,0,2])]),
+                           .init(time:duration,targets:[])]
+    project.reactionCues = [.init(.startle,time:0,intensity:1)]
+    let session = try Engine.Session(project)
+    let driver = try Performer(project)
+    let track = Track(driver)
+    let before = session.frameClock.step(from:1,forward:false)
+    #expect(session.attendedTarget(at:before) == 7)
+    #expect(session.attendedTarget(at:1) == nil)
+    let gaze = try #require(driver.gazeReplay.frames[10])
+    #expect(track.frames[10][55...60] == gaze[55...60])
+    #expect(track.frames[11][55...60] != gaze[55...60])
+    for i in [10,11] {
+        let t = track.time(i)
+        #expect(driver.reactions.sample(at:t)?.blinkTime == driver.reactions.frames[i].blinkTime)
+        #expect(session.pose(at:t/duration) == track.frames[i])
+    }
+    var stream = FaceStream(project:project)
+    let streamed = try stream.append(info:input,through:duration,final:true)
+    #expect(streamed.map(\.values) == track.frames)
+}
+
 @Test func articulationAndConstraints() throws {
     var p = try fixture()
     p["jaw"] = 2
