@@ -34,7 +34,15 @@ project="$work/History.faceproject"
 cp Examples/RigGrid.gltf "$work/Rig.gltf"
 "$cli" history link "$project" --file "$work/Rig.gltf" --kind mesh --role rig >/dev/null
 reject export "$project" --out "$work/Rig.gltf"
+"$cli" history undo "$project" >/dev/null
+reject export "$project" --out "$work/Rig.gltf"
+"$cli" history redo "$project" >/dev/null
+"$cli" history unlink "$project" --role rig >/dev/null
+reject export "$project" --out "$work/Folder/Rig.gltf"
 cmp Examples/RigGrid.gltf "$work/Rig.gltf"
+mv "$work/Rig.gltf" "$work/Original.gltf"
+reject export "$project" --out "$work/Folder/Rig.gltf"
+test ! -e "$work/Rig.gltf"
 "$cli" export "$project" --out "$work/Line.facetrack" >/dev/null
 "$cli" inspect "$work/Line.facetrack" | grep -q 'FTRK'
 for suffix in json csv gltf glb; do

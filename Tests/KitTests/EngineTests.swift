@@ -221,6 +221,122 @@ private func fixture() throws -> Project {
     }
 }
 
+@Test func projectExportPreservesAssetsFromUndoAndRedoIncludingFolderPins() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    let folder = root.appendingPathComponent("Inputs", isDirectory: true)
+    try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: root) }
+    let source = root.appendingPathComponent("Line.faceproject")
+    let timing = root.appendingPathComponent("Speech.json")
+    let manifest = folder.appendingPathComponent("manifest.json")
+    let original = try fixture().encoded()
+    try original.write(to: source)
+    try Data("original".utf8).write(to: timing)
+    try Data("{}".utf8).write(to: manifest)
+    var history = try HistoryTimeline(data: original, tool: Studio.cli)
+    history.enable()
+    try history.link(HistoryReference.make(file: timing, relativeTo: source, kind: "speech", role: "line"))
+    try history.unlink(role: "line")
+    try history.link(HistoryReference.make(file: folder, relativeTo: source, kind: "folder", role: "takes"))
+    try history.undo()
+    #expect(history.references.isEmpty)
+    try history.encoded().write(to: source)
+    let changed = Data("new timing".utf8)
+    try changed.write(to: timing, options: .atomic)
+    let alias = root.appendingPathComponent("Alias", isDirectory: true)
+    try fm.createSymbolicLink(at: alias, withDestinationURL: folder)
+    for output in [timing, manifest, alias.appendingPathComponent("manifest.json")] {
+        #expect(throws: StudioError.self) { try Engine.exportProject(at: source, to: output) }
+    }
+    #expect(try Data(contentsOf: timing) == changed)
+    #expect(try Data(contentsOf: manifest) == Data("{}".utf8))
+    let nested = folder.appendingPathComponent("Nested", isDirectory: true)
+    try fm.createDirectory(at: nested, withIntermediateDirectories: false)
+    try fm.removeItem(at: timing)
+    try fm.removeItem(at: manifest)
+    for output in [timing, manifest, folder.appendingPathComponent("New.csv"),
+                   alias.appendingPathComponent("Nested/Animation.glb")] {
+        #expect(throws: StudioError.self) { try Engine.exportProject(at: source, to: output) }
+        #expect(!fm.fileExists(atPath: output.path))
+    }
+    let independent = root.appendingPathComponent("Performance.facetrack")
+    try Engine.exportProject(at: source, to: independent)
+    try Engine.exportProject(at: source, to: independent)
+    #expect(try Data(contentsOf: independent) == Track(Performer(fixture())).encoded())
+}
+
+@MainActor @Test func projectExportReservesMissingNamesAfterSaveAsAndAllowsNewDocuments() async throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    let copy = root.appendingPathComponent("Copy", isDirectory: true)
+    try fm.createDirectory(at: copy, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: root) }
+    let project = try fixture()
+    let source = root.appendingPathComponent("Line.faceproject")
+    let savedAs = copy.appendingPathComponent("Line.faceproject")
+    let input = root.appendingPathComponent("Speech.json")
+    try project.encoded().write(to: source)
+    try Data("speech".utf8).write(to: input)
+    var draft = try HistoryTimeline(data: project.encoded(), tool: Studio.cli)
+    draft.enable()
+    try draft.link(HistoryReference.make(file: input, relativeTo: source, kind: "speech", role: "line"))
+    let linked = draft
+    let alias = root.appendingPathComponent("Alias", isDirectory: true)
+    try fm.createSymbolicLink(at: alias, withDestinationURL: copy)
+    let unavailable = alias.appendingPathComponent("speech.json")
+    let independent = copy.appendingPathComponent("Performance.json")
+    // Before the first save, the editor knows the intended URL and the links.
+    await #expect(throws: StudioError.self) {
+        try await Engine.exportEditor(project, as: "json", to: unavailable) { (savedAs, linked) }
+    }
+    try await Engine.exportEditor(project, as: "json", to: independent) { (savedAs, linked) }
+    #expect(fm.fileExists(atPath: independent.path))
+    try linked.encoded().write(to: savedAs)
+    await #expect(throws: StudioError.self) {
+        try await Engine.exportEditor(project, as: "json", to: unavailable) { (savedAs, linked) }
+    }
+    #expect(!fm.fileExists(atPath: unavailable.path))
+    let free = root.appendingPathComponent("Untitled.json")
+    try await Engine.exportEditor(project, as: "json", to: free) { (nil, nil) }
+    #expect(try Data(contentsOf: free) == Data(contentsOf: independent))
+}
+
+@MainActor @Test func projectExportRechecksUnsavedEditorLinksAndOutputChanges() async throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try fm.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: root) }
+    let project = try fixture()
+    let source = root.appendingPathComponent("Line.faceproject")
+    let output = root.appendingPathComponent("Speech.json")
+    try project.encoded().write(to: source)
+    let prior = Data("timing".utf8), changed = Data("incoming edit".utf8)
+    try prior.write(to: output)
+    var draft = try HistoryTimeline(data: project.encoded(), tool: Studio.cli)
+    draft.enable()
+    try draft.link(HistoryReference.make(file: output, relativeTo: source, kind: "speech", role: "dialogue"))
+    let linked = draft
+    var checks = 0
+    await #expect(throws: StudioError.self) {
+        try await Engine.exportEditor(project, as: "json", to: output) {
+            checks += 1
+            return (source, checks > 1 ? linked : nil)
+        }
+    }
+    #expect(checks == 2)
+    #expect(try Data(contentsOf: output) == prior)
+    checks = 0
+    await #expect(throws: StudioError.self) {
+        try await Engine.exportEditor(project, as: "json", to: output) {
+            checks += 1
+            if checks == 2 { try? changed.write(to: output, options: .atomic) }
+            return (source, nil)
+        }
+    }
+    #expect(try Data(contentsOf: output) == changed)
+}
+
 @Test func trackRuntimeAndCorruption() throws {
     let track = try Track(Performer(fixture()))
     let data = try track.encoded()

@@ -48,7 +48,7 @@ Launch arguments the tests use:
 | Argument | Effect |
 |---|---|
 | `-replaySynthetic` | use the synthetic capture instead of the camera |
-| `-resetState` | forget settings and the script, and delete every capture, before starting |
+| `-resetState` | start with temporary captures and a fresh script, settings and pairing list, leaving the normal session untouched |
 | `-skipFirstRun` | do not show the introduction |
 
 ## The five-minute run

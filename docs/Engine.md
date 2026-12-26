@@ -6,6 +6,8 @@ In the app, choose **Speech → Embed Spoken WAV** to analyse and store the matc
 
 Save the document to keep the source WAV and analysis. **Remove Speech** removes both from the document before sharing. The **Export** menu writes a face track, animated glTF or GLB, CSV table or JSON track. None of these exports embeds the source audio.
 
+For face tracks, mask animations, CSV and JSON, the editor and the `export` command check new and existing destinations against the project's current, undo and redo links. Choose a separate file outside linked folders and capture bundles. Missing assets still reserve their names in their own folders, including after **Save As**. If the destination changes during rendering, choose it again after reviewing the change.
+
 ## Edit a performance
 
 The default schematic uses live jaw, lip, eye and brow values. Choose **3D Mask** to inspect the procedural mesh and rotate it by dragging. **All** opens the 52-channel meter sheet. The phoneme, audio and curve lanes use the same playhead. Stress is marked on the phoneme boxes, and pauses leave gaps.

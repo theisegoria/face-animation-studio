@@ -84,16 +84,7 @@ func execute() throws -> String {
     case "export" where args.count == 4 && args[2] == "--out":
         let source = URL(fileURLWithPath: args[1]).absoluteURL.standardizedFileURL
         let output = URL(fileURLWithPath: args[3])
-        let history = try HistoryTimeline(data: Data(contentsOf: source), tool: Studio.cli)
-        if FileManager.default.fileExists(atPath: output.path) {
-            // Linked rigs and timing files may themselves have valid export extensions.
-            let linked = history.references.compactMap { reference -> String? in
-                guard ["current", "changed"].contains(reference.status(relativeTo: source)) else { return nil }
-                return source.deletingLastPathComponent().appendingPathComponent(reference.path).path
-            }
-            try checkOutputPaths(args + linked)
-        }
-        try Engine.export(Project.read(history.current), to: output)
+        try Engine.exportProject(at: source, to: output)
         return args[3]
     default:
         return try Engine.run(args)

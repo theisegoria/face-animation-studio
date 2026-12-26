@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import AudioToolbox
 import CompanionFormat
+import CompanionLink
 import CompanionFixtures
 import FaceCaptureCore
 
@@ -18,12 +19,12 @@ import FaceCaptureCore
     static let defaultLines = ["Hold the door.", "We should not be here.", "ドアを押さえて。"]
 
     let library: TakeLibrary
-    private let defaults: UserDefaults
+    private let defaults: UserDefaults?
     private let scriptURL: URL
     private let protectedDataAvailable: @MainActor () -> Bool
 
     var lines: [ScriptLine] { didSet { saveScript() } }
-    var lineIndex: Int { didSet { defaults.set(lineIndex, forKey: "lineIndex") } }
+    var lineIndex: Int { didSet { defaults?.set(lineIndex, forKey: "lineIndex") } }
     var takes = [TakeSummary]()
     private(set) var interrupted = [TakeSummary]()
     private(set) var recoveringID: String?
@@ -38,12 +39,12 @@ import FaceCaptureCore
     var message: String?
     var sealing = false
     private(set) var waitingForUnlock = false
-    var firstRunDone: Bool { didSet { defaults.set(firstRunDone, forKey: "firstRunDone") } }
+    var firstRunDone: Bool { didSet { defaults?.set(firstRunDone, forKey: "firstRunDone") } }
     /// 0 keeps the device's own audio rate.
-    var preferredRate: Int { didSet { defaults.set(preferredRate, forKey: "preferredRate") } }
-    var recogniseWords: Bool { didSet { defaults.set(recogniseWords, forKey: "recogniseWords") } }
+    var preferredRate: Int { didSet { defaults?.set(preferredRate, forKey: "preferredRate") } }
+    var recogniseWords: Bool { didSet { defaults?.set(recogniseWords, forKey: "recogniseWords") } }
     /// Handoff to the Mac. Off unless the owner turns it on: it needs both apps signed by one team.
-    var continueOnMac: Bool { didSet { defaults.set(continueOnMac, forKey: "continueOnMac") } }
+    var continueOnMac: Bool { didSet { defaults?.set(continueOnMac, forKey: "continueOnMac") } }
     let link: LinkModel
 
     private(set) var engine: CaptureEngine?
@@ -62,29 +63,28 @@ import FaceCaptureCore
     init(arguments: [String] = ProcessInfo.processInfo.arguments, defaults: UserDefaults = .standard,
          link: LinkModel? = nil, documentsDirectory: URL? = nil,
          protectedDataAvailable: @escaping @MainActor () -> Bool = { UIApplication.shared.isProtectedDataAvailable }) {
-        self.defaults = defaults
+        // A UI test needs an empty session, including pairing and script state.
+        // Never open or erase the owner's library or Keychain for a reset.
+        let reset = arguments.contains("-resetState")
+        let preferences = reset ? nil : defaults
+        self.defaults = preferences
         self.protectedDataAvailable = protectedDataAvailable
-        self.link = link ?? LinkModel()
-        let documents = documentsDirectory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
+        self.link = reset ? LinkModel(store: MemorySecretStore()) : (link ?? LinkModel())
+        let documents = reset
+            ? FileManager.default.temporaryDirectory.appendingPathComponent("FaceTest-" + UUID().uuidString, isDirectory: true)
+            : (documentsDirectory ?? URL.documentsDirectory)
         library = TakeLibrary(directory: documents.appendingPathComponent("Captures", isDirectory: true))
         scriptURL = documents.appendingPathComponent("script.json")
-        if arguments.contains("-resetState") {
-            for key in ["firstRunDone", "lineIndex", "preferredRate", "recogniseWords", "continueOnMac"] { defaults.removeObject(forKey: key) }
-            self.link.revokeAll()
-            try? FileManager.default.removeItem(at: scriptURL)
-            _ = try? library.deleteAll()
-        }
         if let data = try? Data(contentsOf: scriptURL), let saved = try? JSONDecoder().decode([ScriptLine].self, from: data) {
             lines = saved
         } else {
             lines = Self.defaultLines.map { ScriptLine(text: $0, language: Script.guess($0, default: "en")) }
         }
-        lineIndex = defaults.integer(forKey: "lineIndex")
-        firstRunDone = defaults.bool(forKey: "firstRunDone") || arguments.contains("-skipFirstRun")
-        preferredRate = defaults.integer(forKey: "preferredRate")
-        recogniseWords = defaults.object(forKey: "recogniseWords") as? Bool ?? true
-        continueOnMac = defaults.bool(forKey: "continueOnMac")
+        lineIndex = preferences?.integer(forKey: "lineIndex") ?? 0
+        firstRunDone = preferences?.bool(forKey: "firstRunDone") == true || arguments.contains("-skipFirstRun")
+        preferredRate = preferences?.integer(forKey: "preferredRate") ?? 0
+        recogniseWords = preferences?.object(forKey: "recogniseWords") as? Bool ?? true
+        continueOnMac = preferences?.bool(forKey: "continueOnMac") ?? false
         if arguments.contains("-replaySynthetic") { mode = .replay }
         else if DeviceFacts.tracksFaces { mode = .live }
         else { mode = .unavailable("This device cannot track faces with ARKit. You can still try the app with the built-in synthetic recording.") }

@@ -1,6 +1,7 @@
 import Foundation
 import FaceRuntime
 import simd
+import Darwin
 
 /// The editor, capture viewer and FTRK share a 60 Hz grid with one exact
 /// terminal key, which can follow the preceding frame by less than a microsecond.
@@ -188,6 +189,10 @@ struct Track: Codable {
     }
 
     func write(_ url: URL, options: Data.WritingOptions = .atomic) throws {
+        try fileData(for: url).write(to: url, options: options)
+    }
+
+    fileprivate func fileData(for url: URL) throws -> Data {
         let output: Data
         switch url.pathExtension.lowercased() {
         case "facetrack": output = try encoded()
@@ -205,11 +210,135 @@ struct Track: Codable {
         case "glb": output = try gltf(binary:true)
         default: throw StudioError("Choose .facetrack, .json, .csv, .gltf or .glb.")
         }
-        try output.write(to: url, options: options)
+        return output
+    }
+}
+
+/// Rigs, gaze and speech files can all have valid animation export extensions.
+/// Keep the chosen output separate from the project's links, including redo.
+private struct ProjectExport {
+    private struct Revision: Equatable {
+        let device: dev_t
+        let inode: ino_t
+        let seconds, nanoseconds: Int
+
+        init?(_ url: URL) throws {
+            let parent = url.deletingLastPathComponent().resolvingSymlinksInPath()
+            guard !parent.pathComponents.contains(where: { $0.lowercased().hasSuffix(".facecapture") }) else {
+                throw StudioError("Choose an output outside the capture bundle.")
+            }
+            var info = stat()
+            guard lstat(url.path, &info) == 0 else {
+                if errno == ENOENT { return nil }
+                throw StudioError("Could not check the export destination.")
+            }
+            guard info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else {
+                throw StudioError("Choose a separate file instead of a folder or linked file.")
+            }
+            device = info.st_dev
+            inode = info.st_ino
+            seconds = info.st_ctimespec.tv_sec
+            nanoseconds = info.st_ctimespec.tv_nsec
+        }
+    }
+
+    let url: URL
+    private let original: Revision?
+
+    init(_ url: URL) throws {
+        self.url = url
+        original = try Revision(url)
+    }
+
+    /// Read only the public serialized reference lists. Restoring the payload
+    /// for every undo step would repeatedly decode embedded speech recordings.
+    private func protect(_ histories: [HistoryTimeline], source: URL) throws {
+        struct Links: Decodable { let references: [HistoryReference] }
+        struct Change: Decodable { let before, after: Links }
+        let encoder = JSONEncoder(), decoder = JSONDecoder()
+        var paths = Set<String>()
+        for history in histories {
+            guard history.warnings.isEmpty else {
+                throw StudioError(String(localized: "Recover the project history before exporting."))
+            }
+            paths.formUnion(history.references.map(\.path))
+            for step in history.steps {
+                try Task.checkCancellation()
+                let change = try decoder.decode(Change.self, from: encoder.encode(step))
+                paths.formUnion(change.before.references.map(\.path))
+                paths.formUnion(change.after.references.map(\.path))
+            }
+        }
+        // Include enclosing folders because a linked folder pins its manifest.
+        var targets: [stat] = []
+        // A new file has no inode. Resolve its existing parent first so that
+        // a folder alias cannot hide a linked directory higher in the path.
+        var current = (original == nil ? url.deletingLastPathComponent() : url).resolvingSymlinksInPath()
+        while true {
+            var item = stat()
+            guard stat(current.path, &item) == 0 else { throw StudioError("Could not check the export path.") }
+            targets.append(item)
+            if paths.isEmpty || current.pathComponents.count <= 1 { break }
+            current.deleteLastPathComponent()
+        }
+        func check(_ input: URL) throws {
+            var info = stat()
+            if stat(input.path, &info) == 0 {
+                if targets.contains(where: { $0.st_dev == info.st_dev && $0.st_ino == info.st_ino }) {
+                    throw StudioError(String(localized: "Choose a separate file outside the project's linked folders."))
+                }
+            } else if original == nil, let parent = targets.first,
+                      input.lastPathComponent.caseInsensitiveCompare(url.lastPathComponent) == .orderedSame,
+                      stat(input.deletingLastPathComponent().path, &info) == 0,
+                      parent.st_dev == info.st_dev, parent.st_ino == info.st_ino {
+                // A missing asset still owns its name, including after Save As.
+                throw StudioError(String(localized: "A linked file is missing at this location. Choose another name or folder."))
+            }
+        }
+        try check(source)
+        for root in Set([source.deletingLastPathComponent(), source.resolvingSymlinksInPath().deletingLastPathComponent()]) {
+            for path in paths { try check(root.appendingPathComponent(path)) }
+        }
+    }
+
+    func publish(_ bytes: Data, source: URL?, histories: [HistoryTimeline?]) throws {
+        if let source {
+            var snapshots = histories.compactMap { $0 }
+            do {
+                snapshots.append(try HistoryTimeline(data: Data(contentsOf: source), tool: Studio.cli))
+            } catch let error as CocoaError where error.code == .fileReadNoSuchFile && original == nil && !snapshots.isEmpty {
+                // The first save can still be pending. Check the live links
+                // and allow only a new file with exclusive creation.
+            }
+            try protect(snapshots, source: source)
+        }
+        try Task.checkCancellation()
+        guard try Revision(url) == original else {
+            throw StudioError("The output changed during export. Choose the destination again.")
+        }
+        try bytes.write(to: url, options: original == nil ? .withoutOverwriting : .atomic)
     }
 }
 
 extension Engine {
+    public static func exportProject(at source: URL, to url: URL) throws {
+        let destination = try ProjectExport(url)
+        let history = try HistoryTimeline(data: Data(contentsOf: source), tool: Studio.cli)
+        let data = try Track(Performer(Project.read(history.current))).fileData(for: url)
+        try destination.publish(data, source: source, histories: [history])
+    }
+
+    @concurrent public static func exportEditor(_ project: Project, as format: String, to url: URL,
+        document: @MainActor @Sendable () -> (URL?, HistoryTimeline?)) async throws {
+        guard url.pathExtension.lowercased() == format else { throw StudioError("Choose a .\(format) filename.") }
+        let (source, initial) = await document()
+        let destination = try ProjectExport(url)
+        let data = try Track(Performer(project)).fileData(for: url)
+        let (current, latest) = await document()
+        guard source == current else { throw StudioError("The project moved during export. Choose the destination again.") }
+        try destination.publish(data, source: source, histories: [initial, latest])
+    }
+
     public static func export(_ project: Project, to url: URL) throws {
         try export(project, as: url.pathExtension.lowercased(), to: url)
     }

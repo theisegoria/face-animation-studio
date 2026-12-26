@@ -1,7 +1,15 @@
 import SwiftUI
 
 @main struct FaceCaptureApp: App {
-    @State private var model = AppModel()
+    @State private var model = AppModel(arguments: FaceCaptureApp.launchArguments)
+
+    // Hosted tests also start the SwiftUI app before constructing their own
+    // models. Give that first scene its own replay library and pairing state.
+    private static var launchArguments: [String] {
+        let process = ProcessInfo.processInfo
+        let testing = process.environment["XCTestConfigurationFilePath"] != nil || process.environment["XCTestBundlePath"] != nil
+        return process.arguments + (testing ? ["-replaySynthetic", "-resetState"] : [])
+    }
 
     var body: some Scene {
         WindowGroup {

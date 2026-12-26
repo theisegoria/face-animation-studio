@@ -545,10 +545,15 @@ struct Editor: View {
         Task {
             defer { exporting = false }
             do {
-                try await Task.detached(priority: .userInitiated) {
-                    if let target { try target.export(source,to:url,fit:projection) }
-                    else { try Engine.export(source,as:format,to:url) }
-                }.value
+                if let target {
+                    try await Task.detached(priority: .userInitiated) {
+                        try target.export(source,to:url,fit:projection)
+                    }.value
+                } else {
+                    try await Engine.exportEditor(source, as: format, to: url) {
+                        (document.configuration?.fileURL, document.history)
+                    }
+                }
                 output = url
             } catch {
                 if target != nil { showRigError(error) }

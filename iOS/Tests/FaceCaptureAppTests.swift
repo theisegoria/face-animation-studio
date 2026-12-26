@@ -142,12 +142,54 @@ private final class InterruptedSource: FaceSource {
     #expect(try FaceCapture.read(original.url) == saved)
 }
 
+@MainActor @Test func resetKeepsSavedTakesScriptPreferencesAndPairing() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    let suite = "FaceCaptureTests-" + UUID().uuidString
+    let settings = try #require(UserDefaults(suiteName:suite))
+    defer {
+        try? fm.removeItem(at:root)
+        settings.removePersistentDomain(forName:suite)
+    }
+    let link = LinkModel(store: MemorySecretStore(), discoveryEnabled: false)
+    let code = PairingCode(leafSHA256:String(repeating:"cd", count:32), token:CompanionLink.randomToken(),
+                           expires:Date().addingTimeInterval(300), instance:"B", name:"Studio Mac", studio:"face-animation")
+    let text = String(decoding:try code.encoded(), as:UTF8.self)
+    try #require(link.accept(scanned:text))
+    let live = AppModel(arguments:["-replaySynthetic"], defaults:settings, link:link, documentsDirectory:root)
+    live.preferredRate = 44_100
+    live.firstRunDone = true
+    live.lines.removeLast()
+    let script = root.appendingPathComponent("script.json")
+    let original = try Data(contentsOf:script)
+    let fixture = try SyntheticFaceCapture.make(seconds: 2)
+    let capture = live.library.directory.appendingPathComponent("Keep.facecapture")
+    try fixture.write(to:capture)
+    let reset = AppModel(arguments:["-replaySynthetic","-resetState"], defaults:settings, link:link, documentsDirectory:root)
+    try #require(reset.library.directory != live.library.directory)
+    let scratch = reset.library.directory.deletingLastPathComponent()
+    try #require(scratch.lastPathComponent.hasPrefix("FaceTest-"))
+    try #require(scratch.deletingLastPathComponent().standardizedFileURL.path == fm.temporaryDirectory.standardizedFileURL.path)
+    defer { try? fm.removeItem(at:scratch) }
+    #expect(reset.takes.isEmpty && reset.lines.count == 3 && reset.link.macs.isEmpty)
+    #expect(reset.preferredRate == 0 && !reset.firstRunDone)
+    reset.preferredRate = 48_000
+    reset.lines.removeFirst()
+    #expect(try FaceCapture.read(capture) == fixture)
+    #expect(try Data(contentsOf:script) == original)
+    #expect(settings.integer(forKey:"preferredRate") == 44_100 && settings.bool(forKey:"firstRunDone"))
+    #expect(link.macs.count == 1 && link.canSend)
+}
+
 @MainActor @Test func replayTakeIsRecordedAndListed() async throws {
     let suite = "FaceCaptureTests-" + UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let model = AppModel(arguments: ["-replaySynthetic", "-resetState", "-skipFirstRun"], defaults: defaults)
-    defer { model.stopEngine(); _ = try? model.library.deleteAll() }
+    let scratch = model.library.directory.deletingLastPathComponent()
+    try #require(scratch.lastPathComponent.hasPrefix("FaceTest-"))
+    try #require(scratch.deletingLastPathComponent().standardizedFileURL.path == FileManager.default.temporaryDirectory.standardizedFileURL.path)
+    defer { model.stopEngine(); try? FileManager.default.removeItem(at: scratch) }
     #expect(model.mode == .replay && model.takes.isEmpty && model.lines.count == 3 && model.firstRunDone)
     model.startEngine()
     #expect(model.engine != nil)
@@ -235,7 +277,9 @@ private final class InterruptedSource: FaceSource {
     checkpoint.manifest.captureId = UUID().uuidString
     let staging = model.library.directory.appendingPathComponent(".recording-" + checkpoint.manifest.captureId)
     try checkpoint.write(to: staging)
-    let reopened = AppModel(arguments: ["-replaySynthetic", "-skipFirstRun"], defaults: defaults)
+    let reopened = AppModel(arguments: ["-replaySynthetic", "-skipFirstRun"], defaults: defaults,
+                            link: LinkModel(store: MemorySecretStore()),
+                            documentsDirectory: model.library.directory.deletingLastPathComponent())
     let pending = try #require(reopened.interrupted.first)
     let reviewed = reopened.takes
     #expect(reviewed.count == 2 && pending.captureId == checkpoint.manifest.captureId)
@@ -271,7 +315,7 @@ private final class InterruptedSource: FaceSource {
 }
 
 @MainActor @Test func pairingTrustsOneMacAndRevokingForgetsIt() throws {
-    let link = LinkModel(store: MemorySecretStore())
+    let link = LinkModel(store: MemorySecretStore(), discoveryEnabled: false)
     #expect(link.macs.isEmpty && !link.canSend)
     #expect(!link.accept(scanned: "not a code") && link.failure == "This is not a studio pairing code.")
     let expired = PairingCode(leafSHA256: String(repeating: "ab", count: 32), token: CompanionLink.randomToken(),
