@@ -65,6 +65,76 @@ func animatedChannels(_ data: Data,node: Int = 1) throws -> [[Float]] {
     }
 }
 
+@Test func maskMorphPlaybackKeepsSquintingBlinksAndGazeInsideTheLids() throws {
+    var rest = Pose()
+    rest.values[57] = 1
+    rest.values[60] = 1
+    var pose = rest
+    pose[.eyeBlinkLeft] = 1
+    pose[.eyeSquintLeft] = 1
+    pose[.eyeLookUpLeft] = 1
+    pose[.eyeBlinkRight] = 0.45
+    pose[.eyeSquintRight] = 0.2
+    pose[.eyeWideRight] = 0.8
+    pose[.eyeLookDownRight] = 0.7
+    var up = rest
+    up[.eyeWideLeft] = 1
+    up[.eyeWideRight] = 0.5
+    up.pair(.eyeLookUpLeft,1)
+    var down = rest
+    down[.eyeWideLeft] = 0.25
+    down[.eyeWideRight] = 1
+    down.pair(.eyeLookDownLeft,1)
+    let poses = [rest,up,down,pose]
+    let capture = Track(captured:poses.map { $0.values },durationMicroseconds:50_000,emotion:"neutral")
+    let track = try Track(capture.encoded())
+    let json = try track.gltf()
+    let channels = try animatedChannels(json,node:0)
+    try #require(channels[1].count == 52 * poses.count)
+    #expect(channels[1].allSatisfy { (0...1).contains($0) })
+    for shape in [Shape.eyeLookUpLeft,.eyeLookUpRight,.eyeLookDownLeft,.eyeLookDownRight] {
+        let keys = stride(from:shape.rawValue,to:channels[1].count,by:52)
+        #expect(keys.map { channels[1][$0] }.max() == 1)
+    }
+
+    // Reconstruct the glTF key from the actual position deltas. Adding raw
+    // blink and squint made the left eye's vertical radius negative.
+    let file = try RigFile(json)
+    let primitive = try #require(file.file.meshes.first?.primitives.first)
+    let targets = try #require(primitive.targets)
+    let base = try #require(primitive.attributes["POSITION"])
+    let neutral = try file.points(base)
+    try #require(targets.count == 52)
+    for (frame,expression) in poses.enumerated() {
+        var points = neutral
+        for i in targets.indices {
+            let weight = channels[1][frame*52+i]
+            guard weight > 0 else { continue }
+            let id = try #require(targets[i]["POSITION"])
+            let delta = try file.points(id,count:points.count)
+            for v in points.indices { points[v] += delta[v] * weight }
+        }
+        let preview = Mask(expression).points
+        try #require(preview.count == points.count)
+        let error = zip(points,preview).reduce(Float.zero) { max($0,abs($1.0.y - $1.1.y)) }
+        #expect(error < 1e-6)
+    }
+    #expect(try RigFile(track.gltf(binary:true)).buffers == file.buffers)
+
+    // Without extra travel the four named unit morphs keep their original range.
+    up.pair(.eyeWideLeft,0)
+    down.pair(.eyeWideLeft,0)
+    let ordinary = Track(captured:[up.values,down.values],durationMicroseconds:16_000,emotion:"neutral")
+    let ordinaryKeys = try animatedChannels(ordinary.gltf(),node:0)[1]
+    #expect(ordinaryKeys == [up,down].flatMap { $0.values.prefix(52) })
+
+    // The source track and a third-party rig keep their original channels.
+    #expect(track.frames == poses.map { $0.values })
+    let rig = try FaceRig(data:grid())
+    let original = try animatedChannels(rig.animated(track))[1]
+    #expect(original == poses.flatMap { rig.weights($0.values) })
+}
+
 @Test func morphExportPreservesBothPosesWhenFinalTimesRoundTogether() throws {
     var pose = Pose()
     pose.values[57] = 1

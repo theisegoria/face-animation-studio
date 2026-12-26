@@ -8,6 +8,30 @@ struct Mask {
     var points: [Point] = []
     var colors: [Point] = []
 
+    private static func eyelid(_ p: Pose, left: Bool) -> (blink: Float, contracted: Float, height: Float) {
+        let blink = 1 - 0.93 * p[left ? .eyeBlinkLeft : .eyeBlinkRight]
+        let contracted = blink * (1 - 0.48 * p[left ? .eyeSquintLeft : .eyeSquintRight])
+        let height = contracted * (1 + 0.38 * p[left ? .eyeWideLeft : .eyeWideRight])
+        return (blink,contracted,height)
+    }
+
+    /// The procedural eyelid multiplies its three controls. glTF adds the
+    /// isolated morphs, so each later delta must act on the remaining height.
+    static func linearWeights(_ row: [Float]) -> ArraySlice<Float> {
+        var pose = Pose(values:row)
+        for left in [true,false] {
+            let lid = eyelid(pose,left:left)
+            pose[left ? .eyeSquintLeft : .eyeSquintRight] *= lid.blink
+            pose[left ? .eyeWideLeft : .eyeWideRight] *= lid.contracted
+            // Vertical gaze moves the iris by a fraction of the open lid.
+            let up: Shape = left ? .eyeLookUpLeft : .eyeLookUpRight
+            let down: Shape = left ? .eyeLookDownLeft : .eyeLookDownRight
+            pose[up] *= lid.height
+            pose[down] *= lid.height
+        }
+        return pose.values.prefix(Shape.allCases.count)
+    }
+
     init(_ p: Pose) {
         let skin = Point(0.90, 0.62, 0.47)
         let ink = Point(0.085, 0.043, 0.055)
@@ -71,12 +95,9 @@ struct Mask {
         for left in [true, false] {
             let sign: Float = left ? 1 : -1
             let x = 0.275 * sign
-            let squint = p[left ? .eyeSquintLeft : .eyeSquintRight]
-            let blink = p[left ? .eyeBlinkLeft : .eyeBlinkRight]
-            let wide = p[left ? .eyeWideLeft : .eyeWideRight]
             let cheek = p[left ? .cheekSquintLeft : .cheekSquintRight]
             let y: Float = 0.145 + 0.027 * cheek
-            let h = 0.095 * (1+0.38*wide) * (1-0.93*blink) * (1-0.48*squint)
+            let h = 0.095 * Self.eyelid(p,left:left).height
             let dx = sign * 0.085 * (p[left ? .eyeLookOutLeft : .eyeLookOutRight] - p[left ? .eyeLookInLeft : .eyeLookInRight])
             let dy = h * 0.44 * (p[left ? .eyeLookUpLeft : .eyeLookUpRight] - p[left ? .eyeLookDownLeft : .eyeLookDownRight])
             oval(x,y,0.156,h+0.014,0.024,ink)

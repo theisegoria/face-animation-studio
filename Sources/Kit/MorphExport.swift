@@ -72,17 +72,32 @@ extension Track {
         let base = Mask(Pose())
         let positions = geometry.append(base.points, position: true)
         let colors = geometry.append(base.colors, position: false)
+        var animationWeights = frames.flatMap(Mask.linearWeights)
+        let width = Shape.allCases.count
         var targets = [[String: Int]]()
         for shape in Shape.allCases {
             var pose = Pose()
             pose[shape] = 1
             let target = Mask(pose)
             guard target.points.count == base.points.count else { throw StudioError("Morph topology changed.") }
-            let deltas = zip(target.points, base.points).map { $0 - $1 }
+            // An upward or downward look through a widened lid can need more
+            // travel than the neutral target. Scale only that target and its
+            // own keys so the animation keeps the full motion within 0...1.
+            var scale: Float = 1
+            switch shape {
+            case .eyeLookUpLeft, .eyeLookUpRight, .eyeLookDownLeft, .eyeLookDownRight:
+                let keys = stride(from:shape.rawValue,to:animationWeights.count,by:width)
+                for i in keys { scale = max(scale,animationWeights[i]) }
+                if scale > 1 {
+                    for i in keys { animationWeights[i] /= scale }
+                }
+            default: break
+            }
+            let deltas = zip(target.points, base.points).map { ($0 - $1) * scale }
             targets.append(["POSITION": geometry.append(deltas, position: true)])
         }
         let input = geometry.append(morphKeyTimes(), width: 1, position: true)
-        let weights = geometry.append(frames.flatMap { $0.prefix(52) }, width: 1)
+        let weights = geometry.append(animationWeights, width: 1)
         var rotations = [Float]()
         rotations.reserveCapacity(frames.count * 4)
         for row in frames {
