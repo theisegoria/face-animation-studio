@@ -183,7 +183,8 @@ struct CaptureViewer: View {
         let chosen = selection
         let strict = rejectHolds
         let suffix = chosen == capture.fullRange ? "" : "-\(chosen.lowerBound)-\(chosen.upperBound)"
-        panel.nameFieldStringValue = base + suffix + (target == nil ? "." : "-rig.") + format
+        let kind = target != nil ? "-rig" : (format == "json" ? "-track" : "")
+        panel.nameFieldStringValue = base + suffix + kind + "." + format
         let projection = target == nil ? S11Fit.source : fit
         if target != nil {
             panel.message = MorphRigMenu.exportMessage(fit:projection)

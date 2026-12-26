@@ -235,7 +235,7 @@ public enum CaptureImport {
         let capture: FaceCapture
         do { capture = try FaceCapture.read(bundle) }
         catch let error as CaptureError { throw StudioError(error.message) }
-        return try ImportedCapture(capture)
+        return try ImportedCapture(capture,sourceBundle:bundle)
     }
 
     /// Validates and converts a bundle whose files are already in memory, as a document window holds them.
@@ -252,6 +252,21 @@ public enum CaptureImport {
         try imported.write(to: output)
         return imported.report
     }
+
+    /// Check the final destination as well as any temporary file used for linking.
+    /// The actual writes are exclusive so a file created after this check also survives.
+    static func checkDestination(_ output: URL, source: URL?) throws {
+        let parent = output.deletingLastPathComponent().resolvingSymlinksInPath()
+        let inSource = source.map { parent.pathComponents.starts(with:$0.resolvingSymlinksInPath().pathComponents) } ?? false
+        guard output.isFileURL, !inSource,
+              !parent.pathComponents.contains(where:{ $0.lowercased().hasSuffix("." + fileExtension) }),
+              !FileManager.default.fileExists(atPath:output.path) else {
+            throw StudioError(String(localized:"Choose a new output file outside the capture bundle."))
+        }
+        guard !CaptureSet.isTimingDestination(output) else {
+            throw StudioError(String(localized:"This name is reserved for speech timing. Choose a name such as Take-track.json."))
+        }
+    }
 }
 
 /// A capture after conversion: the track, the report and what the preview needs.
@@ -263,8 +278,10 @@ public struct ImportedCapture: Sendable {
     public let speech: Data?
     public let words: [WordTiming]
     let track: Track
+    let sourceBundle: URL?
 
-    init(_ capture: FaceCapture) throws {
+    init(_ capture: FaceCapture, sourceBundle: URL? = nil) throws {
+        self.sourceBundle = sourceBundle
         let result = try CaptureImport.convert(capture)
         track = result.track
         report = result.report
@@ -275,7 +292,7 @@ public struct ImportedCapture: Sendable {
         words = capture.words ?? []
     }
 
-    public func write(to url: URL) throws { try track.write(url) }
+    public func write(to url: URL) throws { try excerpt(fullRange).write(to:url) }
 
     /// Retarget the measured performance directly. No speech analysis, seeded
     /// gestures or capture metadata is added to the rig.
@@ -284,7 +301,7 @@ public struct ImportedCapture: Sendable {
     }
 
     public func write(rig: FaceRig, to url: URL, fit: S11Fit = .source) throws {
-        try rig.export(track,to:url,fit:fit)
+        try excerpt(fullRange).write(to:url,rig:rig,fit:fit)
     }
 
     public func preview(rig: FaceRig, time progress: Double, fitLips: Bool) throws -> Preview {
@@ -445,11 +462,7 @@ public enum CaptureCommand {
             guard ["facetrack","json","csv","gltf","glb"].contains(ext) else {
                 throw StudioError("Choose .facetrack, .json, .csv, .gltf or .glb.")
             }
-            // Never replace a bundle's manifest, a source asset or an earlier export.
-            guard !FileManager.default.fileExists(atPath:output.path),
-                  !output.resolvingSymlinksInPath().path.hasPrefix(bundle.resolvingSymlinksInPath().path + "/") else {
-                throw StudioError("Choose a new output file outside the capture bundle.")
-            }
+            try CaptureImport.checkDestination(output,source:bundle)
             guard values["--rig"] == nil || ext == "gltf" || ext == "glb" else { throw StudioError(usage) }
             let rig = try values["--rig"].map { try FaceRig(contentsOf:URL(fileURLWithPath:$0)) }
             let fit = try S11Fit.requested(lips:values["--lip-contact"],blinks:values["--blink-contact"],rig:rig)

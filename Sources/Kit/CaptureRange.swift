@@ -60,12 +60,14 @@ public struct CaptureCoverage: Sendable {
 public struct CaptureExcerpt: Sendable {
     public let report: CaptureRangeReport
     let track: Track
+    let sourceBundle: URL?
 
     public func write(to url: URL, rig: FaceRig? = nil, fitLips: Bool) throws {
         try write(to:url,rig:rig,fit:S11Fit(lips:fitLips))
     }
 
     public func write(to url: URL, rig: FaceRig? = nil, fit: S11Fit = .source) throws {
+        try CaptureImport.checkDestination(url,source:sourceBundle)
         if let rig { try rig.export(track,to:url,fit:fit) }
         else if fit != .source { throw StudioError("Use the bundled S11.glb to fit lips or blinks.") }
         else { try track.write(url,options:.withoutOverwriting) }
@@ -128,10 +130,10 @@ public extension ImportedCapture {
         guard !rejectHolds || selected.heldSamples == 0 else {
             throw StudioError("This selection includes \(selected.heldSamples) held samples. Choose an uninterrupted range.")
         }
-        if range == fullRange { return CaptureExcerpt(report:selected,track:track) }
+        if range == fullRange { return CaptureExcerpt(report:selected,track:track,sourceBundle:sourceBundle) }
         let cropped = Track(captured:Array(track.frames[range]),durationMicroseconds:selected.durationMicroseconds,
                             emotion:track.emotion)
-        return CaptureExcerpt(report:selected,track:cropped)
+        return CaptureExcerpt(report:selected,track:cropped,sourceBundle:sourceBundle)
     }
 }
 

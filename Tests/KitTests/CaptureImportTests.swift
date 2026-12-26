@@ -526,6 +526,73 @@ private func rebuilt(_ capture: FaceCapture, frames: [FaceFrame]) throws -> Face
     #expect(try FaceCapture.read(bundle) == input)
 }
 
+@Test func captureExportsProtectTimingFilesAndOriginalBundlesAcrossEntryPoints() throws {
+    let folder = try scratch()
+    let fm = FileManager.default
+    defer { try? fm.removeItem(at:folder) }
+    let bundle = folder.appendingPathComponent("Scene.2.facecapture")
+    let other = folder.appendingPathComponent("Other.facecapture")
+    let capture = try SyntheticFaceCapture.make(seconds:2,audio:false)
+    try capture.write(to:bundle)
+    try capture.write(to:other)
+    let take = try CaptureImport.read(bundle)
+    let excerpt = try take.excerpt(2...10)
+    for name in ["Scene.2.json","Scene.2.speech-info.json","Other.json","Other.speech-info.json"] {
+        let output = folder.appendingPathComponent(name)
+        #expect(throws:StudioError.self) { try take.write(to:output) }
+        #expect(throws:StudioError.self) { try excerpt.write(to:output) }
+        #expect(throws:StudioError.self) {
+            try CaptureCommand.run(["import-capture",bundle.path,"--out",output.path])
+        }
+        #expect(!fm.fileExists(atPath:output.path))
+    }
+    let manifest = bundle.appendingPathComponent("manifest.json")
+    let original = try Data(contentsOf:manifest)
+    #expect(throws:StudioError.self) { try CaptureImport.write(bundle:bundle,to:manifest) }
+    #expect(try Data(contentsOf:manifest) == original)
+    let alias = folder.appendingPathComponent("Alias")
+    try fm.createSymbolicLink(at:alias,withDestinationURL:other)
+    let inside = alias.appendingPathComponent("Unlisted.glb")
+    #expect(throws:StudioError.self) { try excerpt.write(to:inside) }
+    #expect(!fm.fileExists(atPath:inside.path))
+    let exported = folder.appendingPathComponent("Scene.2-track.json")
+    try CaptureImport.write(bundle:bundle,to:exported)
+    let bytes = try Data(contentsOf:exported)
+    #expect(try JSONDecoder().decode(Track.self,from:bytes).encoded() == take.track.encoded())
+    #expect(throws:StudioError.self) { try take.write(to:exported) }
+    #expect(try Data(contentsOf:exported) == bytes)
+    #expect(try FaceCapture.read(bundle) == capture)
+}
+
+@Test func captureSetRecognizesPriorTrackExportsWithoutHidingInvalidTiming() throws {
+    let folder = try scratch()
+    defer { try? FileManager.default.removeItem(at:folder) }
+    let bundle = folder.appendingPathComponent("Line.2.facecapture")
+    try SyntheticFaceCapture.make(seconds:2,audio:false).write(to:bundle)
+    let fallback = folder.appendingPathComponent("Line.2.json")
+    let explicit = folder.appendingPathComponent("Line.2.speech-info.json")
+    let track = try CaptureImport.read(bundle).track
+    let animation = try JSONEncoder().encode(track)
+    try animation.write(to:fallback)
+    let recovered = try CaptureSet.list(folder,relativeTo:folder)
+    #expect(recovered.skipped.isEmpty && recovered.takes.count == 1)
+    #expect(recovered.takes.first?.speechInfo == nil)
+    #expect(try Data(contentsOf:fallback) == animation)
+
+    // An invalid serialized track must not get a free pass as a prior export.
+    var invalid = try #require(JSONSerialization.jsonObject(with:animation) as? [String:Any])
+    invalid["framesPerSecond"] = 30
+    try JSONSerialization.data(withJSONObject:invalid).write(to:fallback)
+    #expect(try CaptureSet.list(folder,relativeTo:folder).skipped.count == 1)
+    let timing = try JSONEncoder().encode(Speech.demo)
+    try timing.write(to:fallback)
+    #expect(try CaptureSet.list(folder,relativeTo:folder).takes.first?.speechInfo == "Line.2.json")
+    try animation.write(to:explicit)
+    #expect(try CaptureSet.list(folder,relativeTo:folder).skipped.count == 1)
+    try timing.write(to:explicit)
+    #expect(try CaptureSet.list(folder,relativeTo:folder).takes.first?.speechInfo == "Line.2.speech-info.json")
+}
+
 @Test func importedCaptureFeedsThePreviewAndTheStudioAcceptsItsSpeech() throws {
     let folder = try scratch()
     defer { try? FileManager.default.removeItem(at: folder) }

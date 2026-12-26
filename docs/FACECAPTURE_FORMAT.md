@@ -163,8 +163,10 @@ face-animation capture-ranges <bundle> [--range FIRST:LAST|words:FIRST:LAST|long
 ```
 
 Choose **File > Import Capture…**, or open a `.facecapture` from Finder. **Tracking quality** lists held
-intervals. Select a time range to pause at its start and inspect the corresponding pose. For the CLI, choose a
-new destination outside the capture. An existing export or a file inside the input bundle is rejected.
+intervals. Select a time range to pause at its start and inspect the corresponding pose. For full takes and
+excerpts, choose a new destination outside capture bundles. The viewer suggests `A-track.json` for an
+animation from `A.facecapture`. The viewer, CLI and Swift capture writers reserve `A.json` and
+`A.speech-info.json` beside that bundle for speech timing.
 
 The conversion ([CaptureImport.swift](../Sources/Kit/CaptureImport.swift)):
 
@@ -359,6 +361,9 @@ been supplied. Paths are relative to the folder that holds `set.json`. A bundle 
 
 Choose a new JSON file or an existing version 1 set to refresh. Store the set outside individual capture bundles.
 For a take named `A.facecapture`, reserve both `A.json` and `A.speech-info.json` beside it for speech timing.
+The explicit `A.speech-info.json` takes priority. If an older viewer saved a valid animation track as
+`A.json`, the set keeps the take without assigning that file as speech timing. Invalid timing still appears
+under `skipped`. Scanning leaves all files in place.
 
 ## Local link and live preview
 

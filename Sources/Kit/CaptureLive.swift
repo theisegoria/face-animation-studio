@@ -91,6 +91,38 @@ public enum CaptureSet {
         var reason: String
     }
 
+    /// Both names are timing inputs, even when the capture does not have a transcript yet.
+    static func isTimingDestination(_ output: URL) -> Bool {
+        guard output.pathExtension.lowercased() == "json" else { return false }
+        let stem = output.deletingPathExtension()
+        var candidates = [stem]
+        if stem.pathExtension.lowercased() == "speech-info" { candidates.append(stem.deletingPathExtension()) }
+        return candidates.contains {
+            FileManager.default.fileExists(atPath:$0.appendingPathExtension(FaceCapture.fileExtension).path)
+        }
+    }
+
+    /// The viewer used to suggest A.json for an animation beside A.facecapture.
+    /// Ignore only a verified track in that fallback slot. Explicit timing wins
+    /// and malformed timing still sends the take to the skipped list.
+    private static func timingFile(beside bundle: URL) throws -> URL? {
+        let folder = bundle.deletingLastPathComponent()
+        let name = bundle.deletingPathExtension().lastPathComponent
+        let explicit = folder.appendingPathComponent(name + ".speech-info.json")
+        let fallback = folder.appendingPathComponent(name + ".json")
+        let fm = FileManager.default
+        guard let url = [explicit,fallback].first(where:{ fm.fileExists(atPath:$0.path) }) else { return nil }
+        let data = try Data(contentsOf:url)
+        do {
+            try JSONDecoder().decode(Speech.self,from:data).validate()
+            return url
+        } catch {
+            guard url == fallback, let track = try? JSONDecoder().decode(Track.self,from:data),
+                  (try? track.encoded()) != nil else { throw error }
+            return nil
+        }
+    }
+
     /// Lists every `.facecapture` under `folder`. Paths in the result are relative to the folder that holds `set.json`.
     static func list(_ folder: URL, relativeTo base: URL) throws -> Listing {
         let fm = FileManager.default
@@ -116,13 +148,7 @@ public enum CaptureSet {
             do {
                 let capture = try FaceCapture.read(bundle)
                 let report = try CaptureImport.convert(capture).report
-                let stem = bundle.deletingPathExtension()
-                let timing = [stem.appendingPathExtension("speech-info.json"),
-                              stem.deletingLastPathComponent().appendingPathComponent(stem.lastPathComponent + ".json")]
-                    .first { fm.fileExists(atPath: $0.path) }
-                if let timing {
-                    try JSONDecoder().decode(Speech.self, from: Data(contentsOf: timing)).validate()
-                }
+                let timing = try timingFile(beside:bundle)
                 takes.append(Take(capture: relative(bundle), captureId: capture.manifest.captureId,
                                   manifestSHA256: CaptureBundle.sha256(try Data(contentsOf: bundle.appendingPathComponent(CaptureBundle.manifestName))),
                                   text: capture.studio.prompt.text, language: capture.studio.prompt.language,
@@ -145,14 +171,9 @@ public enum CaptureSet {
         let output = URL(fileURLWithPath: arguments[3]).absoluteURL.standardizedFileURL
         guard output.pathExtension.lowercased() == "json" else { throw StudioError("Choose a .json file for the set.") }
         let fm = FileManager.default
-        // A new A.json or A.speech-info.json next to A.facecapture would be
-        // read as speech timing on the next scan and hide the take as invalid.
-        let stem = output.deletingPathExtension()
-        var candidates = [stem]
-        if stem.pathExtension.lowercased() == "speech-info" { candidates.append(stem.deletingPathExtension()) }
         let parent = output.deletingLastPathComponent().resolvingSymlinksInPath()
         guard !parent.pathComponents.contains(where: { $0.lowercased().hasSuffix("." + FaceCapture.fileExtension) }),
-              !candidates.contains(where: { fm.fileExists(atPath: $0.appendingPathExtension(FaceCapture.fileExtension).path) }) else {
+              !isTimingDestination(output) else {
             throw StudioError("Choose a set name outside capture bundles and distinct from the takes' speech timing files.")
         }
         let refreshing = fm.fileExists(atPath: output.path)
