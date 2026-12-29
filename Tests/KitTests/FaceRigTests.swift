@@ -65,6 +65,89 @@ func animatedChannels(_ data: Data,node: Int = 1) throws -> [[Float]] {
     }
 }
 
+private func maskVertices(_ file: RigFile, weights: [Float], frame: Int) throws -> [Point] {
+    let primitive = try #require(file.file.meshes.first?.primitives.first)
+    let targets = try #require(primitive.targets)
+    let base = try #require(primitive.attributes["POSITION"])
+    var points = try file.points(base)
+    try #require(targets.count == 52)
+    try #require(weights.count >= (frame + 1) * targets.count)
+    for i in targets.indices {
+        let weight = weights[frame * targets.count + i]
+        guard weight > 0 else { continue }
+        let id = try #require(targets[i]["POSITION"])
+        let delta = try file.points(id,count:points.count)
+        for v in points.indices { points[v] += delta[v] * weight }
+    }
+    return points
+}
+
+@Test func maskMorphPlaybackPreservesJawClosureAndLift() throws {
+    var open = Pose()
+    open.values[57] = 1
+    open.values[60] = 1
+    open[.jawOpen] = 1
+    var half = open
+    half[.mouthClose] = 0.5
+    half.values[53] = 0.25
+    var closed = open
+    closed[.mouthClose] = 1
+    var lifted = closed
+    lifted.pair(.mouthLowerDownLeft,0.7)
+    lifted.pair(.mouthUpperUpLeft,0.65)
+    lifted[.mouthShrugUpper] = 0.5
+    let poses = [open,half,closed,lifted]
+    let source = Track(captured:poses.map { $0.values },durationMicroseconds:50_000,emotion:"neutral")
+    let track = try Track(source.encoded())
+    let json = try track.gltf()
+    let channels = try animatedChannels(json,node:0)
+    let file = try RigFile(json)
+    try #require(channels[1].count == 52 * poses.count)
+    #expect(channels[1].allSatisfy { (0...1).contains($0) })
+    #expect(channels[1][3*52 + Shape.mouthShrugUpper.rawValue] == 1)
+    for (frame,expression) in poses.enumerated() {
+        let points = try maskVertices(file,weights:channels[1],frame:frame)
+        let preview = Mask(expression).points
+        try #require(preview.count == points.count)
+        let error = zip(points,preview).reduce(Float.zero) { max($0,abs($1.0.y - $1.1.y)) }
+        #expect(error < 1e-6)
+        if frame < 3 {
+            let distance = zip(points,preview).reduce(Float.zero) { max($0,simd_distance($1.0,$1.1)) }
+            #expect(distance < 1e-6)
+        }
+    }
+    let turn = Engine.orientation(half).vector
+    #expect(Array(channels[2][4..<8]) == [turn.x,turn.y,turn.z,turn.w])
+    #expect(try RigFile(track.gltf(binary:true)).buffers == file.buffers)
+    #expect(track.frames == poses.map { $0.values })
+    let rig = try FaceRig(data:grid())
+    let original = try animatedChannels(rig.animated(track))[1]
+    #expect(original == poses.flatMap { rig.weights($0.values) })
+}
+
+@Test func maskMorphPlaybackStopsVowelBleedAtSpeechContacts() throws {
+    let speech = Speech(duration:1.58,visemes:[
+        Segment(viseme:"aa",start:0,end:0.25,weight:1),
+        Segment(viseme:"PP",start:0.25,end:0.5,weight:1),
+        Segment(viseme:"aa",start:0.5,end:0.75,weight:1),
+        Segment(viseme:"FF",start:0.75,end:1,weight:1)
+    ],phonemeTrack:[])
+    var project = Project()
+    project.input = try JSONEncoder().encode(speech)
+    let track = try Track(Performer(project))
+    let keys = try animatedChannels(track.gltf(),node:0)[1]
+    for frame in [15,45] {
+        let pose = Pose(values:track.frames[frame])
+        #expect(pose[.mouthClose] == 1)
+        for shape in [Shape.mouthLowerDownLeft,.mouthLowerDownRight] {
+            #expect(pose[shape] > 0)
+            #expect(keys[frame*52 + shape.rawValue] == 0)
+        }
+        let contact: Shape = frame == 15 ? .mouthPressLeft : .mouthRollLower
+        #expect(keys[frame*52 + contact.rawValue] == pose[contact])
+    }
+}
+
 @Test func maskMorphPlaybackKeepsSquintingBlinksAndGazeInsideTheLids() throws {
     var rest = Pose()
     rest.values[57] = 1
@@ -100,20 +183,8 @@ func animatedChannels(_ data: Data,node: Int = 1) throws -> [[Float]] {
     // Reconstruct the glTF key from the actual position deltas. Adding raw
     // blink and squint made the left eye's vertical radius negative.
     let file = try RigFile(json)
-    let primitive = try #require(file.file.meshes.first?.primitives.first)
-    let targets = try #require(primitive.targets)
-    let base = try #require(primitive.attributes["POSITION"])
-    let neutral = try file.points(base)
-    try #require(targets.count == 52)
     for (frame,expression) in poses.enumerated() {
-        var points = neutral
-        for i in targets.indices {
-            let weight = channels[1][frame*52+i]
-            guard weight > 0 else { continue }
-            let id = try #require(targets[i]["POSITION"])
-            let delta = try file.points(id,count:points.count)
-            for v in points.indices { points[v] += delta[v] * weight }
-        }
+        let points = try maskVertices(file,weights:channels[1],frame:frame)
         let preview = Mask(expression).points
         try #require(preview.count == points.count)
         let error = zip(points,preview).reduce(Float.zero) { max($0,abs($1.0.y - $1.1.y)) }

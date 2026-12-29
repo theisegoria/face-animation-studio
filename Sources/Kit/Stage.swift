@@ -15,10 +15,19 @@ struct Mask {
         return (blink,contracted,height)
     }
 
-    /// The procedural eyelid multiplies its three controls. glTF adds the
-    /// isolated morphs, so each later delta must act on the remaining height.
+    /// glTF adds isolated morphs. Bake interactions into their keys first.
     static func linearWeights(_ row: [Float]) -> ArraySlice<Float> {
         var pose = Pose(values:row)
+        let close = pose[.mouthClose]
+        let opening = 1 - close
+        pose[.jawOpen] *= opening
+        // Upper-up both raises the lips and opens the gap. Closure removes
+        // only the gap, so transfer the remaining lift to the shrug target.
+        pose[.mouthShrugUpper] += close * (pose[.mouthUpperUpLeft] + pose[.mouthUpperUpRight])
+        pose[.mouthUpperUpLeft] *= opening
+        pose[.mouthUpperUpRight] *= opening
+        pose[.mouthLowerDownLeft] *= opening
+        pose[.mouthLowerDownRight] *= opening
         for left in [true,false] {
             let lid = eyelid(pose,left:left)
             pose[left ? .eyeSquintLeft : .eyeSquintRight] *= lid.blink

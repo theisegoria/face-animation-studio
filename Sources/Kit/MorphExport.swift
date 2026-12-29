@@ -77,15 +77,39 @@ extension Track {
         var targets = [[String: Int]]()
         for shape in Shape.allCases {
             var pose = Pose()
+            if shape == .mouthClose {
+                let keys = stride(from:shape.rawValue,to:animationWeights.count,by:width)
+                let jawOffset = Shape.jawOpen.rawValue - shape.rawValue
+                if keys.contains(where: { animationWeights[$0] > 0 && animationWeights[$0 + jawOffset] > 0 }) {
+                    // The chin follows jawOpen * (1-close), but the lip gap
+                    // multiplies by (1-close) again. The isolated close target
+                    // is inert. Use it for the missing midpoint displacement,
+                    // weighted by jawOpen * 4*close*(1-close) at each key.
+                    pose[.jawOpen] = 1
+                    let open = Mask(pose)
+                    pose[.mouthClose] = 0.5
+                    let half = Mask(pose)
+                    guard half.points.count == base.points.count, open.points.count == base.points.count else {
+                        throw StudioError("Morph topology changed.")
+                    }
+                    let correction = base.points.indices.map { i in
+                        half.points[i] - (base.points[i] + open.points[i]) * 0.5
+                    }
+                    for i in keys {
+                        animationWeights[i] = min(1, 4 * animationWeights[i] * animationWeights[i + jawOffset])
+                    }
+                    targets.append(["POSITION": geometry.append(correction, position: true)])
+                    continue
+                }
+            }
             pose[shape] = 1
             let target = Mask(pose)
             guard target.points.count == base.points.count else { throw StudioError("Morph topology changed.") }
-            // An upward or downward look through a widened lid can need more
-            // travel than the neutral target. Scale only that target and its
-            // own keys so the animation keeps the full motion within 0...1.
+            // Wide eyes and lifted closed lips can need more travel than the
+            // neutral target. Scale its geometry to keep its keys within 0...1.
             var scale: Float = 1
             switch shape {
-            case .eyeLookUpLeft, .eyeLookUpRight, .eyeLookDownLeft, .eyeLookDownRight:
+            case .eyeLookUpLeft, .eyeLookUpRight, .eyeLookDownLeft, .eyeLookDownRight, .mouthShrugUpper:
                 let keys = stride(from:shape.rawValue,to:animationWeights.count,by:width)
                 for i in keys { scale = max(scale,animationWeights[i]) }
                 if scale > 1 {
