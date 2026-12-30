@@ -2,7 +2,7 @@
 
 Face Animation Studio turns existing speech timings into a 60 Hz facial performance. The included [closure fixture](../Examples/Closures.speech-info.json) alternates bilabial and labiodental contacts with vowels and a pause. Import it, scrub the mouth contacts, then try different expressions and seeds. The procedural mask makes an external character asset optional.
 
-In the app, choose **Speech → Embed Spoken WAV** to analyse and store the matching spoken line in the document. The WAV must be mono, 24 kHz and 16-bit PCM, with a duration within 40 ms of the timing data. Press Space to play. During audible playback, the mask follows the audio player's current time. The **Mute Preview** setting preserves the analysed expression while switching to the silent clock. Scrub or press Space to pause. Importing another timing file clears the old speech attachment.
+In the app, choose **More → Speech → Embed Spoken WAV** to analyse and store the matching spoken line in the document. The WAV must be mono, 24 kHz and 16-bit PCM, with a duration within 40 ms of the timing data. Press Space to play. During audible playback, the mask follows the audio player's current time. The **Mute Preview** setting preserves the analysed expression while switching to the silent clock. Scrub or press Space to pause. Importing another timing file clears the old speech attachment.
 
 Save the document to keep the source WAV and analysis. **Remove Speech** removes both from the document before sharing. The **Export** menu writes a face track, animated glTF or GLB, CSV table or JSON track. None of these exports embeds the source audio.
 
@@ -18,7 +18,7 @@ The schematic, channel meters and 3D mask show the exported pose at each key. Be
 
 The jaw, funnel and blink graphs sample that same animation at up to 360 evenly spaced points. Use frame stepping to inspect details between plotted points on longer takes.
 
-Choose **Morph Rig → Open Morph Rig…** to inspect a [local glTF or GLB](Rigs.md) against the same playhead. The rig stays in the current window. Use **Export → Animated Rig (glTF)…** or **Animated Rig (GLB)…** to preserve the selected mesh and append a clip. The `bake` and `convert` commands also accept either `.gltf` or `.glb` with or without a rig.
+Choose **More → Morph Rig → Open Morph Rig…** to inspect a [local glTF or GLB](Rigs.md) against the same playhead. The rig stays in the current window. Use **More → Animated Rig (glTF)…** or **Animated Rig (GLB)…** to preserve the selected mesh and append a clip. The `bake` and `convert` commands also accept either `.gltf` or `.glb` with or without a rig.
 
 Open **Pose tables** in the inspector to adjust individual channel weights for a viseme. Closure constraints still apply. **Save Style** writes `.facestyle` JSON with the language label, expression and behavior controls, and edited viseme weights. Reusing the style leaves the new line and any embedded speech intact. The language setting records the voice language for the style. Both languages use the same timed viseme vocabulary.
 

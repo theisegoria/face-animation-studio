@@ -307,8 +307,8 @@ right edge. A comparison requires at least half a second in common.
 
 Use this review when a performance starts late, ends early or loses tracking. The ordinary **Reference** lane and `compare-capture` continue to report the original whole-line comparison. **Review Alignment…** opens a separate, read-only analysis. It changes neither track and adds no benchmark records.
 
-1. Open a project, then choose **Speech → Reference Capture…** and select [Held.facecapture](../Examples/Held.facecapture).
-2. Choose **Speech → Review Alignment…**. The default comparison uses the open project. Select **Choose Track…** and open [Delayed.facetrack](../Examples/Delayed.facetrack) for a reproducible timing check. **Use Project** returns to the project's bake.
+1. Open a project, then choose **More → Speech → Reference Capture…** and select [Held.facecapture](../Examples/Held.facecapture).
+2. Choose **More → Speech → Review Alignment…**. The default comparison uses the open project. Select **Choose Track…** and open [Delayed.facetrack](../Examples/Delayed.facetrack) for a reproducible timing check. **Use Project** returns to the project's bake.
 3. Read the signed offset and root-mean-square difference (RMS). Positive means the bake is late. In this synthetic case the bake is 83.33 ms late. Its jaw and mouth RMS falls from 0.10616 to zero when sampled five frames later.
 4. **Channels** lists the 27 jaw and mouth coefficients, with the largest original RMS first. **Words** shows the residuals in each timed word, using the same offset throughout. In project mode, **Go to Word** moves the playhead to the word's original start. For an external track, the column shows its source time in seconds.
 5. Select **Longest span**, **Frames** or **Words** to limit the investigation. Frame and word numbers are inclusive and start at zero. The selected range keeps its original clock. Use the full, untrimmed target when comparing part of a take.

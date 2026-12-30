@@ -1,6 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "More": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"More"}},"ja":{"stringUnit":{"state":"needs_review","value":"その他"}}}},
     "%@ arrived as %lld bytes, but %lld were listed.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"%@ arrived as %lld bytes, but %lld were listed."}},"ja":{"stringUnit":{"state":"needs_review","value":"%1$@ は %2$lld バイト届きましたが、一覧では %3$lld バイトです。"}}}},
     "%@ has no valid SHA-256.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"%@ has no valid SHA-256."}},"ja":{"stringUnit":{"state":"needs_review","value":"%@ に有効な SHA-256 がありません。"}}}},
     "%@ is larger than 1 GiB.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"%@ is larger than 1 GiB."}},"ja":{"stringUnit":{"state":"needs_review","value":"%@ が 1 GiB を超えています。"}}}},

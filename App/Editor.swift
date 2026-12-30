@@ -24,12 +24,22 @@ struct MorphRigMenu: View {
     @Binding var playing: Bool
     @Binding var readingRig: Bool
     @Binding var fit: S11Fit
+    /// Only the button that opens a rig, for its shortcut.
+    var openOnly = false
     let select: (FaceRig?, String, Double) -> Void
 
     var body: some View {
+        if openOnly { openItem.disabled(readingRig) } else { menu }
+    }
+
+    private var openItem: some View {
+        Button("Open Morph Rig…") { chooseRig() }
+            .keyboardShortcut("r",modifiers:[.command,.shift])
+    }
+
+    private var menu: some View {
         Menu("Morph Rig",systemImage:"cube") {
-            Button("Open Morph Rig…") { chooseRig() }
-                .keyboardShortcut("r",modifiers:[.command,.shift])
+            openItem
             Button("Try Textured Bust · S-11") {
                 if let example = Bundle.main.url(forResource: "S11", withExtension: "glb") {
                     attachRig(example, zoom: 1.22, fitContact: true)
@@ -195,41 +205,22 @@ struct Editor: View {
                 .inspectorColumnWidth(min: 226, ideal: Theme.Size.inspector, max: 355)
         }
         .toolbar {
-            ToolbarItem { GameLinkButton(document:document) }
-            ToolbarItem { StudioHistoryButton(document:document) }
             ToolbarItemGroup(placement: .primaryAction) {
-                Button("Open Line…",systemImage:"doc") { playing = false; importing = true }
-                    .keyboardShortcut("i",modifiers:[.command,.shift])
-                speechMenu
-                MorphRigMenu(rig:rig,rigName:rigName,rendererFailure:rendererFailure,
-                             playing:$playing,readingRig:$readingRig,fit:$fit) { candidate,name,zoom in
-                    rig = candidate
-                    rigName = name
-                    rendererFailure = nil
-                    camera = Camera(zoom:zoom)
-                    mode = candidate == nil ? 0 : 1
-                }.disabled(exporting)
-                Menu("Export", systemImage: "square.and.arrow.up") {
-                    Button("Face Track…") { save("facetrack") }.keyboardShortcut("e", modifiers:.command)
-                    if let rig {
-                        Button("Animated Rig (GLB)…") { save("glb",on:rig) }
-                        Button("Animated Rig (glTF)…") { save("gltf",on:rig) }
-                    }
-                    Button("Mask Animation (GLB)…") { save("glb") }
-                    Button("Mask Animation (glTF)…") { save("gltf") }
-                    Button("Channel Table…") { save("csv") }
-                    Button("Track JSON…") { save("json") }
-                }.disabled(exporting || failure != nil || preview == nil)
-                Button("Inspector",systemImage:"sidebar.right") { inspector.toggle() }
                 Picker("Stage", selection: $mode) {
                     Text("Schematic").tag(0)
                     Text(LocalizedStringKey(rig == nil ? "3D Mask" : "3D Rig")).tag(1)
                 }.labelsHidden().pickerStyle(.segmented).fixedSize()
                 Button(LocalizedStringKey(playing ? "Pause" : "Play"),systemImage:playing ? "pause.fill" : "play.fill") { playing.toggle() }
+                    .labelStyle(.titleAndIcon)
                     .primaryStudioAction().keyboardShortcut(.return,modifiers:.command)
                     .disabled(preview == nil || failure != nil)
+                StudioHistoryButton(document:document)
+                GameLinkButton(document:document)
+                Menu("More", systemImage: "ellipsis.circle") { moreItems }
+                Button("Inspector",systemImage:"sidebar.right") { inspector.toggle() }
             }
         }
+        .background { menuShortcuts.hidden() }
         .sheet(isPresented:$allChannels) {
             VStack(alignment:.leading,spacing:14) {
                 HStack {
@@ -312,6 +303,52 @@ struct Editor: View {
                 time = progress
             }
         }
+    }
+
+    @ViewBuilder private var moreItems: some View {
+        openItem
+        speechMenu
+        rigMenu()
+        Section("Export") {
+            Group {
+                trackItem
+                if let rig {
+                    Button("Animated Rig (GLB)…") { save("glb",on:rig) }
+                    Button("Animated Rig (glTF)…") { save("gltf",on:rig) }
+                }
+                Button("Mask Animation (GLB)…") { save("glb") }
+                Button("Mask Animation (glTF)…") { save("gltf") }
+                Button("Channel Table…") { save("csv") }
+                Button("Track JSON…") { save("json") }
+            }.disabled(exporting || failure != nil || preview == nil)
+        }
+    }
+
+    /// SwiftUI finds no shortcut in a toolbar menu that is closed, so these items are in the window too, out of sight.
+    @ViewBuilder private var menuShortcuts: some View {
+        openItem
+        rigMenu(openOnly:true)
+        trackItem.disabled(exporting || failure != nil || preview == nil)
+    }
+
+    private var openItem: some View {
+        Button("Open Line…",systemImage:"doc") { playing = false; importing = true }
+            .keyboardShortcut("i",modifiers:[.command,.shift])
+    }
+
+    private var trackItem: some View {
+        Button("Face Track…") { save("facetrack") }.keyboardShortcut("e", modifiers:.command)
+    }
+
+    private func rigMenu(openOnly: Bool = false) -> some View {
+        MorphRigMenu(rig:rig,rigName:rigName,rendererFailure:rendererFailure,
+                     playing:$playing,readingRig:$readingRig,fit:$fit,openOnly:openOnly) { candidate,name,zoom in
+            rig = candidate
+            rigName = name
+            rendererFailure = nil
+            camera = Camera(zoom:zoom)
+            mode = candidate == nil ? 0 : 1
+        }.disabled(exporting)
     }
 
     private var speechMenu: some View {

@@ -23,7 +23,7 @@ To reapply saved settings, place `--style Performance.facestyle` before `--out`.
 
 ## Author a look
 
-1. Open [Silent.json](../Examples/Silent.json), choose **Morph Rig → Try Sorrel**, and expand **Gaze and posture**. Scrub or enter the time in seconds. The arrow buttons seek to the previous or next snapshot.
+1. Open [Silent.json](../Examples/Silent.json), choose **More → Morph Rig → Try Sorrel**, and expand **Gaze and posture**. Scrub or enter the time in seconds. The arrow buttons seek to the previous or next snapshot.
 2. Choose **Add Snapshot…**, then **Add Target**. Set a positive, unique ID, position in metres, velocity in metres per second and salience. The character’s left is positive X. A salience of zero suppresses attention. Use the picker to switch between targets.
 3. Choose **Save Snapshot**. Move later in the line and add another snapshot. Existing positions advance according to their velocities. You can redirect one target without resetting the others. Each snapshot replaces the entire active list until the next key.
 4. To turn the head, enable **Specify the head transform**. Enter the midpoint between the eyes in metres and the rotation about X, Y and Z in degrees. The saved JSON uses radians. Specifying a zero transform also lets a single central point hold fixation instead of the default idle movement.

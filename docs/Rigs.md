@@ -2,7 +2,7 @@
 
 ## Inspect the textured bust
 
-Open the [sample line](../Examples/Sample.faceproject) and choose **Morph Rig → Try Textured Bust · S-11** in the editor. The same menu is available when reviewing a captured take. Use **Schematic** to isolate motion as black lines on white and **3D Rig** to check eyelid closures, cheek movement, gaze and lip contact. Drag to orbit and use the zoom slider for close inspection. Removing the rig restores the procedural 3D mask.
+Open the [sample line](../Examples/Sample.faceproject) and choose **More → Morph Rig → Try Textured Bust · S-11** in the editor. The same menu is available when reviewing a captured take. Use **Schematic** to isolate motion as black lines on white and **3D Rig** to check eyelid closures, cheek movement, gaze and lip contact. Drag to orbit and use the zoom slider for close inspection. Removing the rig restores the procedural 3D mask.
 
 [FaceNinja](https://faceninja.net/) created S-11, a fictional adult. This [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) adaptation contains 32,211 vertices and 62,498 triangles in six parts. It includes a head, neck, shoulders, two eyes, two transparent corneas and a mouth interior. There is no hair mesh. The shoulder joint stays still while the head turns around an upper-neck pivot. The neck blends the two movements. The eyes, corneas and mouth interior follow the skull. The supplied facial targets can also deform the throat and chest slightly during speech. Examine contacts during fast changes in speech, especially combinations of jaw and tongue shapes. There is no collision solver.
 
@@ -26,7 +26,7 @@ Maintainers can reproduce the asset from the specific GLB linked in the notice u
 
 ## Compare S-11 lip contact
 
-Choose **Morph Rig → Try Textured Bust · S-11** in the editor or the capture viewer. **Fit S-11 Lip Contact** starts on for this sample. Pause on a consonant and toggle the setting to compare the lips at the same time and camera angle. In the [Prosody example](../Examples/Prosody.speech-info.json), inspect M at frame 4, F at 23, B at 65 and the open vowel at 76. Frame numbers start at zero.
+Choose **More → Morph Rig → Try Textured Bust · S-11** in the editor or the capture viewer. **Fit S-11 Lip Contact** starts on for this sample. Pause on a consonant and toggle the setting to compare the lips at the same time and camera angle. In the [Prosody example](../Examples/Prosody.speech-info.json), inspect M at frame 4, F at 23, B at 65 and the open vowel at 76. Frame numbers start at zero.
 
 **Open Morph Rig…** starts with the source weights. The toggle appears only for a byte-identical copy of the supplied S11.glb, checked against the [published SHA-256](../Examples/S11-LICENSE.txt). Renaming the file is fine. A modified rig or an exported animation requires the original S11.glb for another fitted export. The setting belongs to the window. It affects **Animated Rig** GLB and glTF exports, and leaves the original project, recorded take, channel meters, FTRK and mask exports unchanged.
 
@@ -47,7 +47,7 @@ This is an approximation of the central lip seam. A small negative value allows 
 
 ## Compare S-11 blinks
 
-Open the [Prosody line](../Examples/Prosody.speech-info.json), set **Fear** or **Surprise** and choose seed 42. Choose **Morph Rig → Try Textured Bust · S-11**. Pause around 0.98 s, zoom in on both eyes and switch **Fit S-11 Blinks** off and on. The wide expression holds a narrow strip of white between the lids even at the peak of this blink. Fitting closes that strip while keeping the gaze and blink timing. Test a wink in the [capture viewer](FACECAPTURE_FORMAT.md#animate-a-rig-from-a-take) to check the two sides separately.
+Open the [Prosody line](../Examples/Prosody.speech-info.json), set **Fear** or **Surprise** and choose seed 42. Choose **More → Morph Rig → Try Textured Bust · S-11**. Pause around 0.98 s, zoom in on both eyes and switch **Fit S-11 Blinks** off and on. The wide expression holds a narrow strip of white between the lids even at the peak of this blink. Fitting closes that strip while keeping the gaze and blink timing. Test a wink in the [capture viewer](FACECAPTURE_FORMAT.md#animate-a-rig-from-a-take) to check the two sides separately.
 
 The built-in S-11 example starts with both adjustments enabled. **Open Morph Rig…** starts with both off. The same asset check, window scope and export rules apply to both. The CLI accepts `--blink-contact source` or `--blink-contact fitted` on the same three commands as the lip option. These commands compare just the eyelids while keeping lip contact fitted in both exports.
 
@@ -67,7 +67,7 @@ Run `swift test -c release --filter s11BlinkContact` to check expressions, captu
 
 ## Fit S-11 during playback
 
-A game can share a single S-11 bust across many performances. In the editor or capture viewer, select **Morph Rig → Try Textured Bust · S-11** and choose **Export S-11 Contact Profile…** from the same menu. The profile contains both calibrations regardless of the preview toggles. It stores no take, textures, mesh or local paths. The CLI writes the same file to a fresh path.
+A game can share a single S-11 bust across many performances. In the editor or capture viewer, select **More → Morph Rig → Try Textured Bust · S-11** and choose **Export S-11 Contact Profile…** from the same menu. The profile contains both calibrations regardless of the preview toggles. It stores no take, textures, mesh or local paths. The CLI writes the same file to a fresh path.
 
 ```sh
 swift build -c release --product face-animation
@@ -144,13 +144,13 @@ S-11 is a fictional adult head by [FaceNinja](https://faceninja.net/) under [CC 
 
 ## Other rigs
 
-Open a line and choose **Morph Rig → Try Sorrel**. Drag on the face to check the eyelids and the mouth in profile. The [Sorrel mesh](../Examples/Sorrel.gltf) includes swept hair, a brass pin pair, a high collar, separate lids and irises, articulated lips, teeth and a tongue. The left and right names refer to the character's own sides. Select **Export → Animated Rig (glTF)…** to save the active performance as glTF.
+Open a line and choose **More → Morph Rig → Try Sorrel**. Drag on the face to check the eyelids and the mouth in profile. The [Sorrel mesh](../Examples/Sorrel.gltf) includes swept hair, a brass pin pair, a high collar, separate lids and irises, articulated lips, teeth and a tongue. The left and right names refer to the character's own sides. Select **More → Animated Rig (glTF)…** to save the active performance as glTF.
 
-Open a line, choose **Morph Rig → Try Channel Grid** and scrub the playhead. Each of the 52 tiles rises with one facial weight. The [grid](../Examples/RigGrid.gltf) is an original diagnostic mesh with sparse deltas, interleaved colour and position data, and deliberately reversed target order. Its last target, `gridOffset`, stays at 0.25. This makes a mapping error visible without a character, camera or recording.
+Open a line, choose **More → Morph Rig → Try Channel Grid** and scrub the playhead. Each of the 52 tiles rises with one facial weight. The [grid](../Examples/RigGrid.gltf) is an original diagnostic mesh with sparse deltas, interleaved colour and position data, and deliberately reversed target order. Its last target, `gridOffset`, stays at 0.25. This makes a mapping error visible without a character, camera or recording.
 
-Use **Morph Rig → Open Morph Rig…** (⇧⌘R) for a self-contained glTF or GLB file. The editor reads the file locally off the main thread. Drag on **3D Rig** to orbit and double-click to reset. The active rig belongs to that window. Reopen it after reopening the document. Removing it restores the mask option. The schematic and command-line export work without Metal.
+Use **More → Morph Rig → Open Morph Rig…** (⇧⌘R) for a self-contained glTF or GLB file. The editor reads the file locally off the main thread. Drag on **3D Rig** to orbit and double-click to reset. The active rig belongs to that window. Reopen it after reopening the document. Removing it restores the mask option. The schematic and command-line export work without Metal.
 
-**Export → Animated Rig (GLB)…** saves a binary `.glb`. **Export → Animated Rig (glTF)…** saves a JSON `.gltf`. Both append a clip to a **new** file. The export includes the source rig, embedded assets, metadata and previous clips. Check them before sharing. The project, undo history, style, FTRK and Studio Link payloads stay independent of the rig. **Mask Animation (glTF)…** and **Mask Animation (GLB)…** write the procedural mask in the same two formats.
+**More → Animated Rig (GLB)…** saves a binary `.glb`. **More → Animated Rig (glTF)…** saves a JSON `.gltf`. Both append a clip to a **new** file. The export includes the source rig, embedded assets, metadata and previous clips. Check them before sharing. The project, undo history, style, FTRK and Studio Link payloads stay independent of the rig. **Mask Animation (glTF)…** and **Mask Animation (GLB)…** write the procedural mask in the same two formats.
 
 For a recorded take, open **File → Import Capture…**, attach the same rig and use **Export → Animated Rig (glTF)…**.
 The [capture guide](FACECAPTURE_FORMAT.md#animate-a-rig-from-a-take) covers the direct CLI command, privacy and tracking gaps.
