@@ -1,4 +1,4 @@
-# Moving gaze · 0.2 source preview
+# Moving gaze
 
 ## Try a silent scene
 

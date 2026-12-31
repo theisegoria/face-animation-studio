@@ -1,4 +1,4 @@
-# Reactive expressions · 0.2 source preview
+# Reactive expressions
 
 ## Try it without audio
 

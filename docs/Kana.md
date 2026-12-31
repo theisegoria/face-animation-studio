@@ -1,4 +1,4 @@
-# Japanese kana timing · 0.2 source preview
+# Japanese kana timing
 
 A kana reading and a tempo become a timed line for the same baker, editor and stream as English input. The tool reads no audio and produces none. Timing comes from the text and the numbers you supply.
 
